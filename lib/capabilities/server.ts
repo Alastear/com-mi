@@ -5,7 +5,7 @@ import { loadCapabilityContext } from "./context";
 import { CapabilityAccessError } from "./authorize";
 import { CAPABILITIES, type CapabilityId } from "./registry";
 import { evaluateCapability, type CapabilityOperation } from "./policy";
-import { resolveRollout } from "./rollout-policy";
+import { resolveShopCapability } from "./rollout-policy";
 
 /** userId comes from the authenticated session. Each capability gets its own current decision. */
 export async function ownerCapabilityAccess<C extends CapabilityId>(userId: string, capabilities: readonly C[],
@@ -13,8 +13,7 @@ export async function ownerCapabilityAccess<C extends CapabilityId>(userId: stri
   const shop = await loadCapabilityContext(getDb(), userId, creatorPageId, capabilities.filter(id => CAPABILITIES[id].implemented));
   if (!shop) return null;
   const decisions = new Map(capabilities.map(id => {
-    const rollout = shop.rollouts[id];
-    const { definition, context } = resolveRollout(CAPABILITIES[id], shop, rollout?.status, rollout?.cohort ?? undefined, process.env.APP_ENV);
+    const { definition, context } = resolveShopCapability(id, shop, process.env.APP_ENV);
     return [id, evaluateCapability(definition, context, operation)] as const;
   }));
   return { scope: { userId, creatorPageId: shop.creatorPageId, isDemo: shop.isDemo }, decisions };

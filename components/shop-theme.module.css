@@ -1,0 +1,75 @@
+/* Paper/indigo inherits the platform palette. Only the shop surface and preview opt in. */
+.surface {
+  --ring: var(--primary);
+  --card-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.surface[data-shop-preset="linen"] {
+  --background: #faf4ea;
+  --foreground: #302820;
+  --card: #fffbf4;
+  --muted: #f1e7d8;
+  --muted-foreground: #695744;
+  --secondary: #eee1ce;
+  --border: #dacbb7;
+  --input: #aa977d;
+}
+:global(.dark) .surface[data-shop-preset="linen"] {
+  --background: #241f1c;
+  --foreground: #f8efe4;
+  --card: #2e2823;
+  --muted: #393029;
+  --muted-foreground: #c8b6a4;
+  --secondary: #41362d;
+  --border: #50443a;
+  --input: #887560;
+}
+
+.surface[data-shop-preset="mist"] {
+  --background: #eef5f2;
+  --foreground: #1c302b;
+  --card: #fbfefa;
+  --muted: #e3ede8;
+  --muted-foreground: #465f55;
+  --secondary: #dceae3;
+  --border: #c3d5cb;
+  --input: #839c8e;
+}
+:global(.dark) .surface[data-shop-preset="mist"] {
+  --background: #182320;
+  --foreground: #eaf5ee;
+  --card: #202d28;
+  --muted: #283730;
+  --muted-foreground: #b0c6b9;
+  --secondary: #304038;
+  --border: #3c5046;
+  --input: #6f887a;
+}
+
+.palette[data-shop-accent="clay"] {
+  --primary: #943f28;
+  --primary-foreground: #fff;
+  --accent: #f8e7df;
+  --accent-foreground: #73301d;
+}
+:global(.dark) .palette[data-shop-accent="clay"] {
+  --primary: #ffae8f;
+  --primary-foreground: #391c12;
+  --accent: #503228;
+  --accent-foreground: #ffdbc8;
+}
+.palette[data-shop-accent="teal"] {
+  --primary: #196558;
+  --primary-foreground: #fff;
+  --accent: #dcefe7;
+  --accent-foreground: #164f43;
+}
+:global(.dark) .palette[data-shop-accent="teal"] {
+  --primary: #8dd9c3;
+  --primary-foreground: #0d3027;
+  --accent: #23453a;
+  --accent-foreground: #c9f2e4;
+}

@@ -233,7 +233,7 @@ export const creatorPage = pgTable(
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
     suspendedBy: text("suspended_by"),
     suspensionReason: text("suspension_reason").notNull().default(""),
-  theme: jsonb("theme").$type<Record<string, string>>().notNull().default({}),
+  theme: jsonb("theme").$type<Record<string, unknown>>().notNull().default({}),
 
   isMature: boolean("is_mature").notNull().default(false),
   isPublished: boolean("is_published").notNull().default(false),

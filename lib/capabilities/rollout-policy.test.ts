@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { CAPABILITIES } from "./registry";
 import { evaluateCapability, type CapabilityContext } from "./policy";
 import { resolveRollout, RolloutInput } from "./rollout-policy";
+import { maySaveShopTheme, themeAccess, visibleShopTheme } from "@/lib/shop/theme-policy";
+import { DEFAULT_SHOP_THEME, presetTheme, type ShopTheme } from "@/lib/shop/theme";
 const owner: CapabilityContext = { userId: "a", ownerUserId: "a", plan: "pro", planUntil: null, userSuspended: false, shopSuspended: false, inInternalCohort: false, inBetaCohort: false };
 function access(status?: string, cohort?: string, env?: string, operation: "write" | "read_existing" = "write") {
   const resolved = resolveRollout(CAPABILITIES.crm, owner, status, cohort, env);
@@ -34,5 +36,35 @@ test("admin inputs require a reason, bounded version and supported state", () =>
   assert.ok(RolloutInput.safeParse(valid).success);
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "analytics" }).success);
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "csv_export" }).success);
+  assert.ok(RolloutInput.safeParse({ ...valid, capability: "themes" }).success);
   for (const change of [{ status: "live" }, { status: "planned" }, { capability: "auctions" }, { reason: " " }, { version: -1 }, { version: 1.5 }]) assert.equal(RolloutInput.safeParse({ ...valid, ...change }).success, false);
+});
+
+test("pilot access governs presets; custom accents require the current plan and survive downgrade or pause", () => {
+  const options = { betaFreePro: false, now: new Date("2026-12-01T00:00:00Z") };
+  const shop = { ...owner, isDemo: false, rollouts: { themes: { status: "beta", cohort: "beta" } } };
+  const stored: ShopTheme = { version: 1, preset: "linen", accent: "teal" };
+  const basic = presetTheme("linen");
+  for (const overrides of [{ plan: "free" }, { plan: "pro", planUntil: options.now }]) {
+    const access = themeAccess({ ...shop, ...overrides }, "production", options);
+    assert.equal(access, "preset");
+    assert.deepEqual(visibleShopTheme(stored, access), basic);
+    assert.equal(maySaveShopTheme(basic, access), true);
+    assert.equal(maySaveShopTheme(stored, access), false);
+  }
+  for (const overrides of [{ rollouts: {} }, { isDemo: true }, { userSuspended: true }, { ownerUserId: "b" },
+    { rollouts: { themes: { status: "beta", cohort: "revoked" } } }, { rollouts: { themes: { status: "paused", cohort: "beta" } } }]) {
+    const access = themeAccess({ ...shop, ...overrides }, "production", options);
+    assert.equal(access, "off");
+    assert.deepEqual(visibleShopTheme(stored, access), DEFAULT_SHOP_THEME);
+    assert.equal(maySaveShopTheme(basic, access), false);
+  }
+  for (const plan of ["pro", "studio"]) {
+    const access = themeAccess({ ...shop, plan }, "production", options);
+    assert.equal(access, "accent");
+    assert.deepEqual(visibleShopTheme(stored, access), stored);
+    assert.equal(maySaveShopTheme(stored, access), true);
+  }
+  assert.equal(themeAccess({ ...shop, plan: "free" }, "production", { ...options, betaFreePro: true }), "accent");
+  assert.equal(CAPABILITIES.themes.status, "planned");
 });

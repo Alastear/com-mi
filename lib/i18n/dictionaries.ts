@@ -660,7 +660,7 @@ const th = {
     rows: {
       shop: "หน้าร้านสาธารณะ + ลิงก์ของตัวเอง",
       portfolio: "ผลงานใน portfolio",
-      theme: "ปรับธีมและสีเอง",
+      theme: "ธีมหน้าร้าน",
       badge: "ซ่อนแบดจ์แพลตฟอร์ม",
       services: "จำนวนเมนูรับงาน",
       active: "งานที่รับพร้อมกัน",
@@ -683,6 +683,7 @@ const th = {
     values: {
       unlimited: "ไม่จำกัด",
       presets3: "3 ชุดสำเร็จรูป",
+      presetsAndAccent: "3 ชุด + เลือกสีเน้น",
       fullyCustom: "สร้างเอง",
       days90: "90 วัน",
       forever: "ถาวร",
@@ -1278,7 +1279,18 @@ const th = {
     shopStatusTitle: "สถานะการรับงาน",
     shopStatusDesc: "ข้อมูลชิ้นที่คนดูหน้าร้านมองหาเป็นอันดับแรก",
     themeTitle: "ธีมหน้าร้าน",
-    themeDesc: "เลือกชุดสีสำเร็จรูปหรือปรับสีหน้าร้านเอง — ยังไม่เปิดให้ใช้ ตอนนี้ทุกร้านใช้ธีมเดียวกัน",
+    themeDesc: "ธีมหน้าร้านกำลังทดลองเฉพาะบางร้าน ตอนนี้ร้านของคุณแสดงชุดสีมาตรฐาน",
+    shopTheme: {
+      intro: "เลือกพื้นหลังและสีเน้นสำหรับหน้าร้านและรายละเอียดเมนูรับงาน",
+      presetIntro: "เลือกหนึ่งในสามชุดสีสำหรับหน้าร้านและรายละเอียดเมนูรับงาน",
+      preset: "ชุดสีหน้าร้าน", accent: "สีเน้น", presets: { paper: "กระดาษ", linen: "ผ้าลินิน", mist: "หมอกเขียว" },
+      accents: { indigo: "คราม", clay: "ดินเผา", teal: "หยก" },
+      preview: "ตัวอย่างหน้าร้าน", desktop: "เดสก์ท็อป", mobile: "มือถือ", previewSize: "ขนาดตัวอย่าง",
+      draft: "ยังไม่ได้บันทึก — ผู้ชมยังเห็นสีเดิม", saved: "บันทึกธีมหน้าร้านแล้ว", save: "บันทึกธีม", reset: "คืนค่าสีมาตรฐาน",
+      denied: "สิทธิ์ของร้านเปลี่ยนไป จึงบันทึกสีชุดนี้ไม่ได้ สีเดิมที่บันทึกไว้ยังอยู่", conflict: "ธีมถูกเปลี่ยนจากอีกแท็บ โหลดค่าล่าสุดก่อนบันทึก",
+      failed: "บันทึกธีมไม่สำเร็จ กรุณาลองอีกครั้ง", reload: "โหลดค่าล่าสุด", visit: "ดูหน้าร้าน",
+      fallback: "เมื่อกลับไปใช้ Free ร้านจะใช้สีเน้นประจำชุด หากออกจากกลุ่มทดลอง ร้านจะใช้สีมาตรฐาน สีที่บันทึกไว้จะยังอยู่",
+    },
     promptpayDesc: "ระบบสร้าง QR จากหมายเลขนี้ให้อัตโนมัติ เงินเข้าบัญชีคุณโดยตรง",
     promptpayLabel: "เบอร์โทร หรือ เลขบัตรประชาชน",
     noFeeNote:
@@ -1956,7 +1968,7 @@ const en: Dictionary = {
     rows: {
       shop: "Public shop page with your own link",
       portfolio: "Portfolio pieces",
-      theme: "Custom theme and colours",
+      theme: "Shop theme",
       badge: "Remove platform badge",
       services: "Commission menu items",
       active: "Concurrent orders",
@@ -1979,6 +1991,7 @@ const en: Dictionary = {
     values: {
       unlimited: "Unlimited",
       presets3: "3 presets",
+      presetsAndAccent: "3 presets + accent choice",
       fullyCustom: "Fully custom",
       days90: "90 days",
       forever: "Forever",
@@ -2544,7 +2557,18 @@ const en: Dictionary = {
     shopStatusTitle: "Shop status",
     shopStatusDesc: "The first thing visitors look for",
     themeTitle: "Shop theme",
-    themeDesc: "Pick a preset or set your own shop colours — not available yet; every shop uses the same theme for now",
+    themeDesc: "Shop themes are being tested with selected shops. Your storefront currently uses the standard colours.",
+    shopTheme: {
+      intro: "Choose a backdrop and accent for your storefront and service details.",
+      presetIntro: "Choose one of three palettes for your storefront and service details.",
+      preset: "Shop palette", accent: "Accent colour", presets: { paper: "Paper", linen: "Linen", mist: "Green mist" },
+      accents: { indigo: "Indigo", clay: "Clay", teal: "Jade" },
+      preview: "Storefront preview", desktop: "Desktop", mobile: "Mobile", previewSize: "Preview size",
+      draft: "Unsaved changes — visitors still see the previous colours", saved: "Shop theme saved", save: "Save theme", reset: "Restore standard colours",
+      denied: "Your shop’s access changed. It can’t save these colours, but its previous colours are kept.", conflict: "Another tab changed the theme. Load the latest colours before saving.",
+      failed: "Could not save the theme. Please try again.", reload: "Load latest colours", visit: "View storefront",
+      fallback: "On Free, your palette uses its preset accent. If pilot access ends, the shop uses the standard colours. Your saved colours are kept.",
+    },
     promptpayDesc: "We generate the QR from this number. Money goes straight to your account.",
     promptpayLabel: "Phone number or national ID",
     noFeeNote:

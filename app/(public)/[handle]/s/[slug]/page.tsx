@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Check } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { ServiceOrderFlow } from "@/components/service-order-flow";
+import { ShopThemeSurface } from "@/components/shop-theme-surface";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShopStatusPill } from "@/components/status-pill";
@@ -62,55 +63,48 @@ export default async function ServicePage({ params }: Props) {
   const minimum = service.basePriceCents + (service.tiers.length ? Math.min(...service.tiers.map((tier) => tier.priceDeltaCents)) : 0);
 
   return (
-    <div className="page-width py-8 lg:py-12">
-      <Link
-        href={shopHref(shop.owner.handle ?? handle)}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {shop.displayName}
-      </Link>
-
-      <div className={cn("mt-5 grid min-w-0 gap-6", cover && "md:grid-cols-2 md:items-start")}>
-        {cover && <ArtImage
-          src={cover}
-          alt={service.title}
-          ratio={1.6}
-          className="w-full"
-        />}
-
-        <div>
-          <ShopStatusPill status={shop.status as ShopStatus} />
-          <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{service.title}</h1>
-          <p className="tabular mt-2 text-sm">{t.common.from} {formatMoney(minimum, shop.currency, locale)} · {service.deliveryDays} {t.common.days}</p>
-          {service.description ? (
-            <p className="mt-3 leading-relaxed text-muted-foreground">{service.description}</p>
-          ) : null}
-
-          {service.includes.length > 0 ? (
-            <Card className="mt-6 gap-3 p-5">
-              <p className="text-sm font-medium">{t.service.whatYouGet}</p>
-              <ul className="space-y-2 text-sm">
-                {service.includes.map((line) => (
-                  <li key={line} className="flex gap-2.5">
-                    <Check className="mt-0.5 size-4 shrink-0 text-success" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
+    <>
+      <ShopThemeSurface theme={shop.theme}>
+        <div className="page-width pt-8 pb-10 lg:pt-12">
+          <Link href={shopHref(shop.owner.handle ?? handle)}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-3.5" />
+            {shop.displayName}
+          </Link>
+          <div className={cn("mt-5 grid min-w-0 gap-6", cover && "md:grid-cols-2 md:items-start")}>
+            {cover && <ArtImage src={cover} alt={service.title} ratio={1.6} className="w-full" />}
+            <div>
+              <ShopStatusPill status={shop.status as ShopStatus} />
+              <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{service.title}</h1>
+              <p className="tabular mt-2 text-sm">{t.common.from} {formatMoney(minimum, shop.currency, locale)} · {service.deliveryDays} {t.common.days}</p>
+              {service.description && <p className="mt-3 leading-relaxed text-muted-foreground">{service.description}</p>}
+              {service.includes.length > 0 && (
+                <Card className="mt-6 gap-3 p-5">
+                  <p className="text-sm font-medium">{t.service.whatYouGet}</p>
+                  <ul className="space-y-2 text-sm">
+                    {service.includes.map((line) => (
+                      <li key={line} className="flex gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-success" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </div>
+          </div>
         </div>
+      </ShopThemeSurface>
+
+      <div className="page-width pb-8 lg:pb-12">
+        <Separator className="mb-10" />
+        {gate.ok ? <ServiceOrderFlow key={service.id} service={service} shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
+          <div className="flex flex-wrap items-center gap-3">
+            {gate.error === "own_shop" ? <Button asChild><Link href={dynamicHref(`/services/${service.id}`)}>{t.studio.editService}</Link></Button> :
+              <><p className="text-muted-foreground">{t.orderError.shopClosed}</p><Button asChild variant="outline"><Link href="/explore">{t.nav.explore}</Link></Button></>}
+          </div>}
       </div>
-
-      <Separator className="my-10" />
-
-      {gate.ok ? <ServiceOrderFlow key={service.id} service={service} shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
-        <div className="flex flex-wrap items-center gap-3">
-          {gate.error === "own_shop" ? <Button asChild><Link href={dynamicHref(`/services/${service.id}`)}>{t.studio.editService}</Link></Button> :
-            <><p className="text-muted-foreground">{t.orderError.shopClosed}</p><Button asChild variant="outline"><Link href="/explore">{t.nav.explore}</Link></Button></>}
-        </div>}
-    </div>
+    </>
   );
 }
 

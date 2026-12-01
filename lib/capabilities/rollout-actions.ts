@@ -14,6 +14,11 @@ export async function updateRollout(input: unknown) {
   const rows = await getDb().execute<{ version: number }>(rolloutMutationSql(v, session.user.id, newId("audit")));
   if (!rows.rows.length) return { ok: false, error: "conflict" } as const;
   revalidatePath("/admin/rollouts");
-  revalidatePath(v.capability === "crm" ? "/clients" : "/analytics", "layout");
+  if (v.capability === "themes") {
+    revalidatePath("/settings");
+    revalidatePath("/(public)/[handle]", "layout");
+  } else {
+    revalidatePath(v.capability === "crm" ? "/clients" : "/analytics", "layout");
+  }
   return { ok: true, version: rows.rows[0].version } as const;
 }

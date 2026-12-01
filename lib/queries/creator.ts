@@ -2,6 +2,9 @@ import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm
 import { getDb, schema } from "@/lib/db";
 import { normalizeHandle } from "@/lib/handles";
 import type { DiscoveryFilters } from "@/lib/shop/discovery";
+import { publicShopTheme } from "@/lib/shop/theme-server";
+import { themeRevision } from "@/lib/shop/theme-sql";
+import { cache } from "react";
 
 /**
  * ⚠️ Next **ไม่ถอด** percent-encoding ให้ใน `params`
@@ -50,7 +53,7 @@ const portfolioOrder = [
   asc(schema.portfolioItem.id),
 ];
 
-export async function getShopByHandle(handle: string) {
+export const getShopByHandle = cache(async function getShopByHandle(handle: string) {
   const db = getDb();
 
   const owner = await db.query.user.findFirst({
@@ -133,8 +136,8 @@ export async function getShopByHandle(handle: string) {
    */
   const status = page.suspendedAt ? "closed" : page.status;
 
-  return { owner, ...page, status };
-}
+  return { owner, ...page, status, theme: await publicShopTheme(page) };
+});
 
 const directoryVisibility = and(
   eq(schema.creatorPage.isPublished, true),
@@ -313,6 +316,7 @@ export async function getOwnShop(userId: string) {
   const db = getDb();
   return db.query.creatorPage.findFirst({
     where: eq(schema.creatorPage.userId, userId),
+    extras: (shop) => ({ themeRevision: themeRevision(shop.theme).as("theme_revision") }),
     with: {
       banner: true,
       avatar: true,

@@ -21,6 +21,10 @@ import { ensureShop } from "@/lib/shop/ensure";
 import { UserAvatar } from "@/components/user-avatar";
 import { ContactForm } from "./contact-form";
 import { PayoutForm } from "./payout-form";
+import { ShopThemeEditor } from "./shop-theme-editor";
+import { readShopTheme } from "@/lib/shop/theme-schema";
+import { visibleShopTheme } from "@/lib/shop/theme-policy";
+import { loadShopThemeAccess } from "@/lib/shop/theme-server";
 import type { PromptPayType } from "@/lib/payments/promptpay-id";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -31,7 +35,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   const { user } = await requireCreator();
   await ensureShop(user.id, user.handle);
-  const [shop, accounts] = await Promise.all([
+  const [shop, accounts, themeAccess] = await Promise.all([
     getOwnShop(user.id),
     /**
      * ป้ายวิธีเข้าสู่ระบบต้องมาจากบัญชีที่ผูกไว้จริง
@@ -42,7 +46,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       .select({ providerId: schema.account.providerId })
       .from(schema.account)
       .where(eq(schema.account.userId, user.id)),
+    loadShopThemeAccess(user.id).catch(() => null),
   ]);
+  const previewWork = shop?.portfolio.find(item => item.media?.contentType.startsWith("image/") || item.media?.posterUrl);
+  const previewService = shop?.services.find(service => service.isActive);
   const providers = new Set(accounts.map((a) => a.providerId));
   const signInBadges = [
     providers.has("google") ? t.settings.signedInWithGoogle : null,
@@ -170,20 +177,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             </Button>
           </Card>
 
-          {/*
-            ธีมหน้าร้านยังไม่ได้สร้าง — คอลัมน์ `creator_page.theme` ไม่มีใครเขียนหรืออ่าน
-            เดิมตรงนี้มีปุ่มวงกลมสีสามปุ่มที่กดแล้วไม่เกิดอะไร กับป้าย Pro ที่ชวนให้จ่ายเพื่อปลดล็อก
-            ปุ่มที่กดแล้วไม่บันทึกแย่กว่าไม่มีปุ่ม จึงเหลือแค่การ์ดที่บอกตรง ๆ ว่ายังไม่มี
-          */}
-          <Card className="gap-2 p-5">
-            <div className="flex items-center gap-2">
-              <p className="font-medium">{t.settings.themeTitle}</p>
-              <ComingSoonBadge capabilities={CAPABILITY_SURFACES.settings.theme} />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t.settings.themeDesc}
-            </p>
-          </Card>
+          {shop && user.handle && themeAccess?.creatorPageId === shop.id && themeAccess.level !== "off"
+            ? <ShopThemeEditor key={`${shop.themeRevision}-${themeAccess.level}`} revision={shop.themeRevision}
+              initial={visibleShopTheme(readShopTheme(shop.theme), themeAccess.level)} customAccent={themeAccess.level === "accent"} shop={{
+              name: shop.displayName, handle: user.handle, tagline: shop.tagline,
+              avatar: shop.avatar?.url || user.image || null,
+              image: previewWork?.media?.posterUrl || previewWork?.media?.url || previewService?.cover?.url || null,
+              title: previewWork ? previewWork.title : previewService?.title ?? "",
+            }} />
+            : <Card className="gap-2 p-5">
+                <div className="flex items-center gap-2">
+                  <p className="font-medium">{t.settings.themeTitle}</p>
+                  <ComingSoonBadge capabilities={CAPABILITY_SURFACES.settings.theme} />
+                </div>
+                <p className="text-sm text-muted-foreground">{t.settings.themeDesc}</p>
+              </Card>}
         </TabsContent>
 
         {/* การรับเงิน */}

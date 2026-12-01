@@ -5,6 +5,7 @@ import { Clock, Eye, ExternalLink } from "lucide-react";
 import { isSafeSocialUrl } from "@/lib/shop/socials";
 import { ArtAvatar, ArtImage } from "@/components/art-image";
 import { ShopPortfolio } from "@/components/shop-portfolio";
+import { ShopThemeSurface } from "@/components/shop-theme-surface";
 import { ShopStatusPill } from "@/components/status-pill";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,7 @@ export default async function CreatorPage({ params }: Props) {
   const longest = Math.max(...days);
 
   return (
-    <div className="pb-20">
+    <ShopThemeSurface theme={shop.theme} className="pb-20">
       {!shop.isPublished && isOwner ? (
         <div className="border-b border-warning/30 bg-warning/10">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
@@ -277,6 +278,6 @@ export default async function CreatorPage({ params }: Props) {
           </Link>
         </p>
       </div>
-    </div>
+    </ShopThemeSurface>
   );
 }

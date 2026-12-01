@@ -3,17 +3,19 @@ import { and, desc, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getDb, schema } from "@/lib/db";
 import { getLocale } from "@/lib/i18n/server";
+import { getDictionary } from "@/lib/i18n/dictionaries";
 import { RolloutControls } from "./controls";
 import { PILOT_CAPABILITIES } from "@/lib/capabilities/rollout-policy";
 import { dynamicHref } from "@/lib/routes";
 
 export default async function RolloutsPage({ searchParams }: PageProps<"/admin/rollouts">) {
   await requireAdmin();
-  const th = (await getLocale()) === "th";
+  const locale = await getLocale();
+  const th = locale === "th";
   const db = getDb();
   const { shop: search, capability: selected } = await searchParams;
   const capability = PILOT_CAPABILITIES.find(c => c === selected) ?? "crm";
-  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export" };
+  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export", themes: getDictionary(locale).settings.themeTitle };
   const shopFilter = typeof search === "string" ? search.trim().slice(0, 150) : "";
   const [release] = await db.select().from(schema.capabilityRollout).where(eq(schema.capabilityRollout.capability, capability)).limit(1);
   const members = await db.select({ shopId: schema.capabilityCohort.creatorPageId, cohort: schema.capabilityCohort.cohort, version: schema.capabilityCohort.version })

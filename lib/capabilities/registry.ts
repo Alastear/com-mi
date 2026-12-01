@@ -11,7 +11,7 @@ export type CapabilityDefinition = Readonly<{
 
 /** Public metadata only. Never put account IDs, allowlists or secrets here. */
 export const CAPABILITIES = {
-  themes: { roadmap: "THM", implemented: false, status: "planned", entitlement: "custom_theme" },
+  themes: { roadmap: "THM", implemented: true, status: "planned", entitlement: "custom_theme" },
   hide_badge: { roadmap: "BDG", implemented: false, status: "planned", entitlement: "hide_badge" },
   custom_brief: { roadmap: "BRF", implemented: false, status: "planned", entitlement: "custom_form" },
   reference_uploads: { roadmap: "REF", implemented: false, status: "planned", entitlement: null },

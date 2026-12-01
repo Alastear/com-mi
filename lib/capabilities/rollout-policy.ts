@@ -1,9 +1,9 @@
 import { z } from "zod";
-import type { CapabilityDefinition } from "./registry";
+import { CAPABILITIES, type CapabilityDefinition, type CapabilityId } from "./registry";
 import type { CapabilityContext } from "./policy";
 
 // Public launch is a code release, not an admin toggle. No live/planned reset here.
-export const PILOT_CAPABILITIES = ["crm", "analytics", "csv_export"] as const;
+export const PILOT_CAPABILITIES = ["crm", "analytics", "csv_export", "themes"] as const;
 export type PilotCapability = (typeof PILOT_CAPABILITIES)[number];
 const common = { capability: z.enum(PILOT_CAPABILITIES), version: z.number().int().min(0).max(2147483646), reason: z.string().trim().min(5).max(500) };
 export const RolloutInput = z.discriminatedUnion("kind", [
@@ -21,4 +21,12 @@ export function resolveRollout(definition: CapabilityDefinition, context: Capabi
     definition: { ...definition, status: state === "internal" && !internalEnvironment ? "paused" as const : state },
     context: { ...context, inInternalCohort: internalEnvironment && cohort === "internal", inBetaCohort: cohort === "beta" },
   };
+}
+
+export type ShopCapabilityContext = CapabilityContext & { rollouts: Partial<Record<CapabilityId, { status: string; cohort: string | null }>> };
+
+/** Public presentation and owner actions evaluate the same shop's current rollout and plan. */
+export function resolveShopCapability(id: CapabilityId, shop: ShopCapabilityContext, environment: string | undefined) {
+  const row = shop.rollouts[id];
+  return resolveRollout(CAPABILITIES[id], shop, row?.status, row?.cohort ?? undefined, environment);
 }

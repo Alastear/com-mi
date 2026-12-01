@@ -279,7 +279,7 @@ const UNLIMITED_CELL = { t: "unlimited" } as const;
 
 /**
  * `soon` คือสถานะเปิดใช้สาธารณะจาก capability registry ไม่ใช่สถานะการเขียนโค้ด:
- *   theme      คอลัมน์ `creator_page.theme` มีแต่ไม่มีใครเขียนหรืออ่าน ปุ่มสีในตั้งค่ากดแล้วไม่มีผล
+ *   theme      พรีเซ็ตและสีเน้นทดลองแยกรายร้านใน Settings; ยังไม่เปิดทั่วไป
  *   badge      บรรทัด "สร้างด้วย com-mi" แสดงทุกร้านเสมอ ไม่มีสวิตช์
  *   form       ฟอร์มบรีฟเป็นชุดเดียวที่เขียนตายไว้ใน service-order-flow.tsx ไม่มีทั้ง 3 ชุดและแบบสร้างเอง
  *   milestone  งวดงานหลายงวด — ที่มีจริงคือมัดจำก้อนเดียว + ส่วนที่เหลือก่อนรับไฟล์ ซึ่งแยกเป็นแถว
@@ -303,7 +303,7 @@ export const COMPARISON: ComparisonGroup[] = [
     rows: [
       { key: "shop", free: true, pro: true },
       { key: "portfolio", free: "30", pro: "300" },
-      { key: "theme", free: { t: "presets3" }, pro: true, ...capabilityPresentation(CAPABILITY_SURFACES.pricing.theme) },
+      { key: "theme", free: { t: "presets3" }, pro: { t: "presetsAndAccent" }, ...capabilityPresentation(CAPABILITY_SURFACES.pricing.theme) },
       { key: "badge", free: false, pro: true, ...capabilityPresentation(CAPABILITY_SURFACES.pricing.badge) },
     ],
   },
