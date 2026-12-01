@@ -13,7 +13,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
   const db = getDb();
   const { shop: search, capability: selected } = await searchParams;
   const capability = PILOT_CAPABILITIES.find(c => c === selected) ?? "crm";
-  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics" };
+  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export" };
   const shopFilter = typeof search === "string" ? search.trim().slice(0, 150) : "";
   const [release] = await db.select().from(schema.capabilityRollout).where(eq(schema.capabilityRollout.capability, capability)).limit(1);
   const members = await db.select({ shopId: schema.capabilityCohort.creatorPageId, cohort: schema.capabilityCohort.cohort, version: schema.capabilityCohort.version })
@@ -24,7 +24,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
     <nav aria-label={th ? "เลือกฟีเจอร์" : "Select feature"} className="flex flex-wrap gap-2">{PILOT_CAPABILITIES.map(id =>
       <Link key={id} href={dynamicHref(`/admin/rollouts?capability=${id}`)} aria-current={id === capability ? "page" : undefined} className="rounded-md border px-3 py-2 aria-[current=page]:bg-accent">{names[id]}</Link>)}</nav>
     <h1 className="text-xl font-semibold">{th ? `กลุ่มทดลอง: ${names[capability]}` : `${names[capability]} rollout`}</h1>
-    <p className="text-sm text-muted-foreground">{th ? "internal ใช้เฉพาะ staging/development ส่วน beta ต้องเปิดให้ร้านนั้นด้วย เมื่อพักฟีเจอร์ ร้านจะสร้างรายงานใหม่หรือแก้โน้ตไม่ได้" : "Internal access is for staging/development. Beta also requires shop membership. Pausing stops new reports or note edits."}</p>
+    <p className="text-sm text-muted-foreground">{th ? "internal ใช้เฉพาะ staging/development ส่วน beta ต้องเปิดให้ร้านนั้นด้วย การพักมีผลเฉพาะฟีเจอร์ที่เลือก" : "Internal access is for staging/development. Beta also requires shop membership. Pausing affects only the selected feature."}</p>
     <p>{th ? "สถานะปัจจุบัน" : "Current status"}: {release?.status ?? "planned"}</p>
     <RolloutControls key={`release-${release?.version ?? 0}`} capability={capability} kind="release" current={release?.status} version={release?.version ?? 0} />
     <RolloutControls capability={capability} kind="cohort" version={0} />

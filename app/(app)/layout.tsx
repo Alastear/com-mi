@@ -13,11 +13,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    */
   const { user } = await requireCreator();
   // A rollout-store outage must not block the rest of the workspace. The report handles its own errors.
-  const analyticsAvailable = Boolean(await ownAnalyticsScope().catch(() => null));
+  const scope = await ownAnalyticsScope().catch(() => null);
 
   return (
     <AppShell
-      analyticsAvailable={analyticsAvailable}
+      analyticsTool={scope?.canReport ? "analytics" : scope?.canExport ? "csv_export" : null}
       user={{
         name: user.name,
         email: user.email,

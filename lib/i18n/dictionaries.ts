@@ -1223,6 +1223,15 @@ const th = {
     firstEvidence: "วันที่แรกที่มีหลักฐานรับหรือจบงาน: {date}",
     definitions: "วิธีนับ", definitionsText: "คำขอใหม่นับตามวันสร้างออเดอร์ รวมงานจากใบเชิญ ลูกค้าซ้ำนับคนที่ร้านรับงานทั้งก่อนและในช่วงที่เลือก งานที่ยังไม่ปิดนับตั้งแต่รับงานจนถึงส่งมอบ ยอดรับยึดวันที่ชำระ แยกตามสกุลเงิน และปรับย้อนหลังเมื่อยกเลิกการยืนยัน",
     error: "โหลดรายงานไม่สำเร็จ",
+    csv: {
+      title: "ส่งออกงานและยอดรับ", nav: "ส่งออก CSV", apply: "ใช้ช่วงวันที่นี้", download: "ดาวน์โหลด CSV", preparing: "กำลังเตรียม CSV…",
+      description: "หนึ่งแถวต่อคำขอ การรับงาน การจบงาน หรือยอดชำระที่ยืนยันแล้วในช่วงที่เลือก หากไม่มีรายการ ไฟล์จะมีเฉพาะหัวตาราง",
+      headers: { day: "วันที่ (เวลาไทย)", code: "รหัสงาน", kind: "กิจกรรม", payment: "รหัสรายการรับเงิน", currency: "สกุลเงิน", amount: "ยอดรับที่ยืนยัน" },
+      events: { requested: "คำขอใหม่", accepted: "รับงาน", completed: "จบงาน", receipt: "รับเงิน" },
+      signedOut: "กรุณาเข้าสู่ระบบอีกครั้งเพื่อดาวน์โหลด CSV", denied: "ร้านนี้ยังไม่มีสิทธิ์ดาวน์โหลด CSV",
+      tooLarge: "ช่วงนี้มีมากกว่า {limit} รายการ กรุณาเลือกช่วงวันที่สั้นลงแล้วดาวน์โหลดอีกครั้ง",
+      failed: "ดาวน์โหลด CSV ไม่สำเร็จ กรุณาลองอีกครั้ง",
+    },
   },
 
   listings: {
@@ -2480,6 +2489,15 @@ const en: Dictionary = {
     firstEvidence: "Earliest recorded acceptance or completion: {date}",
     definitions: "How this is counted", definitionsText: "Requests count orders on their creation date, including invitations. Returning clients had work accepted both before and during the period. Open commissions are accepted through delivered orders still awaiting closure. Receipts use the payment date, stay in their original currency, and change if confirmation is voided.",
     error: "Could not load the report",
+    csv: {
+      title: "Export orders and receipts", nav: "CSV export", apply: "Apply dates", download: "Download CSV", preparing: "Preparing CSV…",
+      description: "One row per request, acceptance, completion or confirmed payment in the selected period. A period with no entries produces a header-only file.",
+      headers: { day: "Date (Bangkok)", code: "Order code", kind: "Activity", payment: "Payment reference", currency: "Currency", amount: "Confirmed amount" },
+      events: { requested: "Requested", accepted: "Accepted", completed: "Completed", receipt: "Payment received" },
+      signedOut: "Sign in again to download the CSV.", denied: "CSV downloads aren’t enabled for this shop.",
+      tooLarge: "This period has more than {limit} entries. Choose a shorter date range and download again.",
+      failed: "Could not download the CSV. Please try again.",
+    },
   },
 
   listings: {

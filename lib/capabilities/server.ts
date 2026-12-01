@@ -7,6 +7,19 @@ import { CAPABILITIES, type CapabilityId } from "./registry";
 import { evaluateCapability, type CapabilityOperation } from "./policy";
 import { resolveRollout } from "./rollout-policy";
 
+/** userId comes from the authenticated session. Each capability gets its own current decision. */
+export async function ownerCapabilityAccess<C extends CapabilityId>(userId: string, capabilities: readonly C[],
+  creatorPageId?: string, operation: CapabilityOperation = "write") {
+  const shop = await loadCapabilityContext(getDb(), userId, creatorPageId, capabilities.filter(id => CAPABILITIES[id].implemented));
+  if (!shop) return null;
+  const decisions = new Map(capabilities.map(id => {
+    const rollout = shop.rollouts[id];
+    const { definition, context } = resolveRollout(CAPABILITIES[id], shop, rollout?.status, rollout?.cohort ?? undefined, process.env.APP_ENV);
+    return [id, evaluateCapability(definition, context, operation)] as const;
+  }));
+  return { scope: { userId, creatorPageId: shop.creatorPageId, isDemo: shop.isDemo }, decisions };
+}
+
 /**
  * Must be called inside each future query/action, before loading feature data or writing.
  * Only the authenticated ID comes from the session; ownership, plan and suspension are fresh.
@@ -19,11 +32,9 @@ export async function requireCapability(
   operation: CapabilityOperation = "write",
 ) {
   const session = await requireSession();
-  const base = CAPABILITIES[capability];
-  const shop = await loadCapabilityContext(getDb(), session.user.id, creatorPageId, base.implemented ? capability : undefined);
-  if (!shop) throw new CapabilityAccessError("unauthorized");
-  const { definition, context } = resolveRollout(base, shop, shop.release ?? undefined, shop.cohort ?? undefined, process.env.APP_ENV);
-  const decision = evaluateCapability(definition, context, operation);
+  const access = await ownerCapabilityAccess(session.user.id, [capability], creatorPageId, operation);
+  const decision = access?.decisions.get(capability);
+  if (!access || !decision) throw new CapabilityAccessError("unauthorized");
   if (!decision.allowed) throw new CapabilityAccessError(decision.reason);
-  return { userId: session.user.id, creatorPageId: shop.creatorPageId, isDemo: shop.isDemo };
+  return access.scope;
 }

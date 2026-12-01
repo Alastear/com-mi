@@ -23,7 +23,7 @@ export const CAPABILITIES = {
   waitlist: { roadmap: "WTL", implemented: false, status: "planned", entitlement: "waitlist_broadcast" },
   crm: { roadmap: "CRM", implemented: true, status: "planned", entitlement: "crm" },
   analytics: { roadmap: "ANL", implemented: true, status: "planned", entitlement: "analytics" },
-  csv_export: { roadmap: "EXP", implemented: false, status: "planned", entitlement: "export" },
+  csv_export: { roadmap: "EXP", implemented: true, status: "planned", entitlement: "export" },
 } as const satisfies Record<string, CapabilityDefinition>;
 
 export type CapabilityId = keyof typeof CAPABILITIES;

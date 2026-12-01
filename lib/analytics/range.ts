@@ -25,3 +25,15 @@ export function reportRange({ days, from, to }: ReportParams, today: string): Re
   if (!period) return null;
   return { from: new Date(Date.parse(today) - (period - 1) * DAY).toISOString().slice(0, 10), to: today, period };
 }
+
+/** Download URLs accept date filters only: no caller-supplied owner, shop or duplicate selectors. */
+export function exportRange(search: URLSearchParams, today: string) {
+  const params: ReportParams = {};
+  for (const [key, value] of search) {
+    if ((key !== "days" && key !== "from" && key !== "to") || params[key] !== undefined) return null;
+    params[key] = value;
+  }
+  return reportRange(params, today);
+}
+
+export const exportFilename = (range: Pick<ReportRange, "from" | "to">) => `com-mi-activity-${range.from}_${range.to}.csv`;

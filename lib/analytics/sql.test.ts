@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { reportTotals, type ActivityReport } from "./report";
-import { activityReportSql } from "./sql";
+import { activityExportSql, activityReportSql, CSV_ROW_LIMIT } from "./sql";
+import type { ExportEntry } from "./csv";
 
 test("shop activity reconciles dated transitions and current receipts in PostgreSQL", async t => {
   const pg = new PGlite();
@@ -56,6 +57,9 @@ test("shop activity reconciles dated transitions and current receipts in Postgre
     const { rows: [row] } = await db.execute<ActivityReport>(activityReportSql(shopId, { from, to, period: null }));
     return row;
   }
+  async function entries(shopId: string, from = "2026-11-01", to = "2026-11-02") {
+    return (await db.execute<ExportEntry>(activityExportSql(shopId, { from, to, period: null }))).rows;
+  }
   const row = await report("pa");
   assert.deepEqual(row.days, [
     { day: "2026-11-01", requests: 2, accepted: 2, completed: 1, receipts: { THB: "1250", USD: "35" } },
@@ -66,11 +70,34 @@ test("shop activity reconciles dated transitions and current receipts in Postgre
   assert.equal(row.undated_orders, 1);
   assert.equal(row.first_evidence, "2026-10-02");
   assert.deepEqual(reportTotals(row.days).receipts, new Map([["THB", BigInt(1250)], ["USD", BigInt(800)]]));
+  await t.test("individual export events reconcile to every report day and currency, including split receipts and prior orders", async () => {
+    const rows = await entries("pa");
+    assert.deepEqual(rows.filter(r => r.kind === "receipt").map(r => [r.code, r.payment_ref]), [["o1", "p1"], ["o1", "p2"], ["o3", "p9"], ["o3", "p3"]]);
+    assert.equal(rows.length, 11);
+    for (const { day, receipts, ...counts } of row.days) {
+      const sameDay = rows.filter(r => r.day === day);
+      for (const [kind, n] of [["requested", counts.requests], ["accepted", counts.accepted], ["completed", counts.completed]] as const) {
+        assert.equal(sameDay.filter(r => r.kind === kind && r.amount_cents === null).length, n);
+      }
+      const amounts = new Map<string, bigint>();
+      for (const r of sameDay.filter(r => r.kind === "receipt")) amounts.set(r.currency!, (amounts.get(r.currency!) ?? BigInt(0)) + BigInt(r.amount_cents!));
+      assert.deepEqual(Object.fromEntries(Array.from(amounts, ([c, n]) => [c, String(n)])), receipts);
+    }
+    assert.deepEqual(await entries("empty"), []);
+    assert.deepEqual(await entries("pa", "2026-09-01", "2026-09-07"), []);
+    assert.deepEqual([...new Set((await entries("pb")).map(r => r.code))], ["o7"]);
+  });
   await pg.exec("update payment_record set voided_at=now() where id='p2'");
   assert.deepEqual((await report("pa")).days[0].receipts, { THB: "1000", USD: "35" });
+  assert.ok(!(await entries("pa")).some(r => r.payment_ref === "p2"));
   const quiet = await report("pa", "2026-09-01", "2026-09-07");
   assert.equal(quiet.has_orders, true);
   assert.equal(reportTotals(quiet.days).hasActivity, false);
   assert.equal((await report("empty")).has_orders, false);
   assert.deepEqual((await report("pb")).days[0].receipts, { EUR: "999" });
+  await t.test("export query returns a bounded overflow sentinel even when one day exceeds the limit", async () => {
+    await pg.exec(`insert into "order"(id,code,creator_page_id,client_user_id,created_at)
+      select 'bulk-'||n,'bulk-'||n,'pa','d','2025-01-01T05:00Z' from generate_series(1, ${CSV_ROW_LIMIT + 2}) n`);
+    assert.equal((await entries("pa", "2025-01-01", "2025-01-01")).length, CSV_ROW_LIMIT + 1);
+  });
 });

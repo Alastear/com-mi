@@ -1,12 +1,14 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { schema, type getDb } from "@/lib/db";
 import type { CapabilityContext } from "./policy";
 import type { CapabilityId } from "./registry";
 
+type Rollouts = Partial<Record<CapabilityId, { status: string; cohort: string | null }>>;
+
 /** Without a resource id, resolve the unique shop belonging to this authenticated user. */
 export async function loadCapabilityContext(
-  db: ReturnType<typeof getDb>, userId: string, creatorPageId?: string, capability?: CapabilityId,
-): Promise<(CapabilityContext & { creatorPageId: string; isDemo: boolean; release: string | null; cohort: string | null }) | null> {
+  db: ReturnType<typeof getDb>, userId: string, creatorPageId?: string, capabilities: CapabilityId[] = [],
+): Promise<(CapabilityContext & { creatorPageId: string; isDemo: boolean; rollouts: Rollouts }) | null> {
   const { capabilityRollout: rollout, capabilityCohort: member } = schema;
   const [row] = await db.select({
     creatorPageId: schema.creatorPage.id,
@@ -16,17 +18,18 @@ export async function loadCapabilityContext(
     planUntil: schema.user.planUntil,
     userSuspendedAt: schema.user.suspendedAt,
     shopSuspendedAt: schema.creatorPage.suspendedAt,
-    // Two primary-key lookups in the same snapshot as ownership/plan, including on sidebar reads.
-    release: capability ? sql<string | null>`(select ${rollout.status} from ${rollout} where ${rollout.capability} = ${capability})` : sql<null>`null`,
-    cohort: capability ? sql<string | null>`(select ${member.cohort} from ${member} where ${member.capability} = ${capability}
-      and ${member.creatorPageId} = ${schema.creatorPage.id})` : sql<null>`null`,
+    // Only the requested features for this shop, in the same round trip as ownership and plan.
+    rollouts: capabilities.length ? sql<Rollouts>`coalesce((select jsonb_object_agg(${rollout.capability},
+      jsonb_build_object('status', ${rollout.status}, 'cohort', ${member.cohort}))
+      from ${rollout} left join ${member} on ${member.capability} = ${rollout.capability} and ${member.creatorPageId} = ${schema.creatorPage.id}
+      where ${inArray(rollout.capability, capabilities)}), '{}'::jsonb)` : sql<Rollouts>`'{}'::jsonb`,
   }).from(schema.creatorPage)
     .innerJoin(schema.user, eq(schema.user.id, schema.creatorPage.userId))
     .where(and(eq(schema.creatorPage.userId, userId), creatorPageId === undefined ? undefined : eq(schema.creatorPage.id, creatorPageId)))
     .limit(1);
   return row ? {
     creatorPageId: row.creatorPageId, isDemo: row.isDemo,
-    release: row.release, cohort: row.cohort,
+    rollouts: row.rollouts,
     userId, ownerUserId: row.ownerUserId, plan: row.plan, planUntil: row.planUntil,
     userSuspended: row.userSuspendedAt !== null, shopSuspended: row.shopSuspendedAt !== null,
     // Only resolveRollout may turn private store values into membership.

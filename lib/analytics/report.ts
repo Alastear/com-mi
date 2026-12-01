@@ -33,10 +33,14 @@ export function reportTotals(days: ReportDay[]) {
   return { requests, accepted, completed, receipts, hasActivity: Boolean(requests || accepted || completed || receipts.size) };
 }
 
-export function receiptLabel(cents: string | bigint, currency: string, locale: Locale) {
+/** No floating-point rounding or locale separators in the underlying decimal amount. */
+export function receiptDecimal(cents: string | bigint | number) {
   const digits = String(cents).replace(/^-/, "").padStart(3, "0");
-  const fraction = digits.slice(-2);
-  const amount = `${String(cents).startsWith("-") ? "-" : ""}${digits.slice(0, -2)}.${fraction}` as `${number}`;
-  const number = new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: fraction === "00" ? 0 : 2, maximumFractionDigits: 2 });
+  return `${String(cents).startsWith("-") ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}` as `${number}`;
+}
+
+export function receiptLabel(cents: string | bigint, currency: string, locale: Locale) {
+  const amount = receiptDecimal(cents);
+  const number = new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: amount.endsWith(".00") ? 0 : 2, maximumFractionDigits: 2 });
   return `${number.format(amount)} ${currency}`;
 }

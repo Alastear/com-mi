@@ -15,6 +15,7 @@ import {
   Users,
   Send,
   ExternalLink,
+  FileDown,
 } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { Disclosure } from "@/components/disclosure";
@@ -47,7 +48,9 @@ import { shopUrlDisplay } from "@/lib/site";
  * อยู่ในกลุ่ม upcoming ยกเว้นเครื่องมือที่เปิดจริงให้ร้านนี้แล้ว
  * ป้ายไม่ใช่ permission gate: query/action ของฟีเจอร์จริงต้องตรวจฝั่ง server เสมอ
  */
-function useNavItems(analyticsAvailable: boolean) {
+type AnalyticsTool = "analytics" | "csv_export" | null;
+
+function useNavItems(analyticsTool: AnalyticsTool) {
   const t = useDict();
   const { locale } = useLocale();
   return [
@@ -60,14 +63,15 @@ function useNavItems(analyticsAvailable: boolean) {
     { href: "/portfolio", label: t.nav.portfolio, icon: Images },
     { href: "/files", label: locale === "th" ? "จัดการไฟล์" : "Files", icon: Images },
     { href: "/clients", label: t.nav.clients, icon: Users, ...capabilityPresentation(CAPABILITY_SURFACES.nav["/clients"]) },
-    { href: "/analytics", label: t.nav.analytics, icon: BarChart3, ...(analyticsAvailable ? { capabilities: CAPABILITY_SURFACES.nav["/analytics"] } : capabilityPresentation(CAPABILITY_SURFACES.nav["/analytics"])) },
+    { href: "/analytics", label: analyticsTool === "csv_export" ? t.analytics.csv.nav : t.nav.analytics, icon: analyticsTool === "csv_export" ? FileDown : BarChart3,
+      ...(analyticsTool ? { capabilities: [analyticsTool] } : capabilityPresentation(CAPABILITY_SURFACES.nav["/analytics"])) },
     { href: "/settings", label: t.nav.settings, icon: Settings },
   ] as const;
 }
 
-function NavList({ onNavigate, analyticsAvailable }: { onNavigate?: () => void; analyticsAvailable: boolean }) {
+function NavList({ onNavigate, analyticsTool }: { onNavigate?: () => void; analyticsTool: AnalyticsTool }) {
   const pathname = usePathname();
-  const items = useNavItems(analyticsAvailable);
+  const items = useNavItems(analyticsTool);
   const t = useDict();
   const groups = [
     { title: t.redesign.workspace, items: items.filter((i) => ["/dashboard", "/orders", "/invites"].includes(i.href)) },
@@ -110,17 +114,17 @@ export type SessionUser = {
 export function AppShell({
   user,
   children,
-  analyticsAvailable,
+  analyticsTool,
 }: {
   user: SessionUser;
   children: React.ReactNode;
-  analyticsAvailable: boolean;
+  analyticsTool: AnalyticsTool;
 }) {
   const t = useDict();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
-  const currentPage = useNavItems(analyticsAvailable).find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const currentPage = useNavItems(analyticsTool).find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   /**
    * ⚠️ ป้ายแพ็กเกจต้องมาจากแพ็กเกจที่ใช้จริง ไม่ใช่ค่าที่เก็บใน DB
    * เดิมอ่าน `user.plan` ตรง ๆ ช่วงเบต้าทุกคนจึงเห็น "Free" + ปุ่มอัปเกรดทุกหน้า
@@ -145,7 +149,7 @@ export function AppShell({
         <div className="flex h-16 shrink-0 items-center border-b px-6">
           <Logo href="/dashboard" />
         </div>
-        <NavList analyticsAvailable={analyticsAvailable} />
+        <NavList analyticsTool={analyticsTool} />
 
         <div className="mt-auto p-3">
           <div className="border-t px-3 pt-3">
@@ -182,7 +186,7 @@ export function AppShell({
               <SheetTitle className="flex h-18 shrink-0 items-center px-6">
                 <Logo href="/dashboard" />
               </SheetTitle>
-              <NavList analyticsAvailable={analyticsAvailable} onNavigate={() => setMenuOpen(false)} />
+              <NavList analyticsTool={analyticsTool} onNavigate={() => setMenuOpen(false)} />
             </SheetContent>
           </Sheet>
 
