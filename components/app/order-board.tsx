@@ -285,6 +285,7 @@ function OrderCard({
    */
   const due = order.due;
   const urgency = due === null ? null : due.tone === "normal" ? "ok" : due.tone;
+  const moveTargets = boardMenuTargets(order.status);
 
   return (
     <div
@@ -317,7 +318,7 @@ function OrderCard({
 
       {/* draggable={false} — anchor ลากได้เองโดยปริยาย ต้องปิดไม่ให้แย่งเป็น drag source */}
       <Link href={orderHref(order.code)} draggable={false} className="block p-3 pl-3.5">
-        <div className="flex gap-2.5">
+        <div className={cn("flex gap-2.5", moveTargets.length > 0 && "pr-8 pointer-coarse:pr-11")}>
           <div className="min-w-0 flex-1">
             <p className="tabular font-mono text-xs text-muted-foreground">#{order.code}</p>
             <p className="truncate text-sm font-medium">{order.title}</p>
@@ -382,12 +383,12 @@ function OrderCard({
       </Link>
 
       {/* ทางเลือกสำหรับคีย์บอร์ดและมือถือ — HTML5 DnD ใช้ไม่ได้บนสองอย่างนี้ */}
-      <DropdownMenu>
+      {moveTargets.length > 0 && <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="absolute top-1.5 right-1.5 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+            className="absolute top-1.5 right-1.5 size-8 bg-card transition-opacity pointer-coarse:size-11 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-open:opacity-100"
             aria-label={t.order.moveTo}
           >
             <MoveRight className="size-3.5" />
@@ -396,13 +397,13 @@ function OrderCard({
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>{t.order.moveTo}</DropdownMenuLabel>
           {/* เฉพาะปลายทางที่ state machine อนุญาตจริง — เดิมโชว์ทุกคอลัมน์แล้วกดแล้วพัง */}
-          {boardMenuTargets(order.status).map((to) => (
+          {moveTargets.map((to) => (
             <DropdownMenuItem key={to} onClick={() => onMove(to)}>
               {t.orderStatus[to]}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </div>
   );
 }

@@ -58,8 +58,8 @@ try {
   await db`update "user" set role='admin' where id=${actor.id} and email=${actor.email}`;
   const admin = await a.newPage(); await admin.goto(`${origin}/admin/rollouts`);
   async function release(value: string) {
-    await admin.reload(); const form = admin.locator("form").filter({ has: admin.getByText("CRM release status", { exact: true }) });
-    await form.locator("select").selectOption(value); await form.locator('[name="reason"]').fill(`Browser QA ${f.runId}`);
+    await admin.reload(); const form = admin.getByRole("group", { name: "Feature release status" });
+    await form.getByRole("combobox").click(); await admin.getByRole("option", { name: value, exact: true }).click(); await form.locator('[name="reason"]').fill(`Browser QA ${f.runId}`);
     await form.getByRole("button", { name: "Save access change" }).click();
     await expect(admin.getByText(`Current status: ${value}`, { exact: true })).toBeVisible();
   }
@@ -116,15 +116,15 @@ try {
   await check("revoked cohort blocks stale editor and preserves owned read access", async () => {
     await release("beta"); await owner.reload(); await expect(owner.locator("#client-note")).toBeVisible();
     const form = admin.locator("form").filter({ has: admin.getByText(f.shops[0].id, { exact: true }) });
-    await form.locator("select").selectOption("revoked"); await form.locator('[name="reason"]').fill(`Browser QA ${f.runId}`);
+    await form.getByRole("combobox").click(); await admin.getByRole("option", { name: "revoked" }).click(); await form.locator('[name="reason"]').fill(`Browser QA ${f.runId}`);
     await form.getByRole("button", { name: "Save access change" }).click();
-    await expect(form.locator("select")).toHaveValue("revoked");
+    await expect(form.getByRole("combobox")).toHaveText("revoked");
     // Wait for the persisted revocation rather than the optimistic select value.
     await expect.poll(async () => (await db`select cohort from capability_cohort where capability='crm' and creator_page_id=${f.shops[0].id}`)[0].cohort).toBe("revoked");
     await owner.locator("#client-note").fill("revoked draft must not persist"); await owner.getByRole("button", { name: "Save", exact: true }).click();
     await expect(owner.getByText(/Could not save/)).toBeVisible();
     await owner.reload(); await expect(owner.getByText(note, { exact: true })).toBeVisible(); await expect(owner.locator("#client-note")).toHaveCount(0);
-    await form.locator("select").selectOption("beta"); await form.locator('[name="reason"]').fill(`Browser QA ${f.runId}`);
+    await form.getByRole("combobox").click(); await admin.getByRole("option", { name: "beta", exact: true }).click(); await form.locator('[name="reason"]').fill(`Browser QA ${f.runId}`);
     await form.getByRole("button", { name: "Save access change" }).click();
     await expect.poll(async () => (await db`select cohort from capability_cohort where capability='crm' and creator_page_id=${f.shops[0].id}`)[0].cohort).toBe("beta");
     await owner.reload(); await expect(owner.locator("#client-note")).toBeVisible();

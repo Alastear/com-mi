@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormSelect } from "@/components/ui/select";
 import { Disclosure } from "@/components/disclosure";
 import { useDict } from "@/lib/i18n/client";
 import { removePortfolioItem, saveWorkDetails } from "@/lib/media/actions";
@@ -113,11 +114,8 @@ function Work({ item, services }: { item: Item; services: Service[] }) {
             </div>
             {services.length > 0 && <div>
               <Label htmlFor={`service-${item.id}`}>{t.portfolio.linkService}</Label>
-              <select id={`service-${item.id}`} name="service" defaultValue={item.linkedServiceId ?? ""}
-                className="mt-1 min-h-11 w-full rounded-lg border border-input bg-card px-2">
-                <option value="">{t.portfolio.noLink}</option>
-                {services.map((s) => <option key={s.id} value={s.id}>{s.title}{s.isActive ? "" : ` · ${t.service.inactive}`}</option>)}
-              </select>
+              <FormSelect id={`service-${item.id}`} name="service" defaultValue={item.linkedServiceId ?? ""} className="mt-1 w-full"
+                options={[{ value: "", label: t.portfolio.noLink }, ...services.map(s => ({ value: s.id, label: `${s.title}${s.isActive ? "" : ` · ${t.service.inactive}`}` }))]} />
             </div>}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="featured" defaultChecked={item.isFeatured} className="size-4 accent-primary" />

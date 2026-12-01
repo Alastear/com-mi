@@ -9,6 +9,7 @@ import { dynamicHref } from "@/lib/routes";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormSelect } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
 export default async function FilesPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; kind?: string }> }) {
@@ -44,7 +45,8 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
       <p className="text-sm text-muted-foreground">{th ? "ไฟล์ที่ใช้ในร้านหรือออเดอร์ต้องจัดการจากรายการที่เกี่ยวข้อง เพื่อรักษาประวัติและสิทธิ์ของลูกค้า" : "Manage linked files from their shop or order to preserve history and client access."}</p>
     </Card>
     <form className="flex flex-wrap gap-2"><Input name="q" defaultValue={q} placeholder={th ? "ค้นหาชื่อไฟล์" : "Search filename"} aria-label={th ? "ค้นหาชื่อไฟล์" : "Search filename"} className="min-w-48 flex-1" />
-      <select name="kind" defaultValue={kind ?? ""} className="rounded-lg border bg-background px-3 py-2" aria-label={th ? "ประเภทไฟล์" : "File type"}><option value="">{th ? "ทุกประเภท" : "All types"}</option>{kinds.map(k => <option key={k} value={k}>{kindLabels[k]}</option>)}</select>
+      <FormSelect name="kind" defaultValue={kind ?? ""} aria-label={th ? "ประเภทไฟล์" : "File type"} className="min-w-36"
+        options={[{ value: "", label: th ? "ทุกประเภท" : "All types" }, ...kinds.map(value => ({ value, label: kindLabels[value] }))]} />
       <Button type="submit">{th ? "ค้นหา" : "Search"}</Button>
     </form>
     <p className="text-sm text-muted-foreground">{totals[0]?.n ?? 0} {th ? "ไฟล์" : "files"}</p>

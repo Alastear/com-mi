@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { FormSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDict } from "@/lib/i18n/client";
 import { fill } from "@/lib/i18n/dictionaries";
@@ -194,10 +195,8 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
 
           <div>
             <Label htmlFor="kind">{t.service.kindLabel}</Label>
-            <select id="kind" name="kind" defaultValue={service.kind}
-              className="mt-1.5 min-h-11 max-w-full rounded-lg border border-input bg-card px-3 text-base">
-              {SERVICE_KINDS.map((k) => <option key={k} value={k}>{t.serviceKind[k]}</option>)}
-            </select>
+            <FormSelect id="kind" name="kind" defaultValue={service.kind} className="mt-1.5 min-w-40"
+              options={SERVICE_KINDS.map(value => ({ value, label: t.serviceKind[value] }))} />
           </div>
 
           <div>

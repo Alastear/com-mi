@@ -213,6 +213,19 @@
   }
 }
 
+/* Keep long menus directly scrollable. Radix's hover arrows scroll the focused row
+   back into view when they mount, interrupting a swipe away from the selected row. */
+[data-slot="select-content"] [data-radix-select-viewport],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+[data-slot="select-content"] [data-radix-select-viewport]::-webkit-scrollbar {
+  display: block;
+  width: 0.375rem;
+}
+
 @layer base {
   :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--primary);

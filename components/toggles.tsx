@@ -1,19 +1,20 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { Check, Globe, Moon, Sun } from "lucide-react";
+import { Globe, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n/client";
-import { LOCALES, LOCALE_LABELS } from "@/lib/i18n/config";
+import { isLocale, LOCALES, LOCALE_LABELS } from "@/lib/i18n/config";
 
 export function ThemeToggle() {
-  const { setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { t } = useLocale();
 
   return (
@@ -25,8 +26,10 @@ export function ThemeToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("dark")}>{t.common.themeDark}</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("light")}>{t.common.themeLight}</DropdownMenuItem>
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          <DropdownMenuRadioItem value="dark"><Moon aria-hidden />{t.common.themeDark}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="light"><Sun aria-hidden />{t.common.themeLight}</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -43,12 +46,9 @@ export function LanguageToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {LOCALES.map((code) => (
-          <DropdownMenuItem key={code} onClick={() => setLocale(code)} className="gap-2">
-            <Check className={code === locale ? "size-3.5 opacity-100" : "size-3.5 opacity-0"} />
-            {LOCALE_LABELS[code]}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup value={locale} onValueChange={code => { if (isLocale(code) && code !== locale) setLocale(code); }}>
+          {LOCALES.map(code => <DropdownMenuRadioItem key={code} value={code}>{LOCALE_LABELS[code]}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

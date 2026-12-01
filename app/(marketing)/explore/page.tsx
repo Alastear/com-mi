@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import { ArtistDirectory } from "@/components/artist-directory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormSelect } from "@/components/ui/select";
 import { listPublicShops } from "@/lib/queries/creator";
 import { exploreHref, PAGE_SIZE, readDiscovery } from "@/lib/shop/discovery";
 import { shopHref } from "@/lib/routes";
@@ -34,11 +35,8 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" name="q" defaultValue={q} maxLength={100} placeholder={t.home.searchPlaceholder} aria-label={t.home.searchPlaceholder} className="bg-card pl-10" />
         </div>
-        <select name="kind" aria-label={t.index.categories} defaultValue={kind ?? ""}
-          className="min-h-11 max-w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-foreground">
-          <option value="">{t.index.allCategories}</option>
-          {SERVICE_KINDS.map((k) => <option key={k} value={k}>{t.serviceKind[k]}</option>)}
-        </select>
+        <FormSelect name="kind" aria-label={t.index.categories} defaultValue={kind ?? ""} className="min-w-40"
+          options={[{ value: "", label: t.index.allCategories }, ...SERVICE_KINDS.map(value => ({ value, label: t.serviceKind[value] }))]} />
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" name="open" value="1" defaultChecked={open} className="size-4 accent-primary" />
           {t.index.openOnly}

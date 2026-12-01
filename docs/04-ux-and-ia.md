@@ -250,6 +250,8 @@ Scale: `text-xs 12 · sm 14 · base 15 · lg 18 · xl 22 · 2xl 28 · 3xl 36`
 **จาก shadcn (`npx shadcn@latest add ...`)**
 `button` `card` `dialog` `sheet` `dropdown-menu` `form` `input` `textarea` `select` `checkbox` `radio-group` `switch` `tabs` `badge` `avatar` `tooltip` `popover` `separator` `skeleton` `sonner` `alert` `table` `command` `calendar`
 
+**Dropdown:** ช่องเลือกค่าในฟอร์มหรือตัวกรองใช้ [`FormSelect`](../components/ui/select.tsx) พร้อม `Label` หรือ `aria-label` เช่น “ประเภทงาน” ที่ `/explore` ค่า “ทุกประเภทงาน” ส่งเป็นสตริงว่างได้ ส่วนเมนูคำสั่งใช้ [`DropdownMenu`](../components/ui/dropdown-menu.tsx) และใช้ radio item เมื่อต้องแสดงค่าที่เลือกอยู่ เช่น ภาษาและธีม ทั้งสองแบบใช้[สีและระยะห่างชุดเดียวกัน](../components/ui/menu-styles.ts) รายการยาวเลื่อนได้ภายในเมนูโดยไม่เลื่อนทั้งหน้า
+
 **สร้างเอง (โดเมนเฉพาะ)**
 | Component | หน้าที่ |
 |---|---|
