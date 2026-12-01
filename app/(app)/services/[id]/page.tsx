@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireCreator } from "@/lib/auth-guard";
 import { getOwnService } from "@/lib/queries/creator";
 import { ServiceEditor } from "./service-editor";
+import { BriefEditor } from "./brief-editor";
+import { readBriefEditor } from "@/lib/briefs/server";
 
 export default async function EditServicePage({
   params,
@@ -13,10 +15,12 @@ export default async function EditServicePage({
 
   const svc = await getOwnService(user.id, id);
   if (!svc) notFound();
+  const brief = await readBriefEditor(user.id, svc.creatorPageId, svc.id).catch(() => null);
 
   return (
     <ServiceEditor
       handle={user.handle ?? ""}
+      briefEditor={brief && <BriefEditor key={`${brief.revision}-${brief.access}`} serviceId={svc.id} initial={brief} />}
       service={{
         id: svc.id,
         title: svc.title,

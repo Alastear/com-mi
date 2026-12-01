@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { newId } from "@/lib/db/id";
 import { RolloutInput } from "./rollout-policy";
 import { rolloutMutationSql } from "./rollout-sql";
+import { briefStorageReadySql } from "@/lib/briefs/sql";
 
 export async function updateRollout(input: unknown) {
   const session = await requireAdmin();
@@ -13,6 +14,9 @@ export async function updateRollout(input: unknown) {
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const v = parsed.data;
   const db = getDb();
+  if (v.capability === "custom_brief" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")) {
+    if (!(await db.execute<{ ready: boolean }>(briefStorageReadySql)).rows[0]?.ready) return { ok: false, error: "brief_store" } as const;
+  }
   if (v.capability === "hide_badge" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")) {
     const ready = await db.execute(sql`select 1 where to_regclass('public.shop_credit_preference') is not null`);
     if (!ready.rows.length) return { ok: false, error: "credit_store" } as const;
@@ -23,6 +27,9 @@ export async function updateRollout(input: unknown) {
   if (v.capability === "themes" || v.capability === "hide_badge") {
     revalidatePath("/settings");
     revalidatePath("/(public)/[handle]", v.capability === "themes" ? "layout" : "page");
+  } else if (v.capability === "custom_brief") {
+    revalidatePath("/(app)/services/[id]", "page");
+    revalidatePath("/(public)/[handle]/s/[slug]", "page");
   } else {
     revalidatePath(v.capability === "crm" ? "/clients" : "/analytics", "layout");
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink, Loader2, Plus, Trash2 } from "lucide-react";
@@ -70,7 +70,7 @@ const toBp = (rate: string) => {
   return Math.min(MAX_MULTIPLIER_BP, Math.round(n * 10_000));
 };
 
-export function ServiceEditor({ handle, service }: { handle: string; service: Service }) {
+export function ServiceEditor({ handle, service, briefEditor }: { handle: string; service: Service; briefEditor: ReactNode }) {
   const t = useDict();
   const router = useRouter();
   const [state, action, saving] = useActionState<SaveServiceResult, FormData>(
@@ -146,6 +146,7 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
         </div>
       </Disclosure>
 
+      {briefEditor && <Disclosure title={t.forms.title} className="mt-4 rounded-lg border bg-card px-4">{briefEditor}</Disclosure>}
       <form action={action} className="mt-5 space-y-5">
         <input type="hidden" name="id" value={service.id} />
         <input type="hidden" name="mode" value={mode} />

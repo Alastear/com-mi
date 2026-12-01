@@ -1,4 +1,5 @@
 import type { Locale } from "./config";
+import { briefFormsEn, briefFormsTh } from "./brief-forms";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -69,6 +70,7 @@ const th = {
    */
   admin: {
     creditStoreNeeded: "ลง migration 0030 ในฐานข้อมูลของสภาพแวดล้อมนี้ก่อนเปิดให้ทดลองซ่อนเครดิต",
+    briefStoreNeeded: "ลง migration 0031 ในฐานข้อมูลของสภาพแวดล้อมนี้ก่อนเปิดให้ทดลองฟอร์มบรีฟ",
     title: "ผู้ดูแลระบบ",
     backToSite: "กลับหน้าเว็บ",
     overview: "ภาพรวม",
@@ -909,7 +911,7 @@ const th = {
     deleteConfirm: "ลบเมนูนี้ถาวร? ออเดอร์เก่าที่อ้างถึงจะยังอยู่ครบ",
   },
 
-  /** ฟอร์มบรีฟชุด preset — ของจริงมาจาก service.formSchema ใน DB */
+  forms: briefFormsTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -1428,6 +1430,7 @@ const en: Dictionary = {
 
   admin: {
     creditStoreNeeded: "Apply migration 0030 to this environment’s database before enabling the storefront credit pilot.",
+    briefStoreNeeded: "Apply migration 0031 to this environment’s database before enabling the brief form pilot.",
     title: "Admin",
     backToSite: "Back to site",
     overview: "Overview",
@@ -2206,6 +2209,7 @@ const en: Dictionary = {
     deleteConfirm: "Delete permanently? Past orders that reference it stay intact.",
   },
 
+  forms: briefFormsEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",

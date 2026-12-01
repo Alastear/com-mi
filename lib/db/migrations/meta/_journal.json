@@ -218,6 +218,13 @@
       "when": 1796118613276,
       "tag": "0030_shop_credit_preference",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796119910391,
+      "tag": "0031_service_brief_versions",
+      "breakpoints": true
     }
   ]
 }

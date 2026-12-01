@@ -6,6 +6,8 @@ import { effectivePlan, PLANS, type PlanId } from "@/lib/billing/plans";
 import { ACTIVE_STATUSES } from "@/lib/types";
 import { generateOrderCode } from "./code";
 import type { PriceLine } from "./pricing";
+import type { OrderBrief } from "@/lib/briefs/server";
+import { insertBriefSnapshotSql } from "@/lib/briefs/sql";
 
 /**
  * ออเดอร์ใหม่เกิดขึ้นได้ที่นี่ที่เดียว
@@ -59,7 +61,7 @@ export function assertCanAcceptNewOrder(input: {
   return { ok: true };
 }
 
-export type NewOrderAnswer = { key: string; label: string; value: string };
+export type NewOrderAnswer = { key: string; label: string; value: string | string[] };
 
 /**
  * เขียนออเดอร์ใหม่ลงฐานข้อมูล — ออเดอร์ รายการราคา คำตอบบรีฟ และ event แรกของ timeline
@@ -88,6 +90,7 @@ export async function insertNewOrder(input: {
     lines: PriceLine[];
   };
   answers?: NewOrderAnswer[];
+  brief?: OrderBrief;
   isPublicInQueue: boolean;
   /** ใครเป็นคนทำให้ออเดอร์นี้เกิด — ขึ้นบน timeline เป็น event แรก */
   actorUserId: string;
@@ -191,10 +194,9 @@ export async function insertNewOrder(input: {
     });
 
     try {
-      // แยกสองทางเพราะ batch() รับเป็น tuple — ใส่ array ที่ยาวไม่แน่นอนแล้ว type ไม่ผ่าน
-      // และ .values([]) กับ array ว่างจะ generate SQL ที่พัง
-      if (answers.length > 0) {
-        const insertAnswers = db.insert(schema.orderAnswer).values(
+      const brief = input.brief;
+      const snapshot = brief?.snapshot ? [db.execute(insertBriefSnapshotSql(orderId, brief.snapshot.guard, brief.snapshot.publishedId, brief.shown))] : [];
+      const insertAnswers = answers.length ? [db.insert(schema.orderAnswer).values(
           answers.map((a, i) => ({
             id: newId("oans"),
             orderId,
@@ -203,11 +205,8 @@ export async function insertNewOrder(input: {
             value: a.value,
             sortOrder: i,
           })),
-        );
-        await db.batch([insertOrder, insertItems, insertAnswers, insertEvent]);
-      } else {
-        await db.batch([insertOrder, insertItems, insertEvent]);
-      }
+        )] : [];
+      await db.batch([insertOrder, insertItems, ...snapshot, ...insertAnswers, insertEvent]);
       return { ok: true, orderId, code };
     } catch (err) {
       if (attempt === 0 && isUniqueViolation(err, "order_code_unique")) continue;

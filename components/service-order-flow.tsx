@@ -7,15 +7,13 @@ import { toast } from "sonner";
 import { ArtImage } from "@/components/art-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Disclosure } from "@/components/disclosure";
+import { BriefQuestions } from "@/components/brief-questions";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n/client";
-import type { Dictionary } from "@/lib/i18n/dictionaries";
+import { answerEntries, FieldSchema, legacyBrief, reconcileBrief, validateAnswers, WireAnswers, type Answers, type PublicBrief } from "@/lib/briefs/form";
 import { formatLineAmount, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { dynamicHref } from "@/lib/routes";
@@ -29,17 +27,16 @@ type ShopService = Shop["services"][number];
 
 type Step = 0 | 1 | 2;
 
-const OPTIONAL_FIELDS = ["character", "mood", "avoid"] as const;
-const BRIEF_FIELDS = ["detail", ...OPTIONAL_FIELDS] as const satisfies readonly (keyof Dictionary["brief"])[];
-
 export function ServiceOrderFlow({
   service,
   shop,
   signedIn,
+  initialBrief,
 }: {
   service: ShopService;
   shop: Pick<Shop, "currency" | "tos"> & { owner: Pick<Shop["owner"], "handle"> };
   signedIn: boolean;
+  initialBrief: PublicBrief;
 }) {
   const { t, locale } = useLocale();
 
@@ -52,7 +49,11 @@ export function ServiceOrderFlow({
   const [tierId, setTierId] = useState(() => service.tiers.reduce<ShopService["tiers"][number] | undefined>(
     (low, next) => !low || next.priceDeltaCents < low.priceDeltaCents ? next : low, undefined)?.id ?? "");
   const [options, setOptions] = useState<Record<string, number>>({});
-  const [brief, setBrief] = useState<Record<string, string>>({});
+  // Pin what this client actually saw. A revalidated page must not silently confirm a newer version.
+  const [form, setForm] = useState(initialBrief);
+  const [brief, setBrief] = useState<Answers>({});
+  const [review, setReview] = useState<ReturnType<typeof reconcileBrief>["changes"] | null>(null);
+  const [showIssues, setShowIssues] = useState(false);
   const terms = shop.tos.join("\n");
   const [acceptedTerms, setAcceptedTerms] = useState<string | null>(null);
   const tosAccepted = shop.tos.length === 0 || terms === acceptedTerms;
@@ -120,7 +121,8 @@ export function ServiceOrderFlow({
       </div>
     );
 
-  const briefComplete = Boolean(brief.detail?.trim());
+  const entries = answerEntries(brief);
+  const checked = validateAnswers(form, entries);
   const panelTitle = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   function goTo(next: Step) {
@@ -164,29 +166,38 @@ export function ServiceOrderFlow({
       const d = JSON.parse(raw) as {
         tierId?: string;
         options?: Record<string, number>;
-        brief?: Record<string, string>;
+        brief?: Answers;
+        form?: PublicBrief;
         hideFromQueue?: boolean;
       };
       if (d.tierId) setTierId(d.tierId);
       if (d.options) setOptions(d.options);
-      if (d.brief) setBrief(d.brief);
       if (d.hideFromQueue) setHideFromQueue(true);
-      if (d.brief && Object.values(d.brief).some(Boolean)) {
-        setStep(d.brief.detail?.trim() ? 2 : 1);
+      if (d.brief) {
+        const previous = d.form ?? legacyBrief(t);
+        if (typeof previous.versionId !== "string" || !Array.isArray(previous.fields) || previous.fields.length > 20 ||
+          !previous.fields.every(f => FieldSchema.safeParse(f).success)) return;
+        const raw = WireAnswers.safeParse(Object.entries(d.brief).map(([key,value]) => ({key,value})));
+        if (!raw.success) return;
+        const { kept, changes } = reconcileBrief(previous, initialBrief, Object.fromEntries(raw.data.map(a => [a.key, a.value])));
+        const changed = previous.versionId !== initialBrief.versionId;
+        setBrief(kept);
+        if (changed) setReview(changes);
+        setStep(!changed && validateAnswers(initialBrief, answerEntries(kept)).valid ? 2 : 1);
         toast.info(t.order.draftRestored);
       }
     } catch {
       // ร่างเสียก็แค่เริ่มใหม่ ไม่ต้องแจ้งอะไร
       // Storage may also be unavailable (for example in a private window).
     }
-  }, [draftKey, t.order.draftRestored]);
+  }, [draftKey, t, initialBrief]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   function saveDraft() {
     try {
       localStorage.setItem(
         draftKey,
-        JSON.stringify({ tierId: tier?.id, options, brief, hideFromQueue }),
+        JSON.stringify({ tierId: tier?.id, options, brief, form, hideFromQueue }),
       );
     } catch {
       // โหมดส่วนตัวบางเบราว์เซอร์เขียนไม่ได้ — ปล่อยผ่าน ไม่ใช่เรื่องคอขาดบาดตาย
@@ -200,7 +211,7 @@ export function ServiceOrderFlow({
 
   function submit() {
     if (!signedIn) return signInWithDraft();
-    if (!briefComplete || !tosAccepted) return;
+    if (!checked.valid || !tosAccepted) return;
     startSubmit(async () => {
       const res = await createOrder({
         handle: shop.owner.handle ?? "",
@@ -209,18 +220,17 @@ export function ServiceOrderFlow({
         options: Object.entries(options)
           .filter(([, q]) => q > 0)
           .map(([optionId, quantity]) => ({ optionId, quantity })),
-        answers: BRIEF_FIELDS.filter((key) => brief[key]?.trim()).map((key) => ({
-          key,
-          label: t.brief[key],
-          value: brief[key].trim(),
-        })),
+        formVersionId: form.versionId,
+        briefLocale: locale,
+        answers: entries,
         acceptTos: true,
         expectedTerms: terms,
         isPublicInQueue: !hideFromQueue,
         // ตัวเลขที่ลูกค้าเห็นอยู่ตอนกด — server เทียบกับที่คิดได้ ไม่ตรง = `changed` ไม่สร้างออเดอร์
         expectedTotalCents: total,
         expectedDepositCents: deposit.kind === "none" ? 0 : deposit.cents,
-      });
+      }).catch(() => null);
+      if (!res) { toast.error(t.orderError.generic); return; }
 
       if (res.ok) {
         try { localStorage.removeItem(draftKey); } catch { /* Storage is optional. */ }
@@ -240,6 +250,13 @@ export function ServiceOrderFlow({
         router.refresh();
         return;
       }
+      if (res.error === "brief_changed") {
+        const { kept, changes } = reconcileBrief(form, res.brief, brief);
+        setBrief(kept); setForm(res.brief); setReview(changes);
+        setAcceptedTerms(null); setShowIssues(false); goTo(1);
+        return;
+      }
+      if (res.error === "brief_invalid") { setShowIssues(true); goTo(1); return; }
 
       if (res.error === "unauthenticated") {
         toast.info(t.orderError.signInFirst);
@@ -417,18 +434,13 @@ export function ServiceOrderFlow({
 
           {step === 1 && (
             <div className="space-y-5">
-              <div>
-                <Label htmlFor="detail">{t.brief.detail}</Label>
-                <Textarea id="detail" required rows={4} maxLength={4000} className="mt-2" value={brief.detail ?? ""}
-                  onChange={(e) => setBrief((prev) => ({ ...prev, detail: e.target.value }))} />
-              </div>
-              <Disclosure title={t.studio.extraBrief} open={OPTIONAL_FIELDS.some((key) => Boolean(brief[key])) || undefined}>
-                <div className="space-y-3">{OPTIONAL_FIELDS.map((key) => <div key={key}>
-                  <Label htmlFor={key}>{t.brief[key]}</Label>
-                  <Input id={key} maxLength={4000} className="mt-1.5" value={brief[key] ?? ""}
-                    onChange={(e) => setBrief((prev) => ({ ...prev, [key]: e.target.value }))} />
-                </div>)}</div>
-              </Disclosure>
+              {review && <div role="status" className="space-y-1 rounded-lg border p-4 text-sm [overflow-wrap:anywhere]">
+                <p className="font-semibold">{t.forms.changedTitle}</p><p>{t.forms.review}</p>
+                <ul>{review.map((c,i) => <li key={i}>{t.forms.changes[c.kind]}: {c.label}
+                  {c.previous !== undefined && <p className="whitespace-pre-wrap text-muted-foreground">{t.forms.previous}: {Array.isArray(c.previous) ? c.previous.join(", ") : c.previous}</p>}
+                </li>)}</ul></div>}
+              <BriefQuestions form={form} answers={brief} issues={showIssues ? checked.issues : {}}
+                onChange={(id, value) => setBrief(prev => ({ ...prev, [id]: value }))} />
             </div>
           )}
 
@@ -449,13 +461,14 @@ export function ServiceOrderFlow({
               <Card className="gap-3 p-4">
                 <p className="text-sm font-medium">{t.order.brief}</p>
                 <dl className="space-y-2 text-sm">
-                  {BRIEF_FIELDS.filter((key) => brief[key]?.trim()).map((key) => (
-                    <div key={key} className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
-                      <dt className="text-muted-foreground">{t.brief[key]}</dt>
-                      <dd className="break-words whitespace-pre-wrap">{brief[key].trim()}</dd>
+                  {checked.rows.map(row => (
+                    <div key={row.key} className="grid grid-cols-1 gap-2 [overflow-wrap:anywhere] sm:grid-cols-[140px_minmax(0,1fr)]">
+                      <dt className="text-muted-foreground">{row.label}</dt>
+                      <dd className="whitespace-pre-wrap">{Array.isArray(row.value) ? row.value.join("\n") : row.value}</dd>
                     </div>
                   ))}
                 </dl>
+                {!checked.rows.length && <p className="text-sm text-muted-foreground">{t.forms.emptyAnswers}</p>}
               </Card>
 
               {shop.tos.length > 0 && <Card className="gap-3 p-4">
@@ -514,14 +527,18 @@ export function ServiceOrderFlow({
           {step < 2 ? (
             <Button
               className="ml-auto"
-              onClick={() => goTo((step + 1) as Step)}
-              disabled={step === 1 && !briefComplete}
+              onClick={() => {
+                if (step === 1 && !checked.valid) {
+                  setShowIssues(true); document.getElementById(Object.keys(checked.issues)[0])?.focus(); return;
+                }
+                goTo((step + 1) as Step);
+              }}
             >
               {t.common.next}
               <ArrowRight className="size-4" />
             </Button>
           ) : (
-            <Button className="ml-auto" onClick={submit} disabled={!briefComplete || (signedIn && !tosAccepted) || pending}>
+            <Button className="ml-auto" onClick={submit} disabled={!checked.valid || (signedIn && !tosAccepted) || pending}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               {signedIn ? t.service.submitRequest : t.brief.signInNote}
             </Button>

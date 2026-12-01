@@ -13,7 +13,7 @@ export type CapabilityDefinition = Readonly<{
 export const CAPABILITIES = {
   themes: { roadmap: "THM", implemented: true, status: "planned", entitlement: "custom_theme" },
   hide_badge: { roadmap: "BDG", implemented: true, status: "planned", entitlement: "hide_badge" },
-  custom_brief: { roadmap: "BRF", implemented: false, status: "planned", entitlement: "custom_form" },
+  custom_brief: { roadmap: "BRF", implemented: true, status: "planned", entitlement: "custom_form" },
   reference_uploads: { roadmap: "REF", implemented: false, status: "planned", entitlement: null },
   milestones: { roadmap: "MIL", implemented: false, status: "planned", entitlement: "milestones" },
   web_push: { roadmap: "PUSH", implemented: false, status: "planned", entitlement: "push_notifications" },

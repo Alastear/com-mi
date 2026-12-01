@@ -168,8 +168,8 @@ export default async function OrderPage({ params }: Props) {
                 {order.answers.map((a) => (
                   <div key={a.id} className="grid gap-1 sm:grid-cols-[160px_1fr] sm:gap-2">
                     {/* label ที่แช่ไว้ตอนสั่ง ไม่ใช่ label ปัจจุบันของฟอร์ม */}
-                    <dt className="text-muted-foreground">{a.fieldLabel}</dt>
-                    <dd className="whitespace-pre-wrap">{String(a.value ?? "—")}</dd>
+                    <dt className="text-muted-foreground [overflow-wrap:anywhere]">{a.fieldLabel}</dt>
+                    <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{Array.isArray(a.value) ? a.value.join("\n") : String(a.value ?? "—")}</dd>
                   </div>
                 ))}
               </dl>

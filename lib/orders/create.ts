@@ -9,6 +9,12 @@ import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { depositFor, quoteOrder } from "./pricing";
 import { assertCanAcceptNewOrder, insertNewOrder } from "./new-order";
 import { notify } from "@/lib/notifications/create";
+import { checkSubmission, LEGACY_VERSION, WireAnswers, type FieldIssue, type PublicBrief } from "@/lib/briefs/form";
+import { readOrderBrief } from "@/lib/briefs/server";
+import { isStaleBriefSnapshot } from "@/lib/briefs/sql";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getLocale } from "@/lib/i18n/server";
+import { LOCALES } from "@/lib/i18n/config";
 
 /**
  * สร้างออเดอร์จากฟอร์มบรีฟ
@@ -18,12 +24,6 @@ import { notify } from "@/lib/notifications/create";
  * (ถ้ารับยอดรวมจาก client ใครก็สั่งงานราคา 0 บาทได้)
  */
 
-const BriefAnswerSchema = z.object({
-  key: z.string().min(1).max(40),
-  label: z.string().min(1).max(120),
-  value: z.string().trim().min(1).max(4000),
-});
-
 const CreateOrderSchema = z.object({
   handle: z.string().min(1).max(40),
   slug: z.string().min(1).max(120),
@@ -31,7 +31,11 @@ const CreateOrderSchema = z.object({
   options: z
     .array(z.object({ optionId: z.string().max(60), quantity: z.number().int().min(0).max(99) }))
     .max(30),
-  answers: z.array(BriefAnswerSchema).min(1).max(20),
+  answers: WireAnswers,
+  // Old clients can only submit the original four fields; this never selects a stored version by client ID.
+  formVersionId: z.string().min(1).max(64).default(LEGACY_VERSION),
+  // Another tab may change the language cookie. Freeze labels in the language of the displayed form.
+  briefLocale: z.enum(LOCALES).optional(),
   acceptTos: z.literal(true),
   expectedTerms: z.string().max(4000).optional(),
   isPublicInQueue: z.boolean(),
@@ -51,6 +55,8 @@ export type CreateOrderInput = z.infer<typeof CreateOrderSchema>;
 
 export type CreateOrderResult =
   | { ok: true; code: string }
+  | { ok: false; error: "brief_changed"; brief: PublicBrief }
+  | { ok: false; error: "brief_invalid"; issues: Record<string, FieldIssue> }
   | {
       ok: false;
       error:
@@ -153,6 +159,11 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     return { ok: false, error: "changed" };
   }
 
+  const t = getDictionary(v.briefLocale ?? await getLocale());
+  const loadBrief = () => readOrderBrief(owner.id, page.id, service.id, t);
+  const brief = await loadBrief();
+  const checked = checkSubmission(brief.shown, v.formVersionId, v.answers);
+  if (!checked.ok) return checked;
   const created = await insertNewOrder({
     page,
     owner,
@@ -160,9 +171,13 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     clientUserId: session.user.id,
     actorUserId: session.user.id,
     quote: { ...quote, depositCents },
-    answers: v.answers,
+    brief, answers: checked.rows,
     isPublicInQueue: v.isPublicInQueue,
+  }).catch(async (err: unknown) => {
+    if (!isStaleBriefSnapshot(err)) throw err;
+    return { ok: false, error: "brief_changed", brief: (await loadBrief()).shown } as const;
   });
+  if (!created.ok && created.error === "brief_changed") return created;
   if (!created.ok) return { ok: false, error: created.error };
 
   // ออเดอร์ใหม่คือแจ้งเตือนที่สำคัญที่สุดสำหรับครีเอเตอร์ — คือรายได้ที่เพิ่งเข้ามา
