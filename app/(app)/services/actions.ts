@@ -14,7 +14,8 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { effectivePlan, PLANS, type PlanId } from "@/lib/billing/plans";
 import { ensureShop } from "@/lib/shop/ensure";
 import { slugify, uniqueSlug } from "@/lib/services/slug";
-import { dynamicHref } from "@/lib/routes";
+import { dynamicHref, serviceHref } from "@/lib/routes";
+import { revalidatePublicShop } from "@/lib/shop/revalidate";
 import { SERVICE_KINDS, SERVICE_MODES } from "@/lib/types";
 import { BP_ONE, MAX_MULTIPLIER_BP } from "@/lib/orders/pricing";
 
@@ -43,7 +44,7 @@ async function assertOwned(userId: string, serviceId: string): Promise<string> {
 
 export async function createService() {
   const { user } = await requireCreator();
-  await ensureShop(user.id, user.name);
+  await ensureShop(user.id, user.handle);
   const page = await ownPage(user.id);
 
   const live = page.services.filter((s) => !s.deletedAt);
@@ -183,9 +184,11 @@ export async function saveService(
 
   revalidatePath("/services");
   revalidatePath(`/services/${v.id}`);
+  revalidatePublicShop(user.handle);
   if (user.handle) {
-    revalidatePath(`/${user.handle}`);
-    revalidatePath(`/${user.handle}/s/${slug}`);
+    revalidatePath(serviceHref(user.handle, slug));
+    const oldSlug = page.services.find((s) => s.id === v.id)?.slug;
+    if (oldSlug && oldSlug !== slug) revalidatePath(serviceHref(user.handle, oldSlug));
   }
   return { ok: true, slug };
 }
@@ -316,7 +319,7 @@ export async function setServiceCover(serviceId: string, mediaId: string) {
   ]);
 
   revalidatePath(`/services/${serviceId}`);
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  revalidatePublicShop(user.handle);
 }
 
 /**
@@ -350,6 +353,6 @@ export async function deleteService(serviceId: string) {
   ]);
 
   revalidatePath("/services");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  revalidatePublicShop(user.handle);
   redirect("/services");
 }

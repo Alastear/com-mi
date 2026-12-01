@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Clock, Eye, ExternalLink } from "lucide-react";
+import { Clock, Eye, ExternalLink } from "lucide-react";
 import { isSafeSocialUrl } from "@/lib/shop/socials";
 import { ArtAvatar, ArtImage } from "@/components/art-image";
-import { ArtMedia } from "@/components/art-media";
+import { ShopPortfolio } from "@/components/shop-portfolio";
 import { ShopStatusPill } from "@/components/status-pill";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: shopHref(shop.owner.handle ?? normalizeHandle(handle)),
     avatar: shop.avatar,
     ownerImage: shop.owner.image,
+    noIndex: shop.isDemo,
   });
 }
 
@@ -69,6 +70,9 @@ export default async function CreatorPage({ params }: Props) {
   const avatarSrc = shop.avatar?.url || shop.owner.image || null;
   const hasServices = shop.services.length > 0;
   const openSlots = openSlotsToShow(shop.status as ShopStatus, shop.slotsTotal);
+  const days = shop.services.map((s) => s.deliveryDays);
+  const shortest = Math.min(...days);
+  const longest = Math.max(...days);
 
   return (
     <div className="pb-20">
@@ -84,54 +88,15 @@ export default async function CreatorPage({ params }: Props) {
         </div>
       ) : null}
 
-      {/*
-        แบนเนอร์อยู่ในคอนเทนเนอร์เดียวกับเนื้อหา (max-w-6xl เท่ากับ header/footer)
-        ถ้าปล่อยเต็มขอบจอ พอจอกว้าง ๆ อวาตาร์กับชื่อจะลอยอยู่กลางที่ว่าง
-        และไม่ตรงกับโลโก้บน header — เหมือนหน้าโปรไฟล์ที่วางผิดกริด
-      */}
-      <div className="mx-auto w-full max-w-6xl sm:px-4 sm:pt-4">
-        <ArtImage
-          seed={shop.id}
-          src={shop.banner?.url}
-          alt=""
-          rounded={false}
-          className="h-40 w-full sm:h-52 sm:rounded-2xl lg:h-60"
-          ratio={null}
-        />
-      </div>
-
-      <div className="mx-auto w-full max-w-6xl px-4">
-        {/*
-          อวาตาร์ยื่นขึ้นไปคร่อมแบนเนอร์ได้ แต่ "ชื่อร้านต้องอยู่ใต้แบนเนอร์เสมอ"
-          เดิมชื่อถูกจัดชิดล่างในแถวเดียวกับอวาตาร์ พอ h1 สูงกว่าครึ่งล่างของอวาตาร์
-          ตัวอักษรก็โผล่ไปทับรูปปก — ยิ่งชื่อยาวหรือจอแคบยิ่งทับหนัก
-          แยกชื่อออกมาเป็นบรรทัดของตัวเองจึงไม่มีทางชนกันไม่ว่าชื่อยาวแค่ไหน
-        */}
-        <div className="-mt-12 sm:-mt-14">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <ArtAvatar
-              seed={shop.userId}
-              src={avatarSrc}
-              alt={shop.displayName}
-              className="size-24 ring-4 ring-background sm:size-28"
-            />
-
-            <div className="flex gap-2">
-              <CopyLinkButton value={shopUrl(ownerHandle)} label={t.common.share} size="sm" />
-              {hasServices ? (
-                <Button asChild size="sm">
-                  <a href="#menu">{t.creator.viewMenu}</a>
-                </Button>
-              ) : null}
-            </div>
+      <div className="page-width pt-7 sm:pt-10">
+        {shop.banner?.url && <ArtImage src={shop.banner.url} alt="" ratio={null} className="mb-6 h-32 w-full sm:h-52 lg:h-60" />}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <ArtAvatar src={avatarSrc} alt={shop.displayName} className="size-16 text-2xl sm:size-20" />
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-4xl">{shop.displayName}</h1>
+            <p className="break-all text-sm text-muted-foreground">@{ownerHandle}{shop.isDemo && <> · {t.admin.demoShop}</>}</p>
           </div>
-
-          <div className="mt-4">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              {shop.displayName}
-            </h1>
-            <p className="text-sm text-muted-foreground">@{ownerHandle}</p>
-          </div>
+          <CopyLinkButton value={shopUrl(ownerHandle)} label={t.common.share} size="sm" />
         </div>
 
         {shop.tagline ? (
@@ -157,8 +122,7 @@ export default async function CreatorPage({ params }: Props) {
             <span className="tabular inline-flex items-center gap-1.5 text-sm text-muted-foreground">
               <Clock className="size-3.5" />
               {t.service.deliveryIn}{" "}
-              {Math.min(...shop.services.map((s) => s.deliveryDays))}–
-              {Math.max(...shop.services.map((s) => s.deliveryDays))} {t.common.days}
+              {shortest === longest ? shortest : `${shortest}–${longest}`} {t.common.days}
             </span>
           ) : null}
         </div>
@@ -181,16 +145,20 @@ export default async function CreatorPage({ params }: Props) {
           </ul>
         ) : null}
 
+        <nav aria-label={shop.displayName} className="mt-5 flex flex-wrap gap-2">
+          {shop.portfolio.length > 0 && <Button asChild variant="outline" size="sm"><a href="#portfolio">{t.creator.portfolioTitle}</a></Button>}
+          {hasServices && <Button asChild size="sm"><a href="#menu">{t.creator.viewMenu}</a></Button>}
+          {(shop.about || shop.tos.length > 0) && <Button asChild variant="ghost" size="sm"><a href="#terms">{shop.tos.length ? t.creator.tosTitle : t.creator.aboutArtist}</a></Button>}
+        </nav>
+
         {/*
           ประวัติร้านอยู่ก่อนเมนู — แพลตฟอร์มไม่ถือเงิน ลูกค้าต้องตัดสินใจว่าจะโอนให้ร้านนี้ไหม
           ก่อนจะเลือกเมนู ตัวเลขนี้คือสิ่งที่แทน escrow (นิยามอยู่ที่ lib/queries/reputation.ts)
         */}
-        <ShopTrackRecord record={trackRecord} t={t} locale={locale} isOwner={isOwner} />
-
-        <Separator className="my-10" />
-
+        {shop.portfolio.length > 0 && <div className="mt-8"><ShopPortfolio shop={shop} handle={ownerHandle} t={t} /></div>}
+        {hasServices && <ShopTrackRecord record={trackRecord} t={t} locale={locale} isOwner={isOwner} />}
         {/* ── เมนูรับงาน ─────────────────────────────────── */}
-        <section id="menu" className="scroll-mt-20">
+        {(hasServices || isOwner) && <section id="menu" className="mt-8 scroll-mt-20 border-t pt-6">
           <h2 className="text-xl font-semibold tracking-tight">{t.creator.menuTitle}</h2>
 
           {hasServices ? (
@@ -202,17 +170,15 @@ export default async function CreatorPage({ params }: Props) {
                 return (
                   <Card key={s.id} className="group gap-0 overflow-hidden p-0">
                     <Link href={serviceHref(ownerHandle, s.slug)} className="block">
-                      <ArtImage
-                        seed={s.id}
-                        src={s.cover?.url}
-                        alt={s.title}
-                        ratio={1.25}
+                      {s.cover?.url && <ArtImage
+                        src={s.cover.url}
+                        alt=""
+                        ratio={1.5}
                         rounded={false}
-                        className="transition-transform duration-300 group-hover:scale-[1.04]"
-                      />
+                      />}
                       <div className="p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="leading-snug font-medium">{s.title}</h3>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="break-words text-lg leading-snug font-medium group-hover:text-primary">{s.title}</h3>
                           <Badge
                             variant={s.mode === "instant" ? "default" : "secondary"}
                             className="shrink-0 text-xs"
@@ -257,63 +223,10 @@ export default async function CreatorPage({ params }: Props) {
           ) : (
             <Card className="mt-5 items-center gap-3 p-10 text-center">
               <p className="text-sm text-muted-foreground">{t.shop.noServices}</p>
-              {isOwner ? (
-                <Button asChild size="sm">
-                  <Link href="/services">{t.service.addService}</Link>
-                </Button>
-              ) : null}
+              <Button asChild size="sm"><Link href="/services">{t.service.addService}</Link></Button>
             </Card>
           )}
-        </section>
-
-        {/* ── ผลงาน ──────────────────────────────────────── */}
-        {shop.portfolio.length > 0 ? (
-          <>
-            <Separator className="my-10" />
-            <section>
-              <h2 className="text-xl font-semibold tracking-tight">{t.creator.portfolioTitle}</h2>
-              <div className="masonry mt-5 columns-2 sm:columns-3 lg:columns-4">
-                {shop.portfolio.map((p) => {
-                  const m = p.media;
-                  const ratio = m?.width && m.height ? m.width / m.height : 1;
-                  // วิดีโอที่อัปเองดูจาก contentType ไม่ใช่จากนามสกุลใน URL
-                  const isVideo = Boolean(m?.contentType?.startsWith("video/"));
-                  const linkedSlug = shop.services.find(
-                    (s) => s.id === p.linkedServiceId,
-                  )?.slug;
-                  return (
-                    <figure key={p.id} className="group relative">
-                      <ArtMedia
-                        seed={p.mediaId ?? p.id}
-                        alt={p.title || t.creator.portfolioTitle}
-                        ratio={ratio}
-                        posterUrl={m?.posterUrl ?? (isVideo ? null : (m?.url ?? null))}
-                        videoUrl={isVideo ? (m?.url ?? null) : null}
-                        embedRef={p.embedRef}
-                        durationSeconds={m?.durationSeconds ?? null}
-                      />
-                      {p.title ? (
-                        <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-lg bg-gradient-to-t from-black/75 to-transparent p-2.5 opacity-0 transition-opacity group-hover:opacity-100">
-                          <span className="text-xs font-medium text-white">{p.title}</span>
-                        </figcaption>
-                      ) : null}
-                      {linkedSlug ? (
-                        <Link
-                          href={serviceHref(ownerHandle, linkedSlug)}
-                          className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                          <span className="sr-only">
-                            {t.creator.orderNow} — {p.title}
-                          </span>
-                        </Link>
-                      ) : null}
-                    </figure>
-                  );
-                })}
-              </div>
-            </section>
-          </>
-        ) : null}
+        </section>}
 
         {/* ── รีวิว ─────────────────────────────────────── */}
         {/* ไม่มีรีวิวเลยก็ไม่ต้องมีหัวข้อว่าง ๆ — การ์ดประวัติร้านบอกสถานะร้านใหม่ไว้แล้ว */}
@@ -333,17 +246,17 @@ export default async function CreatorPage({ params }: Props) {
         {shop.about || shop.tos.length > 0 ? (
           <>
             <Separator className="my-10" />
-            <section className="max-w-2xl">
-              <h2 className="text-xl font-semibold tracking-tight">{t.creator.tosTitle}</h2>
+            <section id="terms" className="max-w-2xl scroll-mt-20">
+              <h2 className="text-xl font-semibold tracking-tight">{shop.tos.length ? t.creator.tosTitle : t.creator.aboutArtist}</h2>
               <Card className="mt-5 p-5">
                 {shop.about ? (
-                  <p className="text-sm leading-relaxed text-muted-foreground">{shop.about}</p>
+                  <p className="break-words text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{shop.about}</p>
                 ) : null}
                 {shop.about && shop.tos.length > 0 ? <Separator className="my-4" /> : null}
                 {shop.tos.length > 0 ? (
                   <ol className="space-y-2.5 text-sm">
                     {shop.tos.map((line, i) => (
-                      <li key={line} className="flex gap-2.5">
+                      <li key={i} className="flex gap-2.5">
                         <span className="tabular mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium">
                           {i + 1}
                         </span>
@@ -355,21 +268,6 @@ export default async function CreatorPage({ params }: Props) {
               </Card>
             </section>
           </>
-        ) : null}
-
-        {hasServices ? (
-          <Card className="mt-10 flex-row items-center gap-4 p-5">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{t.creator.orderNow}</p>
-              <p className="truncate text-sm text-muted-foreground">{shop.tagline}</p>
-            </div>
-            <Button asChild className="shrink-0">
-              <a href="#menu">
-                {t.creator.viewMenu}
-                <ArrowRight className="size-4" />
-              </a>
-            </Button>
-          </Card>
         ) : null}
 
         <p className="mt-8 text-center text-xs text-muted-foreground">

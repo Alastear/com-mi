@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { listPublicShops } from "@/lib/queries/creator";
+import { publicShopHandles } from "@/lib/queries/creator";
 import { siteUrl } from "@/lib/site";
 
 /**
@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/site";
  * ดึงจาก DB จริง ไม่ใช่ข้อมูลจำลอง — เดิมส่ง URL ของครีเอเตอร์ปลอมให้ Google เก็บ
  * ซึ่งกลายเป็น 404 ทุกอันเมื่อหน้าร้านเปลี่ยนไปอ่าน DB
  *
- * **ร้านตัวอย่างไม่เข้า sitemap** (`isDemo` ถูกกรองใน listPublicShops) — เปิดดูตรงได้
+ * **ร้านตัวอย่างไม่เข้า sitemap** (ตัวกรองเดียวกับสารบัญศิลปิน) — เปิดดูตรงได้
  * แต่ไม่ควรถูก index เป็นครีเอเตอร์จริง ไม่งั้นคนค้น Google เจอร้านที่ไม่มีคนอยู่
  *
  * TODO เมื่อเปิด cacheComponents: ครอบด้วย `use cache` + cacheLife('days')
@@ -43,11 +43,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   );
 
-  const shops = await listPublicShops(1000);
+  const shops = await publicShopHandles(1000);
 
   // URL ตามหลักคือ /@handle — ต้องตรงกับที่ page เด้งไป ไม่งั้น Google เก็บตัวที่ถูก redirect
-  const shopRoutes = shops.flatMap((shop) => {
-    const handle = shop.user?.handle;
+  const shopRoutes = shops.flatMap(({ handle }) => {
     if (!handle) return [];
     return [
       {

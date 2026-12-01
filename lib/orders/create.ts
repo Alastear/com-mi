@@ -21,7 +21,7 @@ import { notify } from "@/lib/notifications/create";
 const BriefAnswerSchema = z.object({
   key: z.string().min(1).max(40),
   label: z.string().min(1).max(120),
-  value: z.string().max(4000),
+  value: z.string().trim().min(1).max(4000),
 });
 
 const CreateOrderSchema = z.object({
@@ -31,8 +31,9 @@ const CreateOrderSchema = z.object({
   options: z
     .array(z.object({ optionId: z.string().max(60), quantity: z.number().int().min(0).max(99) }))
     .max(30),
-  answers: z.array(BriefAnswerSchema).max(20),
+  answers: z.array(BriefAnswerSchema).min(1).max(20),
   acceptTos: z.literal(true),
+  expectedTerms: z.string().max(4000).optional(),
   isPublicInQueue: z.boolean(),
   /**
    * ยอดรวมกับมัดจำที่ลูกค้า **เห็นบนฟอร์ม** ตอนกดส่ง — ใช้เทียบอย่างเดียว ไม่เคยใช้คิดเงิน
@@ -147,7 +148,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const depositCents = depositFor(quote.totalCents, service.depositPercent);
 
   // ลูกค้าเห็นคนละตัวเลขกับที่จะบันทึก = ไม่สร้างออเดอร์ ให้กลับไปดูราคาใหม่ก่อน (ดู `expectedTotalCents`)
-  if (quote.totalCents !== v.expectedTotalCents || depositCents !== v.expectedDepositCents) {
+  if (quote.totalCents !== v.expectedTotalCents || depositCents !== v.expectedDepositCents ||
+      (v.expectedTerms !== undefined && v.expectedTerms !== page.tos.join("\n"))) {
     return { ok: false, error: "changed" };
   }
 

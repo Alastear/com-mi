@@ -1,15 +1,16 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db/pg-error";
 import { getAuth } from "@/lib/auth";
 import { requireSession } from "@/lib/auth-guard";
 import { checkHandle } from "@/lib/handles";
 import { ensureShop } from "@/lib/shop/ensure";
 
-export type ClaimResult = { error: "format" | "reserved" | "taken" } | undefined;
+export type ClaimResult = { error: "format" | "reserved" | "taken"; attempted: string } | undefined;
 
 /**
  * จอง handle แล้วเปิดหน้าร้านให้พร้อมใช้ทันที
@@ -23,8 +24,10 @@ export async function claimHandle(
 ): Promise<ClaimResult> {
   const { user } = await requireSession();
 
-  const checked = checkHandle(String(formData.get("handle") ?? ""));
-  if (!checked.ok) return { error: checked.reason };
+  if (user.handle) redirect("/dashboard");
+  const attempted = String(formData.get("handle") ?? "");
+  const checked = checkHandle(attempted);
+  if (!checked.ok) return { error: checked.reason, attempted };
 
   const db = getDb();
 
@@ -33,19 +36,19 @@ export async function claimHandle(
     columns: { id: true },
     where: eq(schema.user.handle, checked.handle),
   });
-  if (existing && existing.id !== user.id) return { error: "taken" };
+  if (existing && existing.id !== user.id) return { error: "taken", attempted };
 
   try {
-    await db
+    const [claimed] = await db
       .update(schema.user)
       .set({ handle: checked.handle, updatedAt: new Date() })
-      .where(eq(schema.user.id, user.id));
-  } catch {
-    // ชนกับ unique constraint = มีคนคว้าไปก่อนระหว่างที่กำลังกรอก
-    return { error: "taken" };
+      .where(and(eq(schema.user.id, user.id), isNull(schema.user.handle)))
+      .returning({ handle: schema.user.handle });
+    if (claimed) await ensureShop(user.id, checked.handle);
+  } catch (err) {
+    if (isUniqueViolation(err, "user_handle_unique")) return { error: "taken", attempted };
+    throw err;
   }
-
-  await ensureShop(user.id, user.name);
 
   /**
    * ⚠️ ต้อง refresh cookie cache ทุกครั้งที่แก้ฟิลด์ของ user ตรง ๆ ผ่าน Drizzle

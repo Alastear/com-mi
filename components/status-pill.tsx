@@ -61,14 +61,7 @@ export function ShopStatusPill({
   const tone = SHOP_TONE[status];
   return (
     <span className={cn("inline-flex items-center gap-2 text-sm font-medium", className)}>
-      <span className={cn("relative flex size-2", tone.text)}>
-        {status === "open" && (
-          <span
-            className={cn("absolute inline-flex size-full animate-ping rounded-full opacity-60", tone.dot)}
-          />
-        )}
-        <span className={cn("relative inline-flex size-2 rounded-full", tone.dot)} />
-      </span>
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", tone.dot)} />
       <span className={tone.text}>{t.shopStatus[status]}</span>
       {note ? <span className="text-muted-foreground">· {note}</span> : null}
     </span>

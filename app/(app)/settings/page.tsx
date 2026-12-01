@@ -23,12 +23,14 @@ import { ContactForm } from "./contact-form";
 import { PayoutForm } from "./payout-form";
 import type { PromptPayType } from "@/lib/payments/promptpay-id";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const { tab } = await searchParams;
+  const selectedTab = typeof tab === "string" && ["shop", "payments", "notifications"].includes(tab) ? tab : "profile";
   const locale = await getLocale();
   const t = getDictionary(locale);
 
   const { user } = await requireCreator();
-  await ensureShop(user.id, user.name);
+  await ensureShop(user.id, user.handle);
   const [shop, accounts] = await Promise.all([
     getOwnShop(user.id),
     /**
@@ -54,7 +56,7 @@ export default async function SettingsPage() {
     <div className="mx-auto w-full max-w-3xl px-4 py-6 lg:py-8">
       <h1 className="text-xl font-semibold tracking-tight">{t.nav.settings}</h1>
 
-      <Tabs defaultValue="profile" className="mt-5">
+      <Tabs key={selectedTab} defaultValue={selectedTab} className="mt-5">
         <TabsList className="w-full justify-start overflow-x-auto">
           <TabsTrigger value="profile">
             <User className="size-3.5" />

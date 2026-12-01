@@ -5,6 +5,7 @@ import { Play } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { deserializeEmbed, embedIframeUrl, embedWatchUrl } from "@/lib/media/embed";
 import { cn } from "@/lib/utils";
+import { useDict } from "@/lib/i18n/client";
 
 /**
  * ผลงานหนึ่งชิ้น — เป็นรูป วิดีโอที่อัปเอง หรือลิงก์ภายนอกก็ได้
@@ -17,7 +18,6 @@ import { cn } from "@/lib/utils";
  * ตั้งแต่วินาทีที่มันอยู่ในหน้า การรอให้กดก่อนจึงไม่ใช่แค่เรื่องแบนด์วิดท์
  */
 export function ArtMedia({
-  seed,
   alt,
   ratio,
   className,
@@ -30,7 +30,6 @@ export function ArtMedia({
   embedRef,
   durationSeconds,
 }: {
-  seed: string;
   alt: string;
   ratio?: number | null;
   className?: string;
@@ -41,6 +40,7 @@ export function ArtMedia({
   durationSeconds?: number | null;
 }) {
   const [playing, setPlaying] = useState(false);
+  const t = useDict();
   const embed = embedRef ? deserializeEmbed(embedRef) : null;
   const isVideo = Boolean(videoUrl) || Boolean(embed);
 
@@ -77,7 +77,6 @@ export function ArtMedia({
   return (
     <div className="relative">
       <ArtImage
-        seed={seed}
         src={posterUrl}
         alt={alt}
         ratio={ratio}
@@ -89,7 +88,7 @@ export function ArtMedia({
           <button
             type="button"
             onClick={() => setPlaying(true)}
-            aria-label={alt}
+            aria-label={`${t.portfolioVideo.play}: ${alt}`}
             className="absolute inset-0 grid place-items-center transition-colors hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <span className="grid size-12 place-items-center rounded-full bg-black/55 backdrop-blur-sm">
@@ -107,7 +106,7 @@ export function ArtMedia({
               href={embedWatchUrl(embed)}
               target="_blank"
               rel="noreferrer noopener"
-              className="absolute top-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-xs text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              className="absolute top-2 left-2 rounded bg-black/65 px-2 py-1 text-xs text-white transition-opacity [@media(hover:hover)]:opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
             >
               {embed.provider === "youtube" ? "YouTube" : "Vimeo"}
             </a>

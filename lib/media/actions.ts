@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -9,6 +9,7 @@ import { requireCreator } from "@/lib/auth-guard";
 import { parseEmbed, serializeEmbed } from "@/lib/media/embed";
 import { isPublicKind } from "@/lib/media/kinds";
 import { orphanUnreferenced } from "@/lib/media/references";
+import { revalidatePublicShop } from "@/lib/shop/revalidate";
 import { deleteObjects, headObject, publicUrl } from "@/lib/storage/r2";
 import {
   affectedRows,
@@ -148,7 +149,7 @@ export async function setShopImage(mediaId: string, slot: "banner" | "avatar") {
   ]);
 
   revalidatePath("/shop");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  revalidatePublicShop(user.handle);
 }
 
 /**
@@ -185,7 +186,7 @@ export async function addPortfolioEmbed(rawUrl: string, title = "") {
   });
 
   revalidatePath("/portfolio");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  revalidatePublicShop(user.handle);
 }
 
 /** เพิ่มรูปหรือวิดีโอที่อัปเองเข้าพอร์ตโฟลิโอ */
@@ -226,7 +227,44 @@ export async function addPortfolioItem(mediaId: string, title = "") {
   ]);
 
   revalidatePath("/portfolio");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  revalidatePublicShop(user.handle);
+}
+
+const WorkDetails = z.object({
+  title: z.string().trim().max(120),
+  linkedServiceId: z.string().max(64).nullable(),
+  isFeatured: z.boolean(),
+});
+
+export async function saveWorkDetails(itemId: string, form: FormData) {
+  const { user } = await requireCreator();
+  const parsed = WorkDetails.safeParse({
+    title: form.get("title"),
+    linkedServiceId: form.get("service") || null,
+    isFeatured: form.get("featured") === "on",
+  });
+  if (!parsed.success) return false;
+
+  const db = getDb();
+  const page = await db.query.creatorPage.findFirst({
+    columns: { id: true }, where: eq(schema.creatorPage.userId, user.id),
+  });
+  if (!page) return false;
+  const { linkedServiceId } = parsed.data;
+  if (linkedServiceId) {
+    const ownService = await db.query.service.findFirst({
+      columns: { id: true },
+      where: and(eq(schema.service.id, linkedServiceId), eq(schema.service.creatorPageId, page.id), isNull(schema.service.deletedAt)),
+    });
+    if (!ownService) return false;
+  }
+  const [saved] = await db.update(schema.portfolioItem).set(parsed.data)
+    .where(and(eq(schema.portfolioItem.id, itemId), eq(schema.portfolioItem.creatorPageId, page.id)))
+    .returning({ id: schema.portfolioItem.id });
+  if (!saved) return false;
+  revalidatePath("/portfolio");
+  revalidatePublicShop(user.handle);
+  return true;
 }
 
 export async function removePortfolioItem(itemId: string) {
@@ -260,6 +298,5 @@ export async function removePortfolioItem(itemId: string) {
   ]);
 
   revalidatePath("/portfolio");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  revalidatePublicShop(user.handle);
 }
-

@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Route } from "next";
-import { LayoutDashboard, LogOut, Menu, Receipt, Store } from "lucide-react";
+import { LayoutDashboard, LogOut, Receipt, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand";
 import { LanguageToggle, ThemeToggle } from "@/components/toggles";
 import { useDict } from "@/lib/i18n/client";
@@ -46,7 +44,6 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
   const t = useDict();
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
 
   async function handleSignOut() {
     await signOut();
@@ -73,11 +70,11 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-18 w-full max-w-7xl items-center gap-3 px-5 sm:px-8">
+    <header className="z-40 border-b bg-background md:sticky md:top-0">
+      <div className="page-width flex flex-wrap items-center gap-x-1 md:h-16 md:flex-nowrap md:gap-3">
         <Logo />
 
-        <nav className="ml-4 hidden items-center gap-1 lg:flex">
+        <nav className="order-last flex w-full items-center gap-1 border-t py-1 md:order-none md:ml-5 md:w-auto md:gap-2 md:border-0 md:py-0">
           {links.map((l) => (
             <Button key={l.href} asChild variant="ghost" size="sm">
               <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined} className={pathname === l.href ? "bg-primary/8 text-primary" : undefined}>{l.label}</Link>
@@ -85,10 +82,9 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex min-h-14 items-center gap-0.5 md:gap-1">
           {user ? <NotificationBell /> : null}
-          <LanguageToggle />
-          <ThemeToggle />
+          <div className="flex items-center md:mr-2 md:border-r md:pr-2"><LanguageToggle /><ThemeToggle /></div>
           {user ? (
             /*
              * เดิมปุ่มนี้ลิงก์ตรงไป /dashboard ซึ่งบังคับให้ทุกคนต้องจอง handle ก่อน
@@ -97,9 +93,9 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
              */
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="hidden gap-2 sm:inline-flex">
+                <Button variant="ghost" size="sm" className="gap-2" aria-label={user.name}>
                   <UserAvatar user={user} className="size-6" />
-                  <span className="max-w-32 truncate">{user.name}</span>
+                  <span className="hidden max-w-32 truncate lg:inline">{user.name}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -123,58 +119,11 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button asChild size="sm" className="hidden sm:inline-flex">
+            <Button asChild size="sm">
               <Link href="/sign-in">{t.common.signIn}</Link>
             </Button>
           )}
 
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t.redesign.menu}>
-                <Menu className="size-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-72">
-              <SheetTitle className="px-4 pt-4">
-                <Logo />
-              </SheetTitle>
-              <nav className="mt-4 flex flex-col gap-1 px-2" onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
-                {links.map((l) => (
-                  <Button key={l.href} asChild variant="ghost" className="justify-start">
-                    <Link href={l.href}>{l.label}</Link>
-                  </Button>
-                ))}
-                {user ? (
-                  <>
-                    <div className="mt-3 flex items-center gap-2 px-3 py-2">
-                      <UserAvatar user={user} className="size-6" />
-                      <span className="min-w-0 flex-1 truncate text-sm">{user.name}</span>
-                    </div>
-                    {accountLinks.map((l) => (
-                      <Button key={l.href} asChild variant="ghost" className="justify-start gap-2">
-                        <Link href={l.href}>
-                          <l.icon className="size-4" />
-                          {l.label}
-                        </Link>
-                      </Button>
-                    ))}
-                    <Button
-                      variant="ghost"
-                      className="justify-start gap-2 text-muted-foreground"
-                      onClick={handleSignOut}
-                    >
-                      <LogOut className="size-4" />
-                      {t.common.signOut}
-                    </Button>
-                  </>
-                ) : (
-                  <Button asChild className="mt-3">
-                    <Link href="/sign-in">{t.common.signIn}</Link>
-                  </Button>
-                )}
-              </nav>
-            </SheetContent>
-          </Sheet>
         </div>
       </div>
     </header>

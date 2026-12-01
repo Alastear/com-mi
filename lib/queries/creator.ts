@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { normalizeHandle } from "@/lib/handles";
+import type { DiscoveryFilters } from "@/lib/shop/discovery";
 
 /**
  * ⚠️ Next **ไม่ถอด** percent-encoding ให้ใน `params`
@@ -41,6 +42,13 @@ export type ShopService = Awaited<ReturnType<typeof getShopByHandle>> extends in
       : never
     : never
   : never;
+
+const portfolioOrder = [
+  desc(schema.portfolioItem.isFeatured),
+  asc(schema.portfolioItem.sortOrder),
+  asc(schema.portfolioItem.createdAt),
+  asc(schema.portfolioItem.id),
+];
 
 export async function getShopByHandle(handle: string) {
   const db = getDb();
@@ -106,7 +114,7 @@ export async function getShopByHandle(handle: string) {
         },
       },
       portfolio: {
-        orderBy: [asc(schema.portfolioItem.sortOrder)],
+        orderBy: portfolioOrder,
         with: { media: true },
       },
     },
@@ -128,23 +136,39 @@ export async function getShopByHandle(handle: string) {
   return { owner, ...page, status };
 }
 
+const directoryVisibility = and(
+  eq(schema.creatorPage.isPublished, true),
+  eq(schema.creatorPage.isDemo, false),
+  isNull(schema.creatorPage.suspendedAt),
+)!;
+
+/** Sitemap callers need one handle per studio, not portfolio or service data. */
+export function publicShopHandles(limit: number) {
+  return getDb().select({ handle: schema.user.handle }).from(schema.creatorPage)
+    .innerJoin(schema.user, eq(schema.user.id, schema.creatorPage.userId))
+    .where(directoryVisibility)
+    .orderBy(desc(schema.creatorPage.updatedAt), asc(schema.creatorPage.id))
+    .limit(limit);
+}
+
 /**
  * ครีเอเตอร์ที่ขึ้นหน้าค้นหาได้
  *
  * ตัดร้านตัวอย่างออกด้วย `isDemo` — ร้าน seed มีไว้ให้กดดูจากหน้าแรกหน้าเดียว
  * ถ้าปล่อยขึ้นหน้าค้นหา marketplace จะดูเหมือนมีคนใช้ทั้งที่ยังไม่มี
  *
- * ดึงเมนูถูกสุดกับผลงาน 4 ชิ้นแรกมาด้วยเพื่อวาดการ์ด — จำกัดจำนวนตั้งแต่ใน query
- * ไม่ใช่ดึงมาทั้งหมดแล้วค่อย slice ทิ้งฝั่ง JS
+ * Fetch just the cover, first portfolio previews and a representative service.
  */
 export async function listPublicShops(
   limit = 24,
-  filter?: { q?: string; kind?: string },
+  filter?: Partial<DiscoveryFilters>,
+  offset = 0,
 ) {
   const db = getDb();
 
   const q = filter?.q?.trim();
   const kind = filter?.kind?.trim();
+  const activeService = and(eq(schema.service.isActive, true), isNull(schema.service.deletedAt));
 
   /**
    * ค้นหาแบบ ILIKE บนชื่อร้านกับคำโปรย
@@ -163,19 +187,19 @@ export async function listPublicShops(
    *       USING gin ((display_name || ' ' || tagline) gin_trgm_ops)
    *       WHERE is_published AND NOT is_demo;
    */
-  const conditions = [
-    eq(schema.creatorPage.isPublished, true),
-    eq(schema.creatorPage.isDemo, false),
-    // ร้านที่ผู้ดูแลระงับต้องหายจากหน้าค้นหา แต่ยังเปิดตรงด้วย URL ได้
-    // เพื่อให้ลูกค้าที่มีออเดอร์ค้างยังกลับเข้าไปคุยและรับงานได้
-    isNull(schema.creatorPage.suspendedAt),
-  ];
+  const conditions = [directoryVisibility];
+  const contains = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+  if (filter?.open) conditions.push(eq(schema.creatorPage.status, "open"));
   if (q) {
-    const pattern = `%${q.replace(/[%_]/g, "\\$&")}%`;
+    const pattern = contains(q);
     conditions.push(
       or(
         ilike(schema.creatorPage.displayName, pattern),
         ilike(schema.creatorPage.tagline, pattern),
+        inArray(schema.creatorPage.userId, db.select({ id: schema.user.id })
+          .from(schema.user).where(ilike(schema.user.handle, contains(q.replace(/^@(?=.)/, ""))))),
+        inArray(schema.creatorPage.id, db.select({ id: schema.service.creatorPageId })
+          .from(schema.service).where(and(activeService, ilike(schema.service.title, pattern), kind ? eq(schema.service.kind, kind) : undefined))),
       )!,
     );
   }
@@ -199,8 +223,7 @@ export async function listPublicShops(
           .where(
             and(
               eq(schema.service.kind, kind),
-              eq(schema.service.isActive, true),
-              isNull(schema.service.deletedAt),
+              activeService,
             ),
           ),
       ),
@@ -209,24 +232,31 @@ export async function listPublicShops(
 
   return db.query.creatorPage.findMany({
     where: and(...conditions),
-    orderBy: [desc(schema.creatorPage.updatedAt)],
-    limit,
-    columns: { id: true, displayName: true, tagline: true, status: true },
+    orderBy: [desc(schema.creatorPage.updatedAt), asc(schema.creatorPage.id)],
+    limit, offset,
+    columns: { id: true, displayName: true, tagline: true, status: true, currency: true },
     with: {
       user: { columns: { handle: true } },
       banner: { columns: { url: true } },
       avatar: { columns: { url: true } },
       services: {
-        where: and(eq(schema.service.isActive, true), isNull(schema.service.deletedAt)),
-        orderBy: [asc(schema.service.basePriceCents)],
-        limit: 2,
-        columns: { id: true, title: true, basePriceCents: true },
+        where: and(activeService, kind ? eq(schema.service.kind, kind) : undefined),
+        orderBy: (s) => [
+          ...(q ? [sql`case when ${ilike(s.title, contains(q))} then 0 else 1 end`] : []),
+          asc(s.sortOrder), asc(s.id),
+        ],
+        limit: 1,
+        columns: { title: true, basePriceCents: true },
+        with: {
+          cover: { columns: { url: true } },
+          tiers: { orderBy: [asc(schema.serviceTier.priceDeltaCents)], limit: 1, columns: { priceDeltaCents: true } },
+        },
       },
       portfolio: {
-        orderBy: [asc(schema.portfolioItem.sortOrder)],
+        orderBy: portfolioOrder,
         limit: 4,
         columns: { id: true, title: true },
-        with: { media: { columns: { url: true } } },
+        with: { media: { columns: { url: true, contentType: true, posterUrl: true } } },
       },
     },
   });
@@ -299,7 +329,7 @@ export async function getOwnShop(userId: string) {
         },
       },
       portfolio: {
-        orderBy: [asc(schema.portfolioItem.sortOrder)],
+        orderBy: portfolioOrder,
         with: { media: true },
       },
     },

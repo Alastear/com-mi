@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ArtImage } from "@/components/art-image";
+import { Disclosure } from "@/components/disclosure";
 import { MediaUploader } from "@/components/media-uploader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -76,7 +77,6 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
     undefined,
   );
 
-  const [kind, setKind] = useState(service.kind);
   const [mode, setMode] = useState(service.mode);
   const [isActive, setIsActive] = useState(service.isActive);
   const [depositPercent, setDepositPercent] = useState(service.depositPercent);
@@ -84,9 +84,9 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
   const [options, setOptions] = useState<Option[]>(service.options);
   const [deleting, startDelete] = useTransition();
 
-  if (state?.ok) {
-    queueMicrotask(() => toast.success(t.service.saved));
-  }
+  useEffect(() => {
+    if (state?.ok) toast.success(t.service.saved);
+  }, [state, t.service.saved]);
 
   function patchTier(i: number, patch: Partial<Tier>) {
     setTiers((prev) => prev.map((row, n) => (n === i ? { ...row, ...patch } : row)));
@@ -115,7 +115,7 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
         {handle && service.isActive && (
           <Button asChild size="sm" variant="outline">
             <Link href={serviceHref(handle, service.slug)}>
-              {t.common.viewAll}
+              {t.service.preview}
               <ExternalLink className="size-3.5" />
             </Link>
           </Button>
@@ -123,16 +123,15 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
       </div>
 
       {/* หน้าปกอยู่นอกฟอร์ม — อัปโหลดแล้วบันทึกทันที ไม่ต้องรอกดบันทึกทั้งหน้า */}
-      <Card className="mt-4 gap-4 p-5">
-        <p className="font-medium">{t.service.cover}</p>
+      <h1 className="mt-4 break-words text-2xl font-semibold">{service.title}</h1>
+      <Disclosure title={t.service.cover} className="mt-4 rounded-lg border bg-card px-4">
         <div className="flex flex-wrap items-center gap-4">
-          <ArtImage
-            seed={service.id}
+          {service.coverUrl && <ArtImage
             src={service.coverUrl}
             alt={t.service.cover}
             ratio={1}
             className="size-24 shrink-0"
-          />
+          />}
           <MediaUploader
             kind="service_cover"
             label={t.service.cover}
@@ -144,11 +143,10 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
             }}
           />
         </div>
-      </Card>
+      </Disclosure>
 
       <form action={action} className="mt-5 space-y-5">
         <input type="hidden" name="id" value={service.id} />
-        <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="mode" value={mode} />
         <input type="hidden" name="isActive" value={isActive ? "on" : ""} />
         <input type="hidden" name="depositPercent" value={depositPercent} />
@@ -195,31 +193,23 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
           </div>
 
           <div>
-            <Label>{t.service.kindLabel}</Label>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              {SERVICE_KINDS.map((k) => (
-                <Button
-                  key={k}
-                  type="button"
-                  size="sm"
-                  variant={k === kind ? "default" : "outline"}
-                  onClick={() => setKind(k)}
-                >
-                  {t.serviceKind[k]}
-                </Button>
-              ))}
-            </div>
+            <Label htmlFor="kind">{t.service.kindLabel}</Label>
+            <select id="kind" name="kind" defaultValue={service.kind}
+              className="mt-1.5 min-h-11 max-w-full rounded-lg border border-input bg-card px-3 text-base">
+              {SERVICE_KINDS.map((k) => <option key={k} value={k}>{t.serviceKind[k]}</option>)}
+            </select>
           </div>
 
           <div>
-            <Label>{t.service.modeLabel}</Label>
-            <div className="mt-1.5 flex flex-wrap gap-2">
+            <p id="order-mode" className="text-sm font-medium">{t.service.modeLabel}</p>
+            <div role="group" aria-labelledby="order-mode" className="mt-1.5 flex flex-wrap gap-2">
               {SERVICE_MODES.map((m) => (
                 <Button
                   key={m}
                   type="button"
                   size="sm"
                   variant={m === mode ? "default" : "outline"}
+                  aria-pressed={m === mode}
                   onClick={() => setMode(m)}
                 >
                   {m === "instant" ? t.service.instantOrder : t.service.customProposal}
@@ -281,8 +271,8 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
             ค่าที่ไม่ตรงปุ่มไหน (แก้ตรง DB) จะไม่มีปุ่มถูกเลือก แต่ช่องซ่อนยังส่งค่าเดิมกลับไป
           */}
           <div>
-            <Label>{t.service.depositLabel}</Label>
-            <div className="mt-1.5 flex flex-wrap gap-2">
+            <p id="deposit-label" className="text-sm font-medium">{t.service.depositLabel}</p>
+            <div role="group" aria-labelledby="deposit-label" className="mt-1.5 flex flex-wrap gap-2">
               {DEPOSIT_PERCENTS.map((d) => (
                 <Button
                   key={d}
@@ -323,17 +313,16 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
         </Card>
 
         {/* ระดับความละเอียด */}
-        <Card className="gap-4 p-5">
-          <div>
-            <p className="font-medium">{t.service.tiersTitle}</p>
-            <p className="text-sm text-muted-foreground">{t.service.tiersHint}</p>
-          </div>
+        <Disclosure title={`${t.service.tiersTitle} (${tiers.length})`} className="rounded-lg border bg-card px-4">
+          <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">{t.service.tiersHint}</p>
 
           {tiers.map((row, i) => (
             <div key={row.id ?? `new-${i}`} className="flex flex-wrap items-end gap-2">
               <div className="min-w-40 flex-1">
-                <Label className="text-xs">{t.service.rowLabel}</Label>
+                <Label htmlFor={`tier-name-${i}`} className="text-xs">{t.service.rowLabel}</Label>
                 <Input
+                  id={`tier-name-${i}`}
                   value={row.label}
                   maxLength={60}
                   onChange={(e) => patchTier(i, { label: e.target.value })}
@@ -341,10 +330,11 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
                 />
               </div>
               <div className="w-28">
-                <Label className="text-xs">
+                <Label htmlFor={`tier-price-${i}`} className="text-xs">
                   {t.service.priceDelta} ({t.service.priceUnit})
                 </Label>
                 <Input
+                  id={`tier-price-${i}`}
                   type="number"
                   min={0}
                   value={toBaht(row.priceDeltaCents)}
@@ -375,21 +365,21 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
             <Plus className="size-4" />
             {t.service.addTier}
           </Button>
-        </Card>
+          </div>
+        </Disclosure>
 
         {/* ตัวเลือกเสริม */}
-        <Card className="gap-4 p-5">
-          <div>
-            <p className="font-medium">{t.service.optionsTitle}</p>
-            <p className="text-sm text-muted-foreground">{t.service.optionsHint}</p>
-          </div>
+        <Disclosure title={`${t.service.optionsTitle} (${options.length})`} className="rounded-lg border bg-card px-4">
+          <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">{t.service.optionsHint}</p>
 
           {options.map((row, i) => (
             <div key={row.id ?? `new-${i}`} className="rounded-lg border p-3">
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-40 flex-1">
-                  <Label className="text-xs">{t.service.rowLabel}</Label>
+                  <Label htmlFor={`option-name-${i}`} className="text-xs">{t.service.rowLabel}</Label>
                   <Input
+                    id={`option-name-${i}`}
                     value={row.label}
                     maxLength={60}
                     onChange={(e) => patchOption(i, { label: e.target.value })}
@@ -397,8 +387,9 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
                   />
                 </div>
                 <div className="w-28">
-                  <Label className="text-xs">{t.service.groupLabel}</Label>
+                  <Label htmlFor={`option-group-${i}`} className="text-xs">{t.service.groupLabel}</Label>
                   <Input
+                    id={`option-group-${i}`}
                     value={row.groupLabel}
                     maxLength={60}
                     onChange={(e) => patchOption(i, { groupLabel: e.target.value })}
@@ -407,10 +398,11 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
                 </div>
                 {row.priceMultiplierBp > 0 ? (
                   <div className="w-28">
-                    <Label className="text-xs">{t.service.multiplierRate}</Label>
+                    <Label htmlFor={`option-rate-${i}`} className="text-xs">{t.service.multiplierRate}</Label>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="text-muted-foreground">×</span>
                       <Input
+                        id={`option-rate-${i}`}
                         type="number"
                         min={1.1}
                         max={MAX_MULTIPLIER_BP / 10_000}
@@ -425,10 +417,11 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
                   </div>
                 ) : (
                   <div className="w-28">
-                    <Label className="text-xs">
+                    <Label htmlFor={`option-price-${i}`} className="text-xs">
                       {t.service.priceDelta} ({t.service.priceUnit})
                     </Label>
                     <Input
+                      id={`option-price-${i}`}
                       type="number"
                       min={0}
                       value={toBaht(row.priceDeltaCents)}
@@ -529,7 +522,8 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
             <Plus className="size-4" />
             {t.service.addOption}
           </Button>
-        </Card>
+          </div>
+        </Disclosure>
 
         <Card className="flex-row items-center gap-4 p-5">
           <Checkbox
@@ -537,7 +531,7 @@ export function ServiceEditor({ handle, service }: { handle: string; service: Se
             checked={isActive}
             onCheckedChange={(v) => setIsActive(v === true)}
           />
-          <Label htmlFor="isActiveBox" className="min-w-0 flex-1 font-normal">
+          <Label htmlFor="isActiveBox" className="min-w-0 flex-1 flex-col items-start gap-0.5 font-normal">
             <span className="block font-medium">{t.service.activeLabel}</span>
             <span className="block text-sm text-muted-foreground">{t.service.activeHint}</span>
           </Label>

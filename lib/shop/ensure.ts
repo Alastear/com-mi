@@ -21,21 +21,21 @@ import { newId } from "@/lib/db/id";
  * ร่างตั้งต้นยังอยู่ที่ `starterTos` แต่ย้ายไปเป็นปุ่มให้กดใส่เองที่หน้า /shop
  * และมีข้อในเช็กลิสต์คอยเตือน จะได้อ่านก่อนที่มันจะกลายเป็นข้อตกลงของตัวเอง
  */
-export async function ensureShop(userId: string, displayName: string) {
+export async function ensureShop(userId: string, handle: string | null | undefined) {
   const db = getDb();
 
-  const existing = await db.query.creatorPage.findFirst({
+  const findPage = () => db.query.creatorPage.findFirst({
     columns: { id: true },
     where: eq(schema.creatorPage.userId, userId),
   });
+  const existing = await findPage();
   if (existing) return existing.id;
+  if (!handle) throw new Error("missing_handle");
 
-  const pageId = newId("page");
-
-  await db.insert(schema.creatorPage).values({
-    id: pageId,
+  const [created] = await db.insert(schema.creatorPage).values({
+    id: newId("page"),
     userId,
-    displayName,
+    displayName: handle,
     // ปล่อยว่างไว้ให้ครีเอเตอร์เขียนเอง — คำโปรยสำเร็จรูปจะไปโผล่บนหน้าร้านจริง
     // และทำให้เช็กลิสต์ติ๊กเองทั้งที่เจ้าของยังไม่ได้แตะ
     tagline: "",
@@ -49,9 +49,13 @@ export async function ensureShop(userId: string, displayName: string) {
      * และยังไม่เคยบันทึกยังมี 5 อยู่ ต้องให้เจ้าของแก้เองจากหน้าจัดการร้าน)
      */
     slotsTotal: 0,
+    // Publishing a portfolio and opening for commissions are separate choices.
+    status: "closed",
     // ยังไม่ publish จนกว่าครีเอเตอร์จะกดเอง — กันหน้าร้านเปล่า ๆ หลุดออกไป
     isPublished: false,
-  });
-
-  return pageId;
+  }).onConflictDoNothing({ target: schema.creatorPage.userId }).returning({ id: schema.creatorPage.id });
+  // Two workspace pages can open together on the first visit.
+  const page = created ?? await findPage();
+  if (!page) throw new Error("no_shop");
+  return page.id;
 }

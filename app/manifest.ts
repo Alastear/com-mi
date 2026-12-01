@@ -7,15 +7,14 @@ import { SITE_NAME } from "@/lib/site";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} — ระบบรับงาน commission`,
+    name: `${SITE_NAME} — สารบัญศิลปิน`,
     short_name: SITE_NAME,
-    description:
-      "หน้าร้านรับงาน commission พร้อมระบบจัดการคิว ส่งงาน และเก็บเงิน สำหรับนักวาด นักตัดต่อ และคนทำ adopts",
-    start_url: "/dashboard",
+    description: "ดูผลงาน ค้นหาศิลปิน และจ้างงานคอมมิชชัน",
+    start_url: "/",
     display: "standalone",
-    background_color: "#131316",
-    theme_color: "#131316",
+    background_color: "#f9f8f4",
+    theme_color: "#f9f8f4",
     lang: "th",
-    categories: ["business", "productivity"],
+    categories: ["art", "design", "business"],
   };
 }

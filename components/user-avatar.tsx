@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  *
  * ถ้ามีรูปจาก Google ก็ใช้รูปนั้น (โหลดตรงจาก googleusercontent ไม่ผ่าน optimizer
  * เพราะเราปิด image optimization ไว้ — ดู next.config.ts)
- * ถ้าไม่มีก็ตกลงมาที่ gradient ที่สร้างจากอีเมล ซึ่งได้ภาพเดิมทุกครั้ง
+ * ถ้าไม่มีให้แสดงอักษรแรกของชื่อ
  */
 export function UserAvatar({
   user,
@@ -27,5 +27,5 @@ export function UserAvatar({
       />
     );
   }
-  return <ArtAvatar seed={user.email} alt={user.name} className={className} />;
+  return <ArtAvatar alt={user.name} className={className} />;
 }

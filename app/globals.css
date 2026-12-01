@@ -74,20 +74,20 @@
   --type-caption: 0.875rem;
   --type-small: 0.9375rem;
   --type-body: 1rem;
-  --background: oklch(0.982 0.006 80);
-  --foreground: oklch(0.205 0.006 285);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0.006 285);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0.006 285);
-  --primary: oklch(0.545 0.198 305);
-  --primary-foreground: oklch(0.99 0.002 305);
-  --secondary: oklch(0.965 0.004 285);
-  --secondary-foreground: oklch(0.265 0.008 285);
-  --muted: oklch(0.965 0.004 285);
-  --muted-foreground: oklch(0.49 0.012 285);
-  --accent: oklch(0.955 0.012 305);
-  --accent-foreground: oklch(0.36 0.13 305);
+  --background: #f9f8f4;
+  --foreground: #202321;
+  --card: #fffefa;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #344bc1;
+  --primary-foreground: #fff;
+  --secondary: #eae9e2;
+  --secondary-foreground: var(--foreground);
+  --muted: #efeee8;
+  --muted-foreground: #5d605b;
+  --accent: #e8eafb;
+  --accent-foreground: #27378d;
   --destructive: oklch(0.577 0.245 27.325);
   /* สถานะในโหมดสว่างต้องเข้มกว่าที่ตาคิด เพราะถูกใช้เป็น text-<tone> บนพื้น bg-<tone>/12–/14
      ค่าชุดนี้ผ่าน WCAG AA (≥4.5:1) ทั้งบน --background และบนพื้น tint ของตัวเอง
@@ -98,23 +98,26 @@
   --warning-foreground: oklch(0.99 0.002 70);
   --info: oklch(0.515 0.15 250);
   --info-foreground: oklch(0.99 0.002 250);
-  --border: oklch(0.915 0.004 285);
-  --input: oklch(0.915 0.004 285);
-  --ring: oklch(0.545 0.198 305 / 45%);
-  --chart-1: oklch(0.545 0.198 305);
+  --border: #d9d9d0;
+  --input: #b8bbb3;
+  --ring: var(--primary);
+  --chart-1: var(--primary);
   --chart-2: oklch(0.58 0.15 250);
   --chart-3: oklch(0.58 0.145 155);
   --chart-4: oklch(0.68 0.145 70);
   --chart-5: oklch(0.6 0.16 15);
-  --radius: 0.875rem;
-  --sidebar: oklch(0.975 0.008 305);
-  --sidebar-foreground: oklch(0.205 0.006 285);
-  --sidebar-primary: oklch(0.545 0.198 305);
-  --sidebar-primary-foreground: oklch(0.99 0.002 305);
-  --sidebar-accent: oklch(0.955 0.012 305);
-  --sidebar-accent-foreground: oklch(0.36 0.13 305);
-  --sidebar-border: oklch(0.915 0.004 285);
-  --sidebar-ring: oklch(0.545 0.198 305 / 45%);
+  --radius: 0.55rem;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --print-paper: #eeeee6;
+  --print-ink: #344bc1;
+  --print-spot: #eb976f;
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -122,20 +125,17 @@
    สีเข้มอมน้ำเงินเล็กน้อย ทำให้ภาพงานศิลป์เด่นกว่าเทากลาง
    ──────────────────────────────────────────────────────────── */
 .dark {
-  --background: oklch(0.155 0.006 285);
-  --foreground: oklch(0.965 0.002 285);
-  --card: oklch(0.196 0.007 285);
-  --card-foreground: oklch(0.965 0.002 285);
-  --popover: oklch(0.208 0.008 285);
-  --popover-foreground: oklch(0.965 0.002 285);
-  --primary: oklch(0.735 0.165 305);
-  --primary-foreground: oklch(0.16 0.02 305);
-  --secondary: oklch(0.255 0.008 285);
-  --secondary-foreground: oklch(0.965 0.002 285);
-  --muted: oklch(0.245 0.008 285);
-  --muted-foreground: oklch(0.74 0.012 285);
-  --accent: oklch(0.288 0.032 305);
-  --accent-foreground: oklch(0.92 0.05 305);
+  --background: #191b1c;
+  --foreground: #f2f1e9;
+  --card: #222525;
+  --popover: #292c2d;
+  --primary: #a9b7ff;
+  --primary-foreground: #151e52;
+  --secondary: #313535;
+  --muted: #2a2d2e;
+  --muted-foreground: #b3b7af;
+  --accent: #30364d;
+  --accent-foreground: #d9dfff;
   --destructive: oklch(0.68 0.19 22);
   --success: oklch(0.735 0.155 155);
   --success-foreground: oklch(0.16 0.02 155);
@@ -143,22 +143,15 @@
   --warning-foreground: oklch(0.18 0.02 75);
   --info: oklch(0.7 0.14 250);
   --info-foreground: oklch(0.16 0.02 250);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.735 0.165 305 / 50%);
-  --chart-1: oklch(0.735 0.165 305);
+  --border: #3c4140;
+  --input: #646963;
   --chart-2: oklch(0.7 0.14 250);
   --chart-3: oklch(0.735 0.155 155);
   --chart-4: oklch(0.79 0.145 75);
   --chart-5: oklch(0.7 0.16 15);
-  --sidebar: oklch(0.178 0.007 285);
-  --sidebar-foreground: oklch(0.965 0.002 285);
-  --sidebar-primary: oklch(0.735 0.165 305);
-  --sidebar-primary-foreground: oklch(0.16 0.02 305);
-  --sidebar-accent: oklch(0.288 0.032 305);
-  --sidebar-accent-foreground: oklch(0.92 0.05 305);
-  --sidebar-border: oklch(1 0 0 / 11%);
-  --sidebar-ring: oklch(0.735 0.165 305 / 50%);
+  --print-paper: #282c30;
+  --print-ink: #a9b7ff;
+  --print-spot: #dc956f;
 }
 
 @media (min-width: 64rem) {
@@ -223,7 +216,7 @@
 }
 
 @layer base {
-  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 4px;
   }
@@ -243,60 +236,22 @@
     color: var(--primary-foreground);
   }
   .skip-link:focus { transform: translateY(0); }
-  .hero-studio {
-    background-image: radial-gradient(ellipse at 85% 35%, color-mix(in oklch, var(--primary) 9%, transparent), transparent 58%);
+  .page-width {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12;
   }
-  .commission-preview::before {
+  .section-label {
+    @apply flex items-center gap-3 text-sm font-medium text-muted-foreground;
+  }
+  .section-label::before {
     content: "";
-    position: absolute;
-    inset: 12% 0 7%;
-    border-radius: 50%;
-    background: color-mix(in oklch, var(--primary) 7%, transparent);
+    @apply h-px w-7 bg-primary;
   }
-}
-
-/* Art direction: paper, ink, tape and a few colorful stickers. */
-@layer components {
-  .art-home-hero {
-    background-color: var(--background);
-    background-image: radial-gradient(color-mix(in oklch, var(--primary) 16%, transparent) 0.8px, transparent 0.8px), radial-gradient(ellipse at 85% 20%, color-mix(in oklch, var(--primary) 11%, transparent), transparent 60%);
-    background-size: 20px 20px, 100% 100%;
+  .index-title {
+    @apply text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[1.16] font-semibold tracking-tight;
   }
-  .art-headline-accent::after {
-    content: "";
-    display: block;
-    height: 0.16em;
-    margin-top: 0.06em;
-    border-radius: 50%;
-    background: color-mix(in oklch, var(--primary) 24%, transparent);
-    transform: rotate(-1.5deg);
+  .disclosure-trigger {
+    @apply flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-medium;
   }
-  .studio-paper-back {
-    position: absolute;
-    inset: 1.5rem 0 4rem;
-    transform: rotate(4deg);
-    border: 1px solid color-mix(in oklch, var(--foreground) 15%, transparent);
-    border-radius: 1.75rem;
-    background: color-mix(in oklch, #d5b4ed 45%, var(--card));
-  }
-  .studio-tape {
-    position: absolute;
-    top: -0.75rem;
-    left: 38%;
-    width: 25%;
-    height: 1.5rem;
-    transform: rotate(-5deg);
-    background: #ecd285;
-    opacity: 0.85;
-    clip-path: polygon(2% 0, 100% 4%, 97% 100%, 0 92%);
-  }
-  .studio-sticker { background: #f5df91; color: #493723; transform: rotate(4deg); }
-  .studio-spark { position: absolute; top: -2.2rem; right: -0.7rem; color: var(--primary); font-size: 4rem; line-height: 1; transform: rotate(15deg); }
-  .art-swatch-lilac { background: #c9b3e9; }
-  .art-swatch-peach { background: #f2b49e; }
-  .art-swatch-mint { background: #a7cebc; }
-  .art-category { box-shadow: 0 4px 0 color-mix(in oklch, var(--primary) 9%, transparent); }
-  .art-journey { background-image: linear-gradient(90deg, color-mix(in oklch, var(--primary) 4%, transparent) 1px, transparent 1px); background-size: 32px 100%; }
-  .art-creator-banner { background: linear-gradient(115deg, color-mix(in oklch, var(--primary) 10%, var(--card)), var(--card)); }
-  .art-creator-doodle { position: absolute; right: 12%; top: -3rem; font-size: 16rem; line-height: 1; color: color-mix(in oklch, var(--primary) 8%, transparent); transform: rotate(15deg); pointer-events: none; }
+  .disclosure-trigger::-webkit-details-marker { display: none; }
+  details[open] > .disclosure-trigger > svg:last-child { transform: rotate(180deg); }
 }

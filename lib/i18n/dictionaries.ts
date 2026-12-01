@@ -16,7 +16,7 @@ import type { Locale } from "./config";
 const th = {
   brand: {
     name: "com-mi",
-    tagline: "ระบบรับงาน commission ที่ครีเอเตอร์คุมเองได้ทั้งหมด",
+    tagline: "พื้นที่สำหรับศิลปินและคนจ้างงาน",
   },
 
   common: {
@@ -116,11 +116,11 @@ const th = {
   },
 
   nav: {
-    explore: "ค้นหาครีเอเตอร์",
-    forCreators: "สำหรับครีเอเตอร์",
+    explore: "ค้นหาศิลปิน",
+    forCreators: "สำหรับศิลปิน",
     pricing: "ราคา",
     openShop: "เปิดร้านของฉัน",
-    creatorArea: "หลังบ้านร้านฉัน",
+    creatorArea: "สตูดิโอของฉัน",
     dashboard: "ภาพรวม",
     orders: "งานของฉัน",
     invites: "คำเชิญลูกค้า",
@@ -179,16 +179,14 @@ const th = {
 
   onboarding: {
     title: "ตั้งชื่อลิงก์หน้าร้านของคุณ",
-    subtitle: "นี่คือลิงก์ที่คุณจะเอาไปแปะใน bio — เปลี่ยนทีหลังได้",
+    subtitle: "เลือกนามแฝงสำหรับลิงก์นี้ เปลี่ยนชื่อที่แสดงทีหลังได้ แต่ลิงก์จะคงเดิม",
     hint: "ใช้ a–z, 0–9 และ _ ความยาว 3–30 ตัวอักษร",
-    available: "ใช้ชื่อนี้ได้",
+    available: "รูปแบบชื่อถูกต้อง",
     format: "ใช้ได้เฉพาะ a–z, 0–9 และ _ ความยาว 3–30 ตัวอักษร",
     reserved: "ชื่อนี้ระบบสงวนไว้ ลองชื่ออื่นนะครับ",
     taken: "มีคนใช้ชื่อนี้แล้ว ลองชื่ออื่น",
     submit: "ใช้ชื่อนี้",
-    canChange: "เปลี่ยนได้ทีหลังในหน้าตั้งค่า แต่ลิงก์เดิมจะใช้ไม่ได้ทันที",
-    buyerNote: "ขั้นตอนนี้สำหรับคนที่จะเปิดร้านรับงาน ถ้าคุณมาจ้างวาดอย่างเดียวไม่ต้องทำก็ได้",
-    buyerBack: "กลับไปหาครีเอเตอร์",
+    buyerBack: "ข้ามไปดูผลงานศิลปิน",
   },
 
   shop: {
@@ -198,7 +196,7 @@ const th = {
     published: "เผยแพร่แล้ว",
     unpublished: "ยังไม่เผยแพร่",
     publishToggle: "เผยแพร่หน้าร้าน",
-    publishHint: "เมื่อเผยแพร่แล้ว ใครก็ตามที่มีลิงก์จะเข้าดูหน้าร้านได้",
+    publishHint: "คนอื่นดูพอร์ตได้ แม้ยังไม่เปิดรับงาน",
     saved: "บันทึกแล้ว",
     displayName: "ชื่อที่แสดง",
     tagline: "คำโปรยสั้น ๆ",
@@ -208,7 +206,7 @@ const th = {
     tosTemplateHint: "ยังไม่รู้จะเขียนอะไร กดใส่ร่างแล้วแก้ให้ตรงกับที่คุณรับจริงได้เลย",
     statusNote: "โน้ตต่อท้ายสถานะ เช่น เปิดรอบหน้า 15 ก.ย.",
     slotsLabel: "จำนวนช่องที่เปิดรับ",
-    slotsHint: "ขึ้นบนหน้าร้านว่า \"เปิดรับ n ช่อง\" ตามตัวเลขนี้ตอนสถานะเป็นเปิดรับงาน — ระบบไม่ได้หักออกเองเมื่อมีงานเข้า · ใส่ 0 ถ้าไม่อยากแสดง",
+    slotsHint: "แสดงตอนเปิดรับงาน ตัวเลขไม่ลดอัตโนมัติ ใส่ 0 เพื่อซ่อน",
   },
 
   media: {
@@ -241,13 +239,13 @@ const th = {
   },
 
   explore: {
-    empty: "ยังไม่มีครีเอเตอร์เปิดร้าน",
+    empty: "ยังไม่มีหน้าร้านที่เผยแพร่ในสารบัญ",
     emptyHint: "เปิดร้านของคุณเป็นคนแรก แล้วลิงก์หน้าร้านจะพร้อมให้เอาไปแปะ bio ได้ทันที",
     openShop: "เปิดร้านของฉัน",
-    noMatch: "ไม่พบครีเอเตอร์ที่ตรงกับที่ค้นหา",
+    noMatch: "ไม่พบศิลปินที่ตรงกับการค้นหา",
     noMatchHint: "ลองใช้คำที่สั้นลง หรือดูหมวดอื่น",
     clearFilters: "ล้างตัวกรอง",
-    count: "ครีเอเตอร์ {n} คน",
+    count: "ศิลปิน {n} คน",
   },
 
   /** เช็กลิสต์พาครีเอเตอร์ใหม่ตั้งร้าน — อ่านจากสถานะจริง ไม่ใช่ทัวร์ที่กดข้ามได้ */
@@ -281,103 +279,56 @@ const th = {
     },
   },
 
-  /**
-   * หน้าแรกสำหรับ "คนที่มาหาคนวาดงาน" — คนละกลุ่มกับ landing.* ที่พูดกับครีเอเตอร์
-   * ข้อความชุดนี้ห้ามพูดเรื่องเปิดร้านหรือราคาแพ็กเกจ นั่นเป็นเรื่องของหน้า /for-creators
-   */
-  artHome: {
-    playTitle: "ลองแต่งไอเดียของคุณ",
-    playBadge: "ลองเล่นได้!",
-    chooseStyle: "เลือกสไตล์ภาพตัวอย่าง",
-    choosePalette: "เลือกชุดสีภาพตัวอย่าง",
-    styles: { illustration: "ภาพบุคคล", chibi: "จิบิ", emote: "อีโมต" },
-    palettes: { lilac: "ม่วงละมุน", peach: "พีชสดใส", mint: "มิ้นต์สบายตา" },
-    tryColors: "จิ้มสี แล้วลองเปลี่ยนอารมณ์",
-    findStyle: "หาคนวาดสไตล์นี้",
-    artNote: "ภาพประกอบสำหรับลองเล่น ไม่ใช่ผลงานจากร้านค้า",
-    galleryEyebrow: "ไอเดียของคุณหน้าตาเป็นแบบไหน?",
-    galleryTitle: "เลือกความชอบ แล้วเจอสไตล์ที่ใช่",
-    galleryBody: "จากตัวละครในจินตนาการ ไปจนถึงอีโมตที่เป็นตัวคุณ เริ่มจากงานที่อยากได้เลย",
-    galleryCta: "สำรวจประเภทงาน",
-    categories: {
-      illustration: { title: "ตัวคุณ ในอีกลายเส้น", body: "ภาพบุคคล ตัวละคร และโลกในจินตนาการ" },
-      chibi: { title: "ตัวจิ๋ว ความน่ารักเต็มร้อย", body: "จิบิและมาสคอตที่มีบุคลิกเฉพาะตัว" },
-      emote: { title: "ทุกอารมณ์ เป็นตัวคุณ", body: "อีโมตและสติกเกอร์สำหรับคอมมูนิตี้ของคุณ" },
-    },
-    creatorEyebrow: "เว้นที่ไว้ให้ความคิดสร้างสรรค์ของคุณ",
+  index: {
+    label: "สารบัญศิลปิน",
+    title: "ค้นพบศิลปิน",
+    accent: "ในสไตล์ที่ชอบ",
+    intro: "ดูผลงาน เช็กราคา แล้วส่งบรีฟถึงศิลปินโดยตรง",
+    categories: "ประเภทงาน",
+    allCategories: "ทุกประเภทงาน",
+    studios: "สตูดิโอศิลปิน",
+    artistPrompt: "อยากมีพื้นที่แสดงผลงานของตัวเอง?",
+    openOnly: "เฉพาะที่เปิดรับงาน",
+    pages: "หน้าผลการค้นหา",
+    page: "หน้า {n}",
+    firstPage: "กลับผลลัพธ์หน้าแรก",
+  },
+  studio: {
+    title: "พอร์ตของคุณ",
+    accent: "กติกาของคุณ",
+    intro: "แชร์ผลงานด้วยลิงก์เดียว เปิดรับคอมมิชชันเมื่อพร้อม",
+    portfolio: "เลือกผลงานที่อยากโชว์",
+    portfolioHint: "ลงภาพ คลิป หรือลิงก์วิดีโอในพอร์ตของคุณ",
+    menu: "รับงานในแบบของคุณ",
+    menuHint: "กำหนดราคา ข้อตกลง และเปิดหรือพักรับงานได้เอง",
+    work: "ส่งงานและรับเงิน",
+    workHint: "คุยบรีฟ ส่งไฟล์ และรับเงินเข้าบัญชีของคุณโดยตรง",
+    plans: "ดูแพ็กเกจและราคา",
+    checklist: "รายการตั้งค่าร้าน",
+    images: "รูปโปรไฟล์และภาพปก",
+    preview: "ดูหน้าร้าน",
+    unpublish: "เลิกเผยแพร่",
+    publish: "เผยแพร่",
+    addWork: "เพิ่มผลงาน",
+    fullImage: "เปิดภาพเต็มในแท็บใหม่",
+    compare: "เปรียบเทียบทุกฟีเจอร์",
+    extraBrief: "เพิ่มรายละเอียด (ไม่บังคับ)",
+    editService: "แก้ไขเมนูนี้",
   },
 
   redesign: {
-    eyebrow: "พื้นที่เล็ก ๆ สำหรับไอเดียที่ยิ่งใหญ่",
-    heroTitle: "ทุกไอเดียของคุณ",
-    heroAccent: "มีคนทำให้เป็นจริง",
-    heroBody: "ค้นหาครีเอเตอร์ที่เข้ากับสไตล์คุณ ดูราคา คุยบรีฟ และติดตามงานจนได้ไฟล์สุดท้ายในที่เดียว",
-    browse: "ค้นพบครีเอเตอร์",
-    popular: "ลองเริ่มจาก",
-    preview: "จากไอเดียสู่ชิ้นงาน",
-    previewNote: "ภาพประกอบขั้นตอนการสั่งงาน",
-    previewTitle: "พื้นที่ให้จินตนาการเติบโต",
-    previewTag: "สร้างขึ้นเพื่อคุณ",
-    stepBrief: "เล่าไอเดีย",
-    stepCreate: "สร้างสรรค์",
-    stepDeliver: "รับผลงาน",
-    featuredNote: "ค้นหาสไตล์ที่ใช่ แล้วเริ่มคุยเรื่องงานชิ้นต่อไปของคุณ",
-    emptyEyebrow: "มาเป็นครีเอเตอร์กลุ่มแรกด้วยกัน",
-    emptyTitle: "พื้นที่นี้กำลังรอผลงานของคุณ",
-    emptyBody: "เรากำลังเติบโตไปด้วยกันในช่วงเบต้า ลองดูหน้าร้านตัวอย่าง หรือเริ่มเปิดพื้นที่สร้างสรรค์ของคุณเองได้ฟรี",
-    howEyebrow: "ไอเดียดี ๆ เริ่มได้ง่ายกว่าที่คิด",
-    trustEyebrow: "ใส่ใจทุกรายละเอียดของการทำงานร่วมกัน",
     workspace: "พื้นที่ทำงาน",
     manageShop: "จัดการหน้าร้าน",
     upcoming: "กำลังพัฒนา",
     menu: "เปิดเมนู",
     skip: "ข้ามไปยังเนื้อหา",
-    quickActions: "เริ่มงานถัดไป",
-    quickActionsHint: "เครื่องมือที่ใช้บ่อย พร้อมให้คุณกลับไปสร้างสรรค์",
-    serviceHint: "จัดราคาและรายละเอียดให้ลูกค้าเลือกได้ง่าย",
-    inviteHint: "ชวนลูกค้าที่คุยกันไว้เข้ามาจัดการงานในที่เดียว",
-    portfolioHint: "เพิ่มผลงานให้ลูกค้ารู้จักสไตล์ของคุณ",
+    quickActions: "ทางลัด",
     allTimeRevenue: "ยอดรับเงินสะสม",
     revenueHint: "ยอดที่ยืนยันรับแล้วจากทุกออเดอร์",
   },
 
   home: {
-    heroTitle: "หาคนวาดงานให้คุณ",
-    heroTitleAccent: "ได้ในที่เดียว",
-    heroSubtitle:
-      "ดูราคาและสถานะรับงานของแต่ละคนก่อนตัดสินใจ สั่งงานแล้วเห็นความคืบหน้าตลอดทาง ไม่ต้องทักไปถามว่าเสร็จยัง",
-    searchPlaceholder: "ค้นหาชื่อครีเอเตอร์ หรือประเภทงาน",
-    searchCta: "ค้นหา",
-    browseAll: "ดูครีเอเตอร์ทั้งหมด",
-    categoriesTitle: "หมวดงานยอดนิยม",
-    featuredTitle: "ครีเอเตอร์ที่เปิดรับงาน",
-    featuredEmpty: "ยังไม่มีครีเอเตอร์เปิดร้าน",
-    featuredEmptyBody:
-      "ระบบเพิ่งเปิด ถ้าคุณเป็นครีเอเตอร์ เปิดร้านตอนนี้ได้เลย — หรือกดดูตัวอย่างหน้าร้านก่อนก็ได้",
-    howTitle: "สั่งงานยังไง",
-    how: {
-      s1Title: "เลือกเมนูที่ใช่",
-      s1Body: "แต่ละคนมีเมนูพร้อมราคา ระยะเวลาส่ง และจำนวนครั้งที่แก้ได้ บอกไว้ชัดตั้งแต่แรก",
-      s2Title: "กรอกรายละเอียดงาน",
-      s2Body: "บอกสิ่งที่อยากได้ให้ชัด ครีเอเตอร์จะได้ไม่ต้องถามซ้ำ",
-      s3Title: "ติดตามจนได้รับงาน",
-      s3Body: "เห็นสถานะทุกขั้น คุยกับครีเอเตอร์ในที่เดียว และดาวน์โหลดไฟล์เมื่อจบงาน",
-    },
-    trustTitle: "สั่งงานที่นี่ต่างจากทักไปใน DM ยังไง",
-    trust: {
-      termsTitle: "เห็นข้อตกลงก่อนจ่าย",
-      termsBody:
-        "ข้อตกลงรับงานของครีเอเตอร์ถูกบันทึกไว้ในออเดอร์ตั้งแต่วันที่คุณกดยอมรับ แก้ย้อนหลังไม่ได้",
-      priceTitle: "ราคาชัดตั้งแต่แรก",
-      priceBody: "เลือกตัวเลือกเสริมแล้วเห็นยอดรวมทันที ไม่มีคิดเพิ่มทีหลังโดยไม่บอก",
-      trackTitle: "รู้ว่างานถึงไหนแล้ว",
-      trackBody: "สถานะเปลี่ยนทุกครั้งที่มีความคืบหน้า ไม่ต้องทักไปถามเอง",
-      feeTitle: "จ่ายตรงให้ครีเอเตอร์",
-      feeBody: "โอนเข้าบัญชีครีเอเตอร์โดยตรงผ่าน PromptPay เราไม่ถือเงินและไม่หักเปอร์เซ็นต์",
-    },
-    forCreatorsTitle: "เป็นครีเอเตอร์ใช่ไหม",
-    forCreatorsBody: "เปิดหน้าร้านฟรี รับงานได้ครบตั้งแต่รับคำขอจนส่งงาน",
-    forCreatorsCta: "ดูสำหรับครีเอเตอร์",
+    searchPlaceholder: "ชื่อศิลปิน @handle หรือชื่องาน",
   },
 
   /**
@@ -623,7 +574,10 @@ const th = {
   },
 
   portfolioVideo: {
-    hint: "รูป PNG/JPG/WebP หรือคลิปสั้น MP4/WebM (ไม่เกิน {n} วินาที) — คลิปยาวกว่านั้นใช้ลิงก์ด้านล่าง",
+    play: "เล่นวิดีโอ",
+    choose: "เลือกรูปหรือคลิป หรือลากไฟล์มาวาง",
+    wrongType: "ใช้ไฟล์ PNG, JPG, WebP, MP4 หรือ WebM",
+    hint: "PNG, JPG, WebP หรือคลิป MP4/WebM ไม่เกิน {n} วินาที",
     tooLong: "คลิปยาวเกิน {n} วินาที — ใช้ช่องใส่ลิงก์ YouTube/Vimeo ด้านล่างแทน",
     unreadable: "อ่านไฟล์วิดีโอนี้ไม่ได้ ลองแปลงเป็น MP4 ก่อน",
     linkPlaceholder: "วางลิงก์ YouTube หรือ Vimeo",
@@ -638,60 +592,9 @@ const th = {
   },
 
   landing: {
-    heroTitle: "รับงาน commission ให้เป็นระบบ",
-    heroTitleAccent: "ในลิงก์เดียว",
-    heroSubtitle:
-      "หน้าร้านที่แปะใน bio ได้เลย พร้อมระบบจัดการคิว ส่งงาน และเก็บเงิน — เลิกตามงานใน DM สักที",
     heroCta: "สร้างหน้าร้านฟรี",
     heroCtaSecondary: "ดูตัวอย่างหน้าร้าน",
-    heroNote: "ใช้ฟรีได้จริง ไม่ต้องใส่บัตร",
-    /**
-     * ข้อเท็จจริงใต้ hero — แทนตัวเลขสถิติที่เคยแต่งขึ้น ("ส่งแล้ว 132 งาน · 4.9★ · 9 วัน")
-     * ⚠️ ทุกข้อต้องจริงกับทุกร้านตั้งแต่วันแรก ห้ามใส่ตัวเลขที่ต้องมีประวัติการใช้งานรองรับ
-     */
-    facts: {
-      feeLabel: "หักจากออเดอร์",
-      feeValue: "0%",
-      payoutLabel: "เงินค่างาน",
-      payoutValue: "เข้าบัญชีคุณตรง",
-      betaLabel: "ช่วงเบต้า",
-      betaValue: "ได้ Pro ฟรี",
-    },
-    exampleLabel: "ตัวอย่างหน้าตา — ไม่ใช่ร้านจริง",
-    featuresTitle: "ทุกอย่างที่ต้องใช้ อยู่ในที่เดียว",
-    features: {
-      shopTitle: "หน้าร้านที่ดูเป็นมืออาชีพ",
-      shopBody:
-        "เมนูรับงาน ราคา สถานะรับงาน และผลงาน รวมอยู่ในลิงก์เดียวที่แชร์ลง X หรือ Discord แล้วสวย",
-      queueTitle: "บอร์ดจัดการคิวงาน",
-      queueBody:
-        "ลากการ์ดข้ามคอลัมน์เพื่อเปลี่ยนสถานะ เห็นทันทีว่างานไหนใกล้ครบกำหนด งานไหนรอลูกค้าตอบ",
-      briefTitle: "ฟอร์มบรีฟในตัว",
-      briefBody:
-        "ลูกค้ากรอกชื่อตัวละคร อารมณ์ภาพ และสิ่งที่ต้องเลี่ยงมาพร้อมคำขอ ไม่ต้องไล่ถามใน DM",
-      briefSoon: "ออกแบบฟอร์มเองและให้ลูกค้าแนบไฟล์อ้างอิง",
-      payTitle: "PromptPay QR ในตัว",
-      payBody:
-        "สร้าง QR จากพร้อมเพย์ของคุณเอง เงินเข้าบัญชีคุณโดยตรง เราไม่แตะเงินของคุณแม้แต่บาทเดียว",
-      notifyTitle: "รู้ทันทีที่มีงานเข้า",
-      notifyBody:
-        "แจ้งเตือนในเว็บ และอีเมลถึงคุณทันทีเมื่อมีคำขอใหม่หรือลูกค้าแจ้งโอนเงิน",
-      notifySoon: "Push บนเบราว์เซอร์ และเด้งเข้า Discord ของคุณ",
-      adoptTitle: "ระบบประมูล Adopts / YCH",
-      adoptBody:
-        "เปิดประมูลพร้อมระบบต่อเวลาอัตโนมัติเมื่อมีคนบิดช่วงท้าย ปิดประมูลแล้วกลายเป็นออเดอร์ทันที",
-    },
-    howTitle: "เริ่มใช้ได้ใน 10 นาที",
-    how: {
-      s1Title: "เข้าสู่ระบบด้วย Google",
-      s1Body: "ไม่ต้องจำรหัสผ่านเพิ่มอีกอัน",
-      s2Title: "ตั้งเมนูรับงาน",
-      s2Body: "ใส่ราคา ระยะเวลาส่ง จำนวนครั้งที่แก้ได้ และตัวเลือกเสริมของแต่ละเมนู",
-      s3Title: "แชร์ลิงก์หน้าร้าน",
-      s3Body: "แปะใน bio แล้วรอรับงานได้เลย",
-    },
-    ctaTitle: "พร้อมเปิดร้านหรือยัง",
-    ctaBody: "ใช้ฟรีได้ครบทุกขั้นตอน ตั้งแต่รับคำขอจนส่งงานเสร็จ",
+    heroNote: "เปิดสตูดิโอฟรี ไม่ต้องใช้บัตร",
   },
 
   pricing: {
@@ -828,6 +731,7 @@ const th = {
     portfolioTitle: "ผลงาน",
     reviewsTitle: "รีวิวจากลูกค้า",
     tosTitle: "ข้อตกลงรับงาน",
+    aboutArtist: "เกี่ยวกับศิลปิน",
     orderNow: "สั่งงาน",
     viewMenu: "ดูเมนูรับงาน",
     notifyMe: "แจ้งเตือนเมื่อเปิดรับ",
@@ -933,9 +837,9 @@ const th = {
     tier: "ระดับความละเอียด",
     total: "ราคารวม",
     orderThis: "ส่งคำขอ",
-    instantOrder: "สั่งได้ทันที",
+    instantOrder: "ราคาคงที่",
     customProposal: "ต้องเสนอราคาก่อน",
-    instantOrderHint: "ราคาตายตัว จ่ายแล้วเข้าคิวได้เลย",
+    instantOrderHint: "ชำระได้หลังศิลปินตอบรับ",
     customProposalHint: "ครีเอเตอร์จะดูรายละเอียดแล้วเสนอราคาให้",
     stepPackage: "เลือกแพ็กเกจ",
     stepBrief: "กรอกรายละเอียด",
@@ -977,6 +881,7 @@ const th = {
       "ราคาจริงอาจต่างจากราคาเริ่มต้น ครีเอเตอร์จะยืนยันราคาและมัดจำก่อนคุณโอน ส่วนที่เหลือจ่ายก่อนรับไฟล์งาน",
     proposalFullThen: "ราคาจริงอาจต่างจากราคาเริ่มต้น ครีเอเตอร์จะยืนยันราคาก่อนคุณโอน",
     cover: "รูปหน้าปก",
+    preview: "ดูหน้ารับงาน",
     includesLabel: "สิ่งที่ลูกค้าจะได้รับ",
     includesHint: "กรอกบรรทัดละข้อ",
     tiersTitle: "ระดับความละเอียด",
@@ -993,8 +898,8 @@ const th = {
     multiplierRate: "คูณ",
     multiplierHint: "เหมาะกับค่าใช้เชิงพาณิชย์ — งานใหญ่จ่ายมากขึ้นตามมูลค่าจริง ไม่ใช่เหมาเท่ากันทุกชิ้น",
     maxQuantity: "สูงสุด",
-    activeLabel: "เปิดรับงานเมนูนี้",
-    activeHint: "ปิดไว้จะยังอยู่ในระบบแต่ไม่แสดงบนหน้าร้าน",
+    activeLabel: "แสดงเมนูนี้บนหน้าร้าน",
+    activeHint: "การรับคำขอขึ้นอยู่กับสถานะร้าน",
     inactive: "ปิดอยู่",
     saved: "บันทึกเมนูแล้ว",
     deleted: "ลบเมนูแล้ว",
@@ -1004,14 +909,14 @@ const th = {
 
   /** ฟอร์มบรีฟชุด preset — ของจริงมาจาก service.formSchema ใน DB */
   brief: {
-    character: "ชื่อตัวละคร / OC",
-    mood: "อารมณ์หรือบรรยากาศที่ต้องการ",
-    detail: "รายละเอียดเพิ่มเติม",
+    character: "หัวข้อหรือตัวละคร",
+    mood: "สไตล์หรือบรรยากาศ",
+    detail: "อยากให้ศิลปินทำอะไรให้?",
     avoid: "มีอะไรที่ต้องเลี่ยงไหม",
     referenceFiles: "ไฟล์อ้างอิง",
     dropzone: "ลากไฟล์มาวาง หรือคลิกเพื่อเลือก",
     dropzoneHint: "ย่อและแปลงเป็น WebP ในเบราว์เซอร์ก่อนอัปโหลด",
-    signInNote: "ต้องเข้าสู่ระบบด้วย Google ก่อนส่งคำขอ — ข้อมูลที่กรอกไว้จะไม่หาย",
+    signInNote: "เข้าสู่ระบบเพื่อส่งคำขอ",
   },
 
   order: {
@@ -1090,7 +995,7 @@ const th = {
     ownShop: "สั่งงานร้านของตัวเองไม่ได้",
     creatorFull: "คิวของครีเอเตอร์เต็มแล้ว ลองใหม่อีกครั้งภายหลัง",
     rateLimited: "ส่งคำขอถี่เกินไป ลองใหม่ในอีก {n} นาที",
-    changed: "ครีเอเตอร์เพิ่งแก้ราคาหรือมัดจำของเมนูนี้ — ยังไม่ได้ส่งคำขอ ตรวจยอดล่าสุดแล้วกดส่งอีกครั้ง",
+    changed: "ราคาหรือข้อตกลงเปลี่ยนไป ยังไม่ได้ส่งคำขอ กรุณาตรวจรายละเอียดอีกครั้ง",
     signInFirst: "เข้าสู่ระบบก่อนส่งคำขอ — ข้อมูลที่กรอกไว้จะถูกเก็บไว้ให้",
   },
 
@@ -1337,9 +1242,12 @@ const th = {
   },
 
   portfolio: {
-    upload: "อัปโหลดผลงาน",
-    storageNote:
-      "ไฟล์ถูกย่อและแปลงเป็น WebP ในเบราว์เซอร์ก่อนอัปโหลด แล้วส่งตรงไป Blob storage โดยไม่ผ่านเซิร์ฟเวอร์",
+    details: "แก้ไขรายละเอียด",
+    workTitle: "ชื่อผลงาน",
+    linkService: "ลิงก์เมนูรับงาน",
+    noLink: "ไม่ใส่ลิงก์",
+    pin: "ปักไว้ด้านบนของพอร์ต",
+    pinned: "ปักหมุดแล้ว",
   },
 
 
@@ -1440,7 +1348,7 @@ export type Dictionary = Widen<typeof th>;
 const en: Dictionary = {
   brand: {
     name: "com-mi",
-    tagline: "Commission workflow that creators actually control",
+    tagline: "A home for artists and commissions",
   },
 
   common: {
@@ -1531,11 +1439,11 @@ const en: Dictionary = {
   },
 
   nav: {
-    explore: "Explore",
-    forCreators: "For creators",
+    explore: "Find artists",
+    forCreators: "For artists",
     pricing: "Pricing",
     openShop: "Open my shop",
-    creatorArea: "Creator area",
+    creatorArea: "My studio",
     dashboard: "Overview",
     orders: "My work",
     invites: "Client invites",
@@ -1593,16 +1501,14 @@ const en: Dictionary = {
 
   onboarding: {
     title: "Pick your shop link",
-    subtitle: "This is the link you'll put in your bio — you can change it later.",
+    subtitle: "Choose a public handle. Your display name can change; this link stays the same.",
     hint: "Use a–z, 0–9 and _, 3–30 characters",
-    available: "That one's available",
+    available: "Valid handle format",
     format: "Only a–z, 0–9 and _ are allowed, 3–30 characters",
     reserved: "That name is reserved — try another",
     taken: "Someone already has that one",
     submit: "Use this name",
-    canChange: "You can change this later in settings, but the old link stops working immediately.",
-    buyerNote: "This step is for opening a shop. If you are only here to commission someone, you can skip it.",
-    buyerBack: "Back to browsing creators",
+    buyerBack: "Skip to browsing artists",
   },
 
   shop: {
@@ -1612,7 +1518,7 @@ const en: Dictionary = {
     published: "Published",
     unpublished: "Not published",
     publishToggle: "Publish shop",
-    publishHint: "Once published, anyone with the link can see your shop",
+    publishHint: "Your portfolio can be public even when commissions are closed.",
     saved: "Saved",
     displayName: "Display name",
     tagline: "Short tagline",
@@ -1622,7 +1528,7 @@ const en: Dictionary = {
     tosTemplateHint: "Not sure what to write? Load a draft and edit it to match how you actually work.",
     statusNote: "Note after the status, e.g. reopening 15 Sept",
     slotsLabel: "Open slots",
-    slotsHint: "Shown on your shop as \"n slots open\" while your status is Open. It does not count down when orders come in · Set 0 to hide it",
+    slotsHint: "Shown while open. Update manually, or set to 0 to hide.",
   },
 
   media: {
@@ -1648,13 +1554,13 @@ const en: Dictionary = {
   },
 
   explore: {
-    empty: "No creators have opened a shop yet",
+    empty: "No published studios in the directory yet.",
     emptyHint: "Be the first — your shop link is ready to paste into a bio the moment you publish",
     openShop: "Open my shop",
-    noMatch: "No creators match that search",
+    noMatch: "No artists match this search",
     noMatchHint: "Try a shorter word, or another category",
     clearFilters: "Clear filters",
-    count: "{n} creators",
+    count: "Artists: {n}",
   },
 
   setup: {
@@ -1687,100 +1593,56 @@ const en: Dictionary = {
     },
   },
 
-  artHome: {
-    playTitle: "Make it your kind of art",
-    playBadge: "Try me!",
-    chooseStyle: "Choose an illustration style",
-    choosePalette: "Choose an illustration palette",
-    styles: { illustration: "Portrait", chibi: "Chibi", emote: "Emotes" },
-    palettes: { lilac: "Soft lilac", peach: "Peach pop", mint: "Fresh mint" },
-    tryColors: "Pick a color. Change the mood.",
-    findStyle: "Find this kind of artist",
-    artNote: "Playful sample illustrations, not artwork from a shop.",
-    galleryEyebrow: "What does your next idea look like?",
-    galleryTitle: "Find a little something that feels like you",
-    galleryBody: "A character from your imagination. An emote with your energy. Start with the art you want to make.",
-    galleryCta: "Explore this kind of art",
-    categories: {
-      illustration: { title: "You, in a whole new style", body: "Portraits, characters, and imaginary worlds." },
-      chibi: { title: "Small character. Big personality.", body: "Little chibis and mascots with a spark of their own." },
-      emote: { title: "Every mood, made yours", body: "Emotes and stickers for your community." },
-    },
-    creatorEyebrow: "A little room for your creative world",
+  index: {
+    label: "Artist index",
+    title: "Find an artist.",
+    accent: "Find your style.",
+    intro: "Browse portfolios and prices, then send your brief directly to the artist.",
+    categories: "Browse by discipline",
+    allCategories: "All disciplines",
+    studios: "Artist studios",
+    artistPrompt: "Looking for a home for your work?",
+    openOnly: "Open for work only",
+    pages: "Search result pages",
+    page: "Page {n}",
+    firstPage: "Back to first results",
+  },
+  studio: {
+    title: "Your portfolio.",
+    accent: "Your terms.",
+    intro: "Share your work with one link. Open for commissions when you’re ready.",
+    portfolio: "Curate your portfolio",
+    portfolioHint: "Show images, clips or video links you choose.",
+    menu: "Set your own terms",
+    menuHint: "Choose your rates and terms. Open or pause commissions anytime.",
+    work: "Deliver and get paid",
+    workHint: "Discuss the brief, deliver files and receive payments directly.",
+    plans: "Plans and pricing",
+    checklist: "Shop setup checklist",
+    images: "Profile and cover images",
+    preview: "View shop",
+    unpublish: "Unpublish",
+    publish: "Publish",
+    addWork: "Add work",
+    fullImage: "Open full image in a new tab",
+    compare: "Compare all features",
+    extraBrief: "Add details (optional)",
+    editService: "Edit this service",
   },
 
   redesign: {
-    eyebrow: "A little space for your big ideas",
-    heroTitle: "Your next idea.",
-    heroAccent: "Their next masterpiece.",
-    heroBody: "Find a creator who gets your style. Explore prices, share your brief, and follow your commission from the first hello to the final file.",
-    browse: "Discover creators",
-    popular: "Start with something you love",
-    preview: "From a spark to something special",
-    previewNote: "An illustration of the commission journey",
-    previewTitle: "Room for imagination",
-    previewTag: "Made just for you",
-    stepBrief: "Share an idea",
-    stepCreate: "Create together",
-    stepDeliver: "Make it yours",
-    featuredNote: "Find your kind of creative, and start something together.",
-    emptyEyebrow: "Calling our first creators",
-    emptyTitle: "Your creativity belongs here",
-    emptyBody: "We’re growing together in beta. Explore an example shop, or make a little creative corner of your own. It’s free to get started.",
-    howEyebrow: "A good idea is closer than you think",
-    trustEyebrow: "Thoughtful details, from start to finish",
     workspace: "Workspace",
     manageShop: "Your storefront",
-    upcoming: "On the horizon",
+    upcoming: "In development",
     menu: "Open menu",
     skip: "Skip to content",
-    quickActions: "Make your next move",
-    quickActionsHint: "Everyday tools, so you can get back to creating.",
-    serviceHint: "Make your prices and options easy to choose.",
-    inviteHint: "Bring a client you know into one shared workspace.",
-    portfolioHint: "Show clients what makes your style yours.",
+    quickActions: "Shortcuts",
     allTimeRevenue: "Total payments received",
     revenueHint: "Confirmed payments across all orders",
   },
 
   home: {
-    heroTitle: "Find someone to draw it",
-    heroTitleAccent: "in one place",
-    heroSubtitle:
-      "See prices and who is taking work before you commit. Order once and follow the work the whole way — no more asking whether it is done.",
-    searchPlaceholder: "Search a creator or a kind of work",
-    searchCta: "Search",
-    browseAll: "Browse all creators",
-    categoriesTitle: "Popular categories",
-    featuredTitle: "Creators open for work",
-    featuredEmpty: "No creators have opened a shop yet",
-    featuredEmptyBody:
-      "We just launched. If you are a creator, open your shop now — or take a look at an example shop first.",
-    howTitle: "How ordering works",
-    how: {
-      s1Title: "Pick the right service",
-      s1Body: "Every creator lists prices, turnaround and how many revisions are included, up front",
-      s2Title: "Fill in the brief",
-      s2Body: "Say clearly what you want, so nobody has to ask twice",
-      s3Title: "Follow it to delivery",
-      s3Body: "See each stage, talk to the creator in one place, download the files when it is done",
-    },
-    trustTitle: "Why order here instead of a DM",
-    trust: {
-      termsTitle: "Terms before you pay",
-      termsBody:
-        "The creator's terms are saved into your order the moment you accept them, and cannot be changed afterwards",
-      priceTitle: "The price is the price",
-      priceBody: "Pick your add-ons and see the total immediately — nothing added later without asking",
-      trackTitle: "Always know where it stands",
-      trackBody: "The status changes as the work moves, so you never have to chase an update",
-      feeTitle: "You pay the creator directly",
-      feeBody:
-        "PromptPay straight into their account. We never hold the money and take none of it.",
-    },
-    forCreatorsTitle: "Are you a creator?",
-    forCreatorsBody: "Open a shop for free and run the whole job, from request to delivery",
-    forCreatorsCta: "See it for creators",
+    searchPlaceholder: "Artist, @handle or service name",
   },
 
   payment: {
@@ -1998,7 +1860,10 @@ const en: Dictionary = {
   },
 
   portfolioVideo: {
-    hint: "PNG/JPG/WebP images, or short MP4/WebM clips (up to {n} seconds) — use the link field below for anything longer",
+    play: "Play video",
+    choose: "Choose images or clips, or drop them here",
+    wrongType: "Use a PNG, JPG, WebP, MP4 or WebM file.",
+    hint: "PNG, JPG, WebP or MP4/WebM clips up to {n} seconds.",
     tooLong: "That clip is longer than {n} seconds — paste a YouTube or Vimeo link below instead",
     unreadable: "Could not read that video. Try converting it to MP4 first.",
     linkPlaceholder: "Paste a YouTube or Vimeo link",
@@ -2013,56 +1878,9 @@ const en: Dictionary = {
   },
 
   landing: {
-    heroTitle: "Run your commissions",
-    heroTitleAccent: "from one link",
-    heroSubtitle:
-      "A shop page you can drop in your bio, plus a queue board, delivery flow, and payment tracking — so you can stop chasing work in DMs.",
     heroCta: "Create your shop — free",
     heroCtaSecondary: "See an example shop",
-    heroNote: "Genuinely free. No card required.",
-    facts: {
-      feeLabel: "Cut of your orders",
-      feeValue: "0%",
-      payoutLabel: "Client payments",
-      payoutValue: "Straight to you",
-      betaLabel: "During beta",
-      betaValue: "Pro for free",
-    },
-    exampleLabel: "Example layout — not a real shop",
-    featuresTitle: "Everything you need, in one place",
-    features: {
-      shopTitle: "A shop page that looks professional",
-      shopBody:
-        "Your menu, prices, availability, and portfolio in a single link that looks good when shared to X or Discord.",
-      queueTitle: "A queue board that keeps up",
-      queueBody:
-        "Drag cards between columns to change status. See at a glance what's due soon and what's waiting on the client.",
-      briefTitle: "A brief form built in",
-      briefBody:
-        "Clients give the character, the mood, and anything to avoid with their request. No more asking the same questions in DMs.",
-      briefSoon: "Design your own form and let clients attach reference files",
-      payTitle: "PromptPay QR built in",
-      payBody:
-        "Generate a QR from your own PromptPay ID. Money goes straight to your account — we never touch it.",
-      notifyTitle: "Know the moment work arrives",
-      notifyBody:
-        "In-app notifications, plus an instant email when a new request comes in or a client reports a payment.",
-      notifySoon: "Browser push, and alerts in your own Discord server",
-      adoptTitle: "Adopts & YCH auctions",
-      adoptBody:
-        "Run auctions with automatic time extension when someone bids late. The winner becomes an order instantly.",
-    },
-    howTitle: "Up and running in 10 minutes",
-    how: {
-      s1Title: "Sign in with Google",
-      s1Body: "No new password to remember",
-      s2Title: "Set up your menu",
-      s2Body: "Set the price, turnaround, revisions and add-ons for each item",
-      s3Title: "Share your link",
-      s3Body: "Put it in your bio and start taking work",
-    },
-    ctaTitle: "Ready to open your shop?",
-    ctaBody: "The free plan covers the whole flow, from request to final delivery.",
+    heroNote: "Free to open. No card needed.",
   },
 
   pricing: {
@@ -2190,6 +2008,7 @@ const en: Dictionary = {
     portfolioTitle: "Portfolio",
     reviewsTitle: "Client reviews",
     tosTitle: "Terms of service",
+    aboutArtist: "About the artist",
     orderNow: "Order",
     viewMenu: "View menu",
     notifyMe: "Notify me when open",
@@ -2281,9 +2100,9 @@ const en: Dictionary = {
     tier: "Detail level",
     total: "Total",
     orderThis: "Send request",
-    instantOrder: "Instant order",
+    instantOrder: "Fixed price",
     customProposal: "Quote required",
-    instantOrderHint: "Fixed price — pay and join the queue right away",
+    instantOrderHint: "Payment opens after the artist accepts.",
     customProposalHint: "The creator reviews your brief and sends a quote",
     stepPackage: "Choose package",
     stepBrief: "Fill in the brief",
@@ -2324,6 +2143,7 @@ const en: Dictionary = {
     proposalFullThen:
       "The final price may differ from the starting price. The creator confirms it before you pay.",
     cover: "Cover image",
+    preview: "View service",
     includesLabel: "What the client gets",
     includesHint: "One per line",
     tiersTitle: "Detail levels",
@@ -2340,8 +2160,8 @@ const en: Dictionary = {
     multiplierRate: "Multiply",
     multiplierHint: "Made for commercial rights — a bigger job pays more, instead of one flat fee for every piece.",
     maxQuantity: "Max",
-    activeLabel: "Accepting orders for this service",
-    activeHint: "Turned off it stays in your account but disappears from your shop",
+    activeLabel: "Show this service on my shop",
+    activeHint: "Your shop’s availability controls requests.",
     inactive: "Off",
     saved: "Service saved",
     deleted: "Service deleted",
@@ -2350,14 +2170,14 @@ const en: Dictionary = {
   },
 
   brief: {
-    character: "Character or OC name",
-    mood: "Mood or atmosphere",
-    detail: "Anything else we should know",
+    character: "Subject or character",
+    mood: "Style or mood",
+    detail: "What would you like the artist to make?",
     avoid: "Anything to avoid?",
     referenceFiles: "Reference files",
     dropzone: "Drag files here, or click to choose",
     dropzoneHint: "Resized and converted to WebP in your browser before upload",
-    signInNote: "You'll sign in with Google before sending — nothing you typed will be lost.",
+    signInNote: "Sign in to send",
   },
 
   order: {
@@ -2427,12 +2247,12 @@ const en: Dictionary = {
   orderError: {
     generic: "Could not send the request. Try again.",
     notFound: "That service is gone — the creator may have just changed or closed it",
-    shopClosed: "This shop is closed for now. Follow it and come back later.",
+    shopClosed: "This studio isn’t taking requests right now.",
     ownShop: "You cannot order from your own shop",
     creatorFull: "The creator's queue is full. Try again later.",
     rateLimited: "Too many requests. Try again in {n} minutes.",
     changed:
-      "The creator just changed this menu's price or deposit. Your request was not sent — check the new total and send again.",
+      "The price or terms changed. Your request hasn’t been sent. Review the updated details.",
     signInFirst: "Sign in to send your request — what you filled in will be kept",
   },
 
@@ -2671,9 +2491,12 @@ const en: Dictionary = {
   },
 
   portfolio: {
-    upload: "Upload work",
-    storageNote:
-      "Files are resized and converted to WebP in your browser, then uploaded straight to Blob storage without passing through the server.",
+    details: "Edit details",
+    workTitle: "Work title",
+    linkService: "Related service",
+    noLink: "No link",
+    pin: "Pin to top of portfolio",
+    pinned: "Pinned",
   },
 
 

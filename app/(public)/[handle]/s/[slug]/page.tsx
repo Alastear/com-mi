@@ -5,10 +5,16 @@ import { ArrowLeft, Check } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { ServiceOrderFlow } from "@/components/service-order-flow";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ShopStatusPill } from "@/components/status-pill";
 import { Separator } from "@/components/ui/separator";
 import { getServiceBySlug } from "@/lib/queries/creator";
 import { getSession } from "@/lib/auth-guard";
-import { serviceHref, shopHref } from "@/lib/routes";
+import { dynamicHref, serviceHref, shopHref } from "@/lib/routes";
+import { assertCanAcceptNewOrder } from "@/lib/orders/new-order";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { ShopStatus } from "@/lib/types";
 import { normalizeHandle, redirectToCanonicalHandle } from "@/lib/canonical";
 import { getLocale } from "@/lib/i18n/server";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -27,6 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     cover: found.service.cover,
     avatar: found.shop.avatar,
     ownerImage: found.shop.owner.image,
+    noIndex: found.shop.isDemo,
   });
 }
 
@@ -50,9 +57,12 @@ export default async function ServicePage({ params }: Props) {
 
   const locale = await getLocale();
   const t = getDictionary(locale);
+  const gate = assertCanAcceptNewOrder({ page: shop, owner: shop.owner, clientUserId: session?.user.id });
+  const cover = service.cover?.url ?? (service.tiers.length === 1 ? service.tiers[0].preview?.url : null);
+  const minimum = service.basePriceCents + (service.tiers.length ? Math.min(...service.tiers.map((tier) => tier.priceDeltaCents)) : 0);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 lg:py-12">
+    <div className="page-width py-8 lg:py-12">
       <Link
         href={shopHref(shop.owner.handle ?? handle)}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -61,17 +71,18 @@ export default async function ServicePage({ params }: Props) {
         {shop.displayName}
       </Link>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-        <ArtImage
-          seed={service.id}
-          src={service.cover?.url}
+      <div className={cn("mt-5 grid min-w-0 gap-6", cover && "md:grid-cols-2 md:items-start")}>
+        {cover && <ArtImage
+          src={cover}
           alt={service.title}
-          ratio={1.1}
+          ratio={1.6}
           className="w-full"
-        />
+        />}
 
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{service.title}</h1>
+          <ShopStatusPill status={shop.status as ShopStatus} />
+          <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{service.title}</h1>
+          <p className="tabular mt-2 text-sm">{t.common.from} {formatMoney(minimum, shop.currency, locale)} · {service.deliveryDays} {t.common.days}</p>
           {service.description ? (
             <p className="mt-3 leading-relaxed text-muted-foreground">{service.description}</p>
           ) : null}
@@ -94,7 +105,11 @@ export default async function ServicePage({ params }: Props) {
 
       <Separator className="my-10" />
 
-      <ServiceOrderFlow service={service} shop={shop} />
+      {gate.ok ? <ServiceOrderFlow key={service.id} service={service} shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
+        <div className="flex flex-wrap items-center gap-3">
+          {gate.error === "own_shop" ? <Button asChild><Link href={dynamicHref(`/services/${service.id}`)}>{t.studio.editService}</Link></Button> :
+            <><p className="text-muted-foreground">{t.orderError.shopClosed}</p><Button asChild variant="outline"><Link href="/explore">{t.nav.explore}</Link></Button></>}
+        </div>}
     </div>
   );
 }

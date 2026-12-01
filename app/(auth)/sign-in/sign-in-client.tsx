@@ -57,13 +57,6 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
    */
   const oauthError = params.get("error");
 
-  /**
-   * แจ้งครั้งเดียวตอนเข้าหน้ามาพร้อม `?error=` — ไม่ใช่ทุกครั้งที่ re-render
-   * รูปแบบเดียวกับที่ `shop-editor.tsx` ใช้แจ้งผลบันทึกสำเร็จ
-   */
-  if (oauthError) {
-    queueMicrotask(() => toast.error(t.auth.linkBlocked));
-  }
   const [signingUp, setSigningUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -157,17 +150,15 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="hero-studio grid min-h-dvh place-items-center px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex justify-center">
           <Logo />
         </div>
 
-        <Card className="gap-6 rounded-3xl p-7 sm:p-8">
-          <div className="text-center">
-            <h1 className="text-lg font-semibold">{t.common.signIn}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t.brand.tagline}</p>
-          </div>
+        <Card className="gap-5 p-6 sm:p-8">
+          <h1 className="text-2xl font-semibold">{signingUp && mode === "password" ? t.auth.signUp : t.common.signIn}</h1>
+          {oauthError && <p role="alert" className="text-sm text-destructive">{t.auth.linkBlocked}</p>}
 
           <Button onClick={handleGoogle} disabled={loading} size="lg" variant="outline">
             <GoogleMark />
@@ -184,7 +175,7 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
               </div>
 
               {mode === "password" ? (
-                <div className="space-y-3">
+                <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!loading) void handlePassword(); }}>
                   <div>
                     <Label htmlFor="email">{t.auth.email}</Label>
                     <Input
@@ -210,7 +201,7 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
                       <p className="mt-1.5 text-xs text-muted-foreground">{t.auth.passwordHint}</p>
                     ) : null}
                   </div>
-                  <Button onClick={handlePassword} disabled={loading || !email || !password} className="w-full">
+                  <Button type="submit" disabled={loading || !email || !password} className="w-full">
                     {loading ? <Loader2 className="size-4 animate-spin" /> : null}
                     {signingUp ? t.auth.signUp : t.common.signIn}
                   </Button>
@@ -232,9 +223,9 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
                       </button>
                     ) : null}
                   </div>
-                </div>
+                </form>
               ) : (
-                <div className="space-y-3">
+                <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!loading && otp.length === 6) void submitOtp(); }}>
                   <div>
                     <Label htmlFor="otp">{t.auth.otpTitle}</Label>
                     <Input
@@ -248,7 +239,7 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
                       className="tabular mt-1.5 text-center text-lg tracking-widest"
                     />
                   </div>
-                  <Button onClick={submitOtp} disabled={loading || otp.length !== 6} className="w-full">
+                  <Button type="submit" disabled={loading || otp.length !== 6} className="w-full">
                     {loading ? <Loader2 className="size-4 animate-spin" /> : null}
                     {t.auth.otpSubmit}
                   </Button>
@@ -259,7 +250,7 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
                   >
                     {t.auth.otpBack}
                   </button>
-                </div>
+                </form>
               )}
             </>
           ) : null}

@@ -44,7 +44,7 @@ export function PortfolioUploader({ onDone }: { onDone: () => void }) {
         try {
           if (ACCEPTED_VIDEO_TYPES.includes(file.type)) await uploadVideo(file);
           else if (ACCEPTED_IMAGE_TYPES.includes(file.type)) await uploadImage(file);
-          else toast.error(t.media.wrongType);
+           else toast.error(t.portfolioVideo.wrongType);
         } catch (err) {
           const msg = err instanceof Error ? err.message : "";
           console.error("[upload]", msg);
@@ -149,7 +149,7 @@ export function PortfolioUploader({ onDone }: { onDone: () => void }) {
           void handleFiles(e.dataTransfer.files);
         }}
         className={cn(
-          "grid place-items-center rounded-xl border border-dashed p-8 text-center transition-colors",
+          "grid place-items-center rounded-lg border border-dashed p-6 text-center transition-colors focus-within:outline-2 focus-within:outline-primary",
           dragging && "border-primary bg-primary/5",
         )}
       >
@@ -157,6 +157,7 @@ export function PortfolioUploader({ onDone }: { onDone: () => void }) {
           ref={inputRef}
           type="file"
           multiple
+          disabled={busy}
           accept={[...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_VIDEO_TYPES].join(",")}
           className="sr-only"
           id="upload-portfolio"
@@ -175,7 +176,7 @@ export function PortfolioUploader({ onDone }: { onDone: () => void }) {
             <ImagePlus className="size-6 text-muted-foreground" />
           )}
           <span className="text-sm font-medium">
-            {busy ? t.media.uploading : t.media.choose}
+            {busy ? t.media.uploading : t.portfolioVideo.choose}
           </span>
           <span className="text-xs text-muted-foreground">
             {fill(t.portfolioVideo.hint, { n: MAX_VIDEO_SECONDS })}
@@ -184,8 +185,8 @@ export function PortfolioUploader({ onDone }: { onDone: () => void }) {
       </div>
 
       {/* ลิงก์ภายนอกสำหรับรีลยาว ๆ ที่ไม่ควรกินโควตา */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
+      <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!busy && embedUrl.trim()) void addEmbed(); }}>
+        <div className="relative min-w-40 flex-1">
           <Link2
             aria-hidden
             className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -193,21 +194,15 @@ export function PortfolioUploader({ onDone }: { onDone: () => void }) {
           <Input
             value={embedUrl}
             onChange={(e) => setEmbedUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void addEmbed();
-              }
-            }}
             placeholder={t.portfolioVideo.linkPlaceholder}
             aria-label={t.portfolioVideo.linkPlaceholder}
             className="pl-9"
           />
         </div>
-        <Button variant="outline" disabled={busy || !embedUrl.trim()} onClick={() => void addEmbed()}>
+        <Button type="submit" variant="outline" disabled={busy || !embedUrl.trim()}>
           {t.portfolioVideo.addLink}
         </Button>
-      </div>
+      </form>
     </div>
   );
 }

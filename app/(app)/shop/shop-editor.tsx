@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ExternalLink, Globe, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { saveShop, setPublished, type SaveShopResult } from "./actions";
 import { MediaUploader } from "@/components/media-uploader";
 import { ArtAvatar, ArtImage } from "@/components/art-image";
+import { Disclosure } from "@/components/disclosure";
 import { setShopImage } from "@/lib/media/actions";
 import { useRouter } from "next/navigation";
 import type { ShopStatus } from "@/lib/types";
@@ -35,7 +36,6 @@ export function ShopEditor({
   /** ร่างข้อตกลงตั้งต้น ส่งมาจาก server เพราะขึ้นกับภาษา — ไม่ได้ใส่ให้อัตโนมัติ ต้องกดเอง */
   starterTos: string[];
   shop: {
-    id: string;
     bannerUrl: string | null;
     avatarUrl: string | null;
     displayName: string;
@@ -69,10 +69,9 @@ export function ShopEditor({
     });
   }
 
-  if (state?.ok) {
-    // แจ้งครั้งเดียวหลัง action สำเร็จ — useActionState คืน state ใหม่ทุกครั้งที่ submit
-    queueMicrotask(() => toast.success(t.shop.saved));
-  }
+  useEffect(() => {
+    if (state?.ok) toast.success(t.shop.saved);
+  }, [state, t.shop.saved]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 lg:py-8">
@@ -85,7 +84,7 @@ export function ShopEditor({
           <CopyLinkButton value={shopUrl(handle)} label={t.common.share} size="sm" />
           <Button asChild size="sm" variant="outline">
             <Link href={shopHref(handle)}>
-              {t.common.viewAll}
+              {t.studio.preview}
               <ExternalLink className="size-3.5" />
             </Link>
           </Button>
@@ -93,12 +92,12 @@ export function ShopEditor({
       </div>
 
       {/* เผยแพร่ */}
-      <Card className="mt-6 flex-row items-center gap-4 p-5">
+      <Card className="mt-6 flex-row flex-wrap items-center gap-3 p-4">
         <div className="grid size-9 shrink-0 place-items-center rounded-lg border bg-muted/50">
           <Globe className={cn("size-4", shop.isPublished && "text-success")} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 font-medium">
+          <p className="flex flex-wrap items-center gap-2 font-medium">
             {t.shop.publishToggle}
             <Badge variant={shop.isPublished ? "default" : "secondary"}>
               {shop.isPublished ? t.shop.published : t.shop.unpublished}
@@ -114,25 +113,26 @@ export function ShopEditor({
           className="shrink-0"
         >
           {publishing ? <Loader2 className="size-4 animate-spin" /> : null}
-          {shop.isPublished ? t.shop.unpublished : t.shop.publishCta}
+          {shop.isPublished ? t.studio.unpublish : t.studio.publish}
         </Button>
       </Card>
 
       {/* รูปหน้าร้าน */}
-      <Card className="mt-5 gap-4 p-5">
+      <div id="shop-images" className="mt-5 scroll-mt-20">
+      <Disclosure title={t.studio.images} className="rounded-lg border bg-card px-4">
+        <div className="space-y-3">
         <p className="font-medium">{t.media.banner}</p>
         {/*
           มีรูปแล้วให้ลากเลือกตำแหน่งได้เลย ตัวเลือกตำแหน่งทำหน้าที่พรีวิวไปในตัว
           จึงไม่ต้องมี ArtImage อีกอันมาแสดงซ้ำ
           สัดส่วน 4.4 ใกล้เคียงแบนเนอร์จริงบนจอใหญ่ (max-w-6xl กว้าง ~1152 สูง h-60 = 240)
         */}
-        <ArtImage
-          seed={shop.id}
+        {shop.bannerUrl && <ArtImage
           src={shop.bannerUrl}
           alt={t.media.banner}
           ratio={null}
           className="h-32 w-full sm:h-40"
-        />
+        />}
         <MediaUploader
           kind="banner"
           label={t.media.banner}
@@ -150,9 +150,8 @@ export function ShopEditor({
         <p className="font-medium">{t.media.avatar}</p>
         <div className="flex items-center gap-4">
           <ArtAvatar
-            seed={handle}
             src={shop.avatarUrl}
-            alt={t.media.avatar}
+            alt={shop.displayName}
             className="size-20 shrink-0"
           />
           <MediaUploader
@@ -167,7 +166,9 @@ export function ShopEditor({
             }}
           />
         </div>
-      </Card>
+        </div>
+      </Disclosure>
+      </div>
 
       <form action={action} className="mt-5 space-y-5">
         <Card className="gap-4 p-5">
@@ -247,7 +248,6 @@ export function ShopEditor({
         <Card className="gap-4 p-5">
           <div>
             <p className="font-medium">{t.settings.shopStatusTitle}</p>
-            <p className="text-sm text-muted-foreground">{t.settings.shopStatusDesc}</p>
           </div>
           <input type="hidden" name="status" value={status} />
           <div className="flex flex-wrap gap-2">
@@ -257,6 +257,7 @@ export function ShopEditor({
                 type="button"
                 size="sm"
                 variant={s === status ? "default" : "outline"}
+                aria-pressed={s === status}
                 onClick={() => setStatus(s)}
               >
                 {t.shopStatus[s]}
@@ -275,18 +276,16 @@ export function ShopEditor({
           </div>
         </Card>
 
-        <Card className="gap-4 p-5">
-          <div>
-            <p className="font-medium">{t.creator.tosTitle}</p>
-            <p className="text-sm text-muted-foreground">{t.shop.tos}</p>
-          </div>
+        <Card id="shop-terms" className="scroll-mt-20 gap-4 p-5">
+          <Label htmlFor="shop-tos">{t.shop.tos}</Label>
           <Textarea
+            id="shop-tos"
             name="tos"
             value={tos}
             onChange={(e) => setTos(e.target.value)}
             rows={6}
             maxLength={4000}
-            className="font-mono text-xs"
+            className="text-base"
           />
           {/* เสนอร่างเฉพาะตอนยังว่าง — ถ้าเขียนไว้แล้วปุ่มนี้มีแต่จะทับของเดิมทิ้ง */}
           {tos.trim() === "" ? (
@@ -299,7 +298,6 @@ export function ShopEditor({
               >
                 {t.shop.tosUseTemplate}
               </Button>
-              <p className="text-xs text-muted-foreground">{t.shop.tosTemplateHint}</p>
             </div>
           ) : null}
         </Card>

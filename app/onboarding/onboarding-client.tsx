@@ -12,16 +12,16 @@ import { useDict } from "@/lib/i18n/client";
 import { checkHandle } from "@/lib/handles";
 import { claimHandle, type ClaimResult } from "./actions";
 import { cn } from "@/lib/utils";
-import { shopUrlPrefix } from "@/lib/site";
+import { shopUrlDisplay } from "@/lib/site";
 
-export function OnboardingClient({ suggested }: { suggested: string }) {
+export function OnboardingClient() {
   const t = useDict();
-  const [handle, setHandle] = useState(suggested);
+  const [handle, setHandle] = useState("");
   const [state, action, pending] = useActionState<ClaimResult, FormData>(claimHandle, undefined);
 
   // ตรวจรูปแบบฝั่ง client เพื่อ feedback ทันที — ฝั่ง server ตรวจซ้ำเสมอ
   const local = checkHandle(handle);
-  const serverError = state?.error;
+  const serverError = state?.attempted === handle ? state.error : null;
   const message =
     serverError === "taken"
       ? t.onboarding.taken
@@ -34,15 +34,15 @@ export function OnboardingClient({ suggested }: { suggested: string }) {
   const valid = local.ok && !serverError;
 
   return (
-    <main id="main-content" tabIndex={-1} className="hero-studio grid min-h-dvh place-items-center px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-8 flex justify-center">
           <Logo />
         </div>
 
-        <Card className="gap-6 rounded-3xl p-7 sm:p-8">
+        <Card className="gap-5 p-6 sm:p-8">
           <div>
-            <h1 className="text-lg font-semibold">{t.onboarding.title}</h1>
+            <h1 className="text-2xl font-semibold">{t.onboarding.title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t.onboarding.subtitle}</p>
           </div>
 
@@ -50,14 +50,14 @@ export function OnboardingClient({ suggested }: { suggested: string }) {
             <div>
               <Label htmlFor="handle">{t.settings.handle}</Label>
               <div className="mt-1.5 flex items-center">
-                <span className="rounded-l-lg border border-r-0 bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  {shopUrlPrefix()}
-                </span>
+                <span aria-hidden className="grid min-h-11 place-items-center rounded-l-lg border border-r-0 bg-muted px-3 text-muted-foreground">@</span>
                 <Input
                   id="handle"
                   name="handle"
                   value={handle}
                   autoComplete="off"
+                  maxLength={30}
+                  required
                   autoCapitalize="none"
                   spellCheck={false}
                   onChange={(e) => setHandle(e.target.value.toLowerCase())}
@@ -82,7 +82,7 @@ export function OnboardingClient({ suggested }: { suggested: string }) {
                 ) : valid ? (
                   <>
                     <Check className="size-3.5 shrink-0 text-success" />
-                    {t.onboarding.available}
+                    {shopUrlDisplay(local.handle)}
                   </>
                 ) : (
                   t.onboarding.hint
@@ -96,17 +96,8 @@ export function OnboardingClient({ suggested }: { suggested: string }) {
             </Button>
           </form>
 
-          <p className="text-xs leading-relaxed text-muted-foreground">{t.onboarding.canChange}</p>
-
-          {/*
-            * ทางออก — /onboarding ไม่ใช่ด่านบังคับอีกต่อไป คนที่กดมาผิดต้องกลับได้
-            * ไม่งั้นจะรู้สึกว่าติดอยู่และต้องตั้งชื่อร้านทั้งที่แค่อยากจ้างวาด
-            */}
           <div className="border-t pt-4">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t.onboarding.buyerNote}
-            </p>
-            <Button asChild variant="ghost" size="sm" className="mt-1.5 -ml-2">
+            <Button asChild variant="ghost" size="sm" className="-ml-2">
               <Link href="/explore">{t.onboarding.buyerBack}</Link>
             </Button>
           </div>

@@ -7,6 +7,13 @@ import { getDb, schema } from "@/lib/db";
 import { requireCreator } from "@/lib/auth-guard";
 import { importGoogleAvatar } from "@/lib/media/google-avatar";
 import { SOCIAL_PLATFORMS, parseSocialLink, socialKey } from "@/lib/shop/socials";
+import { revalidatePublicShop } from "@/lib/shop/revalidate";
+
+function refreshShop(handle: string | null | undefined) {
+  revalidatePath("/shop");
+  revalidatePath("/dashboard");
+  revalidatePublicShop(handle);
+}
 
 const SHOP_STATUSES = ["open", "closed", "waitlist", "vacation"] as const;
 
@@ -65,8 +72,7 @@ export async function saveShop(
     })
     .where(eq(schema.creatorPage.userId, user.id));
 
-  revalidatePath("/shop");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  refreshShop(user.handle);
   return { ok: true };
 }
 
@@ -83,7 +89,6 @@ export async function setPublished(isPublished: boolean) {
     .set({ isPublished, updatedAt: new Date() })
     .where(eq(schema.creatorPage.userId, user.id));
 
-  revalidatePath("/shop");
-  if (user.handle) revalidatePath(`/${user.handle}`);
+  refreshShop(user.handle);
   return { avatarImported };
 }

@@ -11,7 +11,7 @@ export default async function ShopPage() {
 
   // ผู้ใช้ที่ตั้ง handle ไว้ตั้งแต่ก่อนมีตาราง creator_page (หรือ onboarding ล้มกลางคัน)
   // จะยังไม่มีหน้าร้าน — สร้างให้ตรงนี้แทนที่จะโยน 404 ที่ผู้ใช้แก้เองไม่ได้
-  await ensureShop(user.id, user.name);
+  await ensureShop(user.id, user.handle);
 
   const shop = await getOwnShop(user.id);
   if (!shop) notFound();
@@ -21,7 +21,6 @@ export default async function ShopPage() {
       handle={user.handle ?? ""}
       starterTos={starterTos(await getLocale())}
       shop={{
-        id: shop.id,
         bannerUrl: shop.banner?.url ?? null,
         avatarUrl: shop.avatar?.url || user.image || null,
         displayName: shop.displayName,

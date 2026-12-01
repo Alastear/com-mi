@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Loader2, Minus, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { ArtImage } from "@/components/art-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Disclosure } from "@/components/disclosure";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,7 @@ import { useLocale } from "@/lib/i18n/client";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatLineAmount, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { dynamicHref, shopHref } from "@/lib/routes";
+import { dynamicHref } from "@/lib/routes";
 import type { getShopByHandle } from "@/lib/queries/creator";
 import { createOrder } from "@/lib/orders/create";
 import { depositSummary, isMultiplierOption, quoteOrder } from "@/lib/orders/pricing";
@@ -29,27 +29,17 @@ type ShopService = Shop["services"][number];
 
 type Step = 0 | 1 | 2;
 
-/**
- * ฟอร์มบรีฟชุด preset (แพ็กเกจ Free ได้ 3 แบบให้เลือก แก้ label ได้แต่เพิ่มฟิลด์ไม่ได้)
- * ของจริงมาจาก `service.formSchema` ใน DB — ดู docs/02-data-model.md §7
- */
-const BRIEF_FIELDS = [
-  { key: "character", type: "text", required: true },
-  { key: "mood", type: "text", required: true },
-  { key: "detail", type: "textarea", required: false },
-  { key: "avoid", type: "text", required: false },
-] as const satisfies ReadonlyArray<{
-  key: keyof Dictionary["brief"];
-  type: "text" | "textarea";
-  required: boolean;
-}>;
+const OPTIONAL_FIELDS = ["character", "mood", "avoid"] as const;
+const BRIEF_FIELDS = ["detail", ...OPTIONAL_FIELDS] as const satisfies readonly (keyof Dictionary["brief"])[];
 
 export function ServiceOrderFlow({
   service,
   shop,
+  signedIn,
 }: {
   service: ShopService;
-  shop: Shop;
+  shop: Pick<Shop, "currency" | "tos"> & { owner: Pick<Shop["owner"], "handle"> };
+  signedIn: boolean;
 }) {
   const { t, locale } = useLocale();
 
@@ -57,11 +47,15 @@ export function ServiceOrderFlow({
   const pathname = usePathname();
   const [pending, startSubmit] = useTransition();
 
-  const [step, setStep] = useState<Step>(0);
-  const [tierId, setTierId] = useState(service.tiers.at(-1)?.id ?? "");
+  const firstStep = service.tiers.length > 1 || service.options.length ? 0 : 1;
+  const [step, setStep] = useState<Step>(firstStep);
+  const [tierId, setTierId] = useState(() => service.tiers.reduce<ShopService["tiers"][number] | undefined>(
+    (low, next) => !low || next.priceDeltaCents < low.priceDeltaCents ? next : low, undefined)?.id ?? "");
   const [options, setOptions] = useState<Record<string, number>>({});
   const [brief, setBrief] = useState<Record<string, string>>({});
-  const [tosAccepted, setTosAccepted] = useState(false);
+  const terms = shop.tos.join("\n");
+  const [acceptedTerms, setAcceptedTerms] = useState<string | null>(null);
+  const tosAccepted = shop.tos.length === 0 || terms === acceptedTerms;
   const [hideFromQueue, setHideFromQueue] = useState(false);
 
   const tier = service.tiers.find((x) => x.id === tierId) ?? service.tiers[0] ?? null;
@@ -126,15 +120,21 @@ export function ServiceOrderFlow({
       </div>
     );
 
-  const briefComplete = BRIEF_FIELDS.filter((f) => f.required).every((f) =>
-    (brief[f.key] ?? "").trim(),
-  );
+  const briefComplete = Boolean(brief.detail?.trim());
+  const panelTitle = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  function goTo(next: Step) {
+    moved.current = true;
+    setStep(next);
+  }
+  useEffect(() => {
+    if (moved.current) panelTitle.current?.focus();
+  }, [step]);
 
   const steps = [t.service.stepPackage, t.service.stepBrief, t.service.stepConfirm];
 
   function toggleOption(id: string, next: number) {
     setOptions((prev) => ({ ...prev, [id]: Math.max(0, next) }));
-    // ของจริงจะบันทึกร่างลง localStorage ทุก 2 วินาที (docs/04-ux-and-ia.md §3.2)
   }
 
   /**
@@ -172,12 +172,12 @@ export function ServiceOrderFlow({
       if (d.brief) setBrief(d.brief);
       if (d.hideFromQueue) setHideFromQueue(true);
       if (d.brief && Object.values(d.brief).some(Boolean)) {
-        setStep(2);
+        setStep(d.brief.detail?.trim() ? 2 : 1);
         toast.info(t.order.draftRestored);
       }
     } catch {
       // ร่างเสียก็แค่เริ่มใหม่ ไม่ต้องแจ้งอะไร
-      localStorage.removeItem(draftKey);
+      // Storage may also be unavailable (for example in a private window).
     }
   }, [draftKey, t.order.draftRestored]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -193,7 +193,14 @@ export function ServiceOrderFlow({
     }
   }
 
+  function signInWithDraft() {
+    saveDraft();
+    router.push(dynamicHref(`/sign-in?next=${encodeURIComponent(pathname)}`));
+  }
+
   function submit() {
+    if (!signedIn) return signInWithDraft();
+    if (!briefComplete || !tosAccepted) return;
     startSubmit(async () => {
       const res = await createOrder({
         handle: shop.owner.handle ?? "",
@@ -202,12 +209,13 @@ export function ServiceOrderFlow({
         options: Object.entries(options)
           .filter(([, q]) => q > 0)
           .map(([optionId, quantity]) => ({ optionId, quantity })),
-        answers: BRIEF_FIELDS.filter((f) => (brief[f.key] ?? "").trim()).map((f) => ({
-          key: f.key,
-          label: t.brief[f.key],
-          value: brief[f.key]!.trim(),
+        answers: BRIEF_FIELDS.filter((key) => brief[key]?.trim()).map((key) => ({
+          key,
+          label: t.brief[key],
+          value: brief[key].trim(),
         })),
         acceptTos: true,
+        expectedTerms: terms,
         isPublicInQueue: !hideFromQueue,
         // ตัวเลขที่ลูกค้าเห็นอยู่ตอนกด — server เทียบกับที่คิดได้ ไม่ตรง = `changed` ไม่สร้างออเดอร์
         expectedTotalCents: total,
@@ -215,7 +223,7 @@ export function ServiceOrderFlow({
       });
 
       if (res.ok) {
-        localStorage.removeItem(draftKey);
+        try { localStorage.removeItem(draftKey); } catch { /* Storage is optional. */ }
         toast.success(t.order.sent, { description: t.order.sentHint });
         router.push(dynamicHref(`/my/requests/${res.code}`));
         return;
@@ -227,15 +235,15 @@ export function ServiceOrderFlow({
        * สิ่งที่กรอกไว้ยังอยู่ครบ (state ของฟอร์มไม่ถูกล้างตอน refresh)
        */
       if (res.error === "changed") {
+        setAcceptedTerms(null);
         toast.error(t.orderError.changed);
         router.refresh();
         return;
       }
 
       if (res.error === "unauthenticated") {
-        saveDraft();
         toast.info(t.orderError.signInFirst);
-        router.push(dynamicHref(`/sign-in?next=${encodeURIComponent(pathname)}`));
+        signInWithDraft();
         return;
       }
 
@@ -263,11 +271,11 @@ export function ServiceOrderFlow({
       <div>
         {/* ตัวบอกขั้นตอน */}
         <ol className="flex items-center gap-2 text-sm">
-          {steps.map((label, i) => (
+          {steps.map((label, i) => i >= firstStep && (
             <li key={label} className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => i < step && setStep(i as Step)}
+                onClick={() => i < step && goTo(i as Step)}
                 disabled={i > step}
                 aria-current={i === step ? "step" : undefined}
                 className={cn(
@@ -287,7 +295,7 @@ export function ServiceOrderFlow({
                         : "bg-muted",
                   )}
                 >
-                  {i < step ? <Check className="size-3" /> : i + 1}
+                  {i < step ? <Check className="size-3" /> : i - firstStep + 1}
                 </span>
                 {/* ต้องเป็น sr-only ไม่ใช่ hidden — ไม่งั้นปุ่มขั้นตอนไม่มีชื่อบนมือถือ
                     (ไอคอน Check ของ lucide เป็น aria-hidden ในตัว) */}
@@ -298,31 +306,29 @@ export function ServiceOrderFlow({
           ))}
         </ol>
 
-        <div className="mt-6">
+        <h2 tabIndex={-1} ref={panelTitle} className="mt-5 scroll-mt-20 text-xl font-semibold">{steps[step]}</h2>
+        <div className="mt-4">
           {step === 0 && (
             <div className="space-y-8">
               {/* ระดับความละเอียด */}
-              <fieldset>
+              {service.tiers.length > 0 && <fieldset>
                 <legend className="text-sm font-medium">{t.service.tier}</legend>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   {service.tiers.map((x) => {
                     const active = x.id === tier?.id;
                     return (
-                      <button
+                      <label
                         key={x.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setTierId(x.id)}
                         className={cn(
-                          "overflow-hidden rounded-xl border p-0 text-left transition-colors",
+                          "relative cursor-pointer overflow-hidden rounded-lg border bg-card text-left transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
                           active
                             ? "border-primary ring-2 ring-primary/25"
                             : "hover:border-foreground/25",
                         )}
                       >
-                        <ArtImage seed={x.id} src={x.preview?.url} alt={x.label} ratio={1.4} rounded={false} />
+                        {x.preview?.url && <ArtImage src={x.preview.url} alt="" ratio={1.4} rounded={false} />}
                         <div className="p-3">
+                          <input type="radio" name="tier" value={x.id} checked={active} onChange={() => setTierId(x.id)} className="float-right mt-1 ml-2 size-4 accent-primary" />
                           <p className="text-sm font-medium">{x.label}</p>
                           <p className="tabular text-sm text-muted-foreground">
                             {formatMoney(
@@ -332,14 +338,14 @@ export function ServiceOrderFlow({
                             )}
                           </p>
                         </div>
-                      </button>
+                      </label>
                     );
                   })}
                 </div>
-              </fieldset>
+              </fieldset>}
 
               {/* ตัวเลือกเพิ่มเติม */}
-              <fieldset>
+              {service.options.length > 0 && <fieldset>
                 <legend className="text-sm font-medium">{t.service.addons}</legend>
                 <div className="mt-3 space-y-2">
                   {service.options.map((opt) => {
@@ -347,7 +353,7 @@ export function ServiceOrderFlow({
                     return (
                       <div
                         key={opt.id}
-                        className="flex items-center gap-3 rounded-lg border p-3"
+                        className="flex flex-wrap items-center gap-2 rounded-lg border p-3 sm:gap-3"
                       >
                         {opt.inputType === "checkbox" ? (
                           <Checkbox
@@ -365,12 +371,12 @@ export function ServiceOrderFlow({
                         </div>
 
                         {opt.inputType === "quantity" ? (
-                          <div className="flex items-center gap-1">
+                          <div role="group" aria-label={opt.label} className="flex items-center gap-1">
                             <Button
                               type="button"
                               variant="outline"
                               size="icon"
-                              className="size-7"
+                              className="size-10"
                               onClick={() => toggleOption(opt.id, qty - 1)}
                               disabled={qty === 0}
                               aria-label="-"
@@ -382,7 +388,7 @@ export function ServiceOrderFlow({
                               type="button"
                               variant="outline"
                               size="icon"
-                              className="size-7"
+                              className="size-10"
                               onClick={() => toggleOption(opt.id, qty + 1)}
                               disabled={qty >= (opt.maxQuantity ?? 9)}
                               aria-label="+"
@@ -405,55 +411,24 @@ export function ServiceOrderFlow({
                     );
                   })}
                 </div>
-              </fieldset>
+              </fieldset>}
             </div>
           )}
 
           {step === 1 && (
             <div className="space-y-5">
-              {BRIEF_FIELDS.map((f) => (
-                <div key={f.key}>
-                  <Label htmlFor={f.key}>
-                    {t.brief[f.key]}
-                    {f.required ? (
-                      <span className="text-destructive"> *</span>
-                    ) : (
-                      <span className="ml-1 text-xs text-muted-foreground">
-                        ({t.common.optional})
-                      </span>
-                    )}
-                  </Label>
-                  {f.type === "textarea" ? (
-                    <Textarea
-                      id={f.key}
-                      className="mt-1.5"
-                      rows={4}
-                      value={brief[f.key] ?? ""}
-                      onChange={(e) => setBrief((p) => ({ ...p, [f.key]: e.target.value }))}
-                    />
-                  ) : (
-                    <Input
-                      id={f.key}
-                      className="mt-1.5"
-                      value={brief[f.key] ?? ""}
-                      onChange={(e) => setBrief((p) => ({ ...p, [f.key]: e.target.value }))}
-                    />
-                  )}
-                </div>
-              ))}
-
-              {/*
-                ⚠️ เคยมีกล่อง "ลากไฟล์อ้างอิงมาวาง" กับข้อความ "บันทึกร่างอัตโนมัติแล้ว"
-                อยู่ตรงนี้ ทั้งคู่ถูกถอดออกเพราะ **ไม่มีของจริงอยู่หลังทั้งสองอัน**
-
-                กล่องนั้นไม่มี input ไม่มี onDrop และทั้งระบบไม่มีทางอัปไฟล์อ้างอิงเลย
-                (`CreateOrderSchema` ไม่มีช่องไฟล์ และ route อัปโหลดปฏิเสธ kind ที่ไม่ใช่
-                ของครีเอเตอร์) ส่วนร่างถูกบันทึกเฉพาะตอนถูกเด้งไปล็อกอินเท่านั้น
-                กด refresh หรือปุ่มย้อนกลับแล้วบรีฟหายทั้งหมด ทั้งที่เพิ่งบอกว่าเซฟให้แล้ว
-
-                บอกว่าเซฟแล้วทั้งที่ไม่ได้เซฟ แย่กว่าไม่บอกอะไรเลย — คนจะไม่ระวัง
-                เอากลับมาได้เมื่อมีของจริงรองรับ
-              */}
+              <div>
+                <Label htmlFor="detail">{t.brief.detail}</Label>
+                <Textarea id="detail" required rows={4} maxLength={4000} className="mt-2" value={brief.detail ?? ""}
+                  onChange={(e) => setBrief((prev) => ({ ...prev, detail: e.target.value }))} />
+              </div>
+              <Disclosure title={t.studio.extraBrief} open={OPTIONAL_FIELDS.some((key) => Boolean(brief[key])) || undefined}>
+                <div className="space-y-3">{OPTIONAL_FIELDS.map((key) => <div key={key}>
+                  <Label htmlFor={key}>{t.brief[key]}</Label>
+                  <Input id={key} maxLength={4000} className="mt-1.5" value={brief[key] ?? ""}
+                    onChange={(e) => setBrief((prev) => ({ ...prev, [key]: e.target.value }))} />
+                </div>)}</div>
+              </Disclosure>
             </div>
           )}
 
@@ -465,7 +440,7 @@ export function ServiceOrderFlow({
               */}
               <Card className="gap-3 p-4 xl:hidden">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-sm font-medium">{t.service.total}</span>
+                  <span className="text-sm font-medium">{isProposal ? t.service.startingAt : t.service.total}</span>
                   <span className="tabular text-lg font-semibold">{money(total)}</span>
                 </div>
                 {depositNotice}
@@ -474,16 +449,16 @@ export function ServiceOrderFlow({
               <Card className="gap-3 p-4">
                 <p className="text-sm font-medium">{t.order.brief}</p>
                 <dl className="space-y-2 text-sm">
-                  {BRIEF_FIELDS.map((f) => (
-                    <div key={f.key} className="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] gap-2">
-                      <dt className="text-muted-foreground">{t.brief[f.key]}</dt>
-                      <dd>{brief[f.key]?.trim() || "—"}</dd>
+                  {BRIEF_FIELDS.filter((key) => brief[key]?.trim()).map((key) => (
+                    <div key={key} className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                      <dt className="text-muted-foreground">{t.brief[key]}</dt>
+                      <dd className="break-words whitespace-pre-wrap">{brief[key].trim()}</dd>
                     </div>
                   ))}
                 </dl>
               </Card>
 
-              <Card className="gap-3 p-4">
+              {shop.tos.length > 0 && <Card className="gap-3 p-4">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   <ShieldCheck className="size-4 text-primary" />
                   {t.creator.tosTitle}
@@ -495,22 +470,20 @@ export function ServiceOrderFlow({
                 */}
                 <ol className="max-h-56 space-y-2 overflow-y-auto text-sm text-muted-foreground">
                   {shop.tos.map((line, i) => (
-                    <li key={line} className="flex gap-2">
+                    <li key={i} className="flex gap-2">
                       <span className="tabular">{i + 1}.</span>
                       <span>{line}</span>
                     </li>
                   ))}
                 </ol>
-                <Separator />
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                  <Checkbox
-                    checked={tosAccepted}
-                    onCheckedChange={(v) => setTosAccepted(Boolean(v))}
-                    className="mt-0.5"
-                  />
-                  <span>{t.service.acceptTos}</span>
-                </label>
-              </Card>
+                {signedIn && <>
+                  <Separator />
+                  <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                    <Checkbox checked={tosAccepted} onCheckedChange={(v) => setAcceptedTerms(v === true ? terms : null)} className="mt-0.5" />
+                    <span>{t.service.acceptTos}</span>
+                  </label>
+                </>}
+              </Card>}
 
               <label className="flex cursor-pointer items-start gap-2.5 text-sm">
                 <Checkbox
@@ -526,17 +499,14 @@ export function ServiceOrderFlow({
                 </span>
               </label>
 
-              <p className="text-xs text-muted-foreground">
-                {t.brief.signInNote}
-              </p>
             </div>
           )}
         </div>
 
         {/* ปุ่มเดินหน้า/ถอยหลัง */}
         <div className="mt-8 flex items-center gap-3">
-          {step > 0 && (
-            <Button variant="outline" onClick={() => setStep((s) => (s - 1) as Step)}>
+          {step > firstStep && (
+            <Button variant="outline" onClick={() => goTo((step - 1) as Step)}>
               <ArrowLeft className="size-4" />
               {t.common.back}
             </Button>
@@ -544,16 +514,16 @@ export function ServiceOrderFlow({
           {step < 2 ? (
             <Button
               className="ml-auto"
-              onClick={() => setStep((s) => (s + 1) as Step)}
+              onClick={() => goTo((step + 1) as Step)}
               disabled={step === 1 && !briefComplete}
             >
               {t.common.next}
               <ArrowRight className="size-4" />
             </Button>
           ) : (
-            <Button className="ml-auto" onClick={submit} disabled={!tosAccepted || pending}>
+            <Button className="ml-auto" onClick={submit} disabled={!briefComplete || (signedIn && !tosAccepted) || pending}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-              {t.service.submitRequest}
+              {signedIn ? t.service.submitRequest : t.brief.signInNote}
             </Button>
           )}
         </div>
@@ -602,7 +572,7 @@ export function ServiceOrderFlow({
         <Separator className="my-4" />
 
         <div className="flex items-baseline justify-between">
-          <span className="font-medium">{t.service.total}</span>
+          <span className="font-medium">{isProposal ? t.service.startingAt : t.service.total}</span>
           <span className="tabular text-2xl font-semibold">
             {formatMoney(total, shop.currency, locale)}
           </span>
@@ -630,14 +600,6 @@ export function ServiceOrderFlow({
           </div>
         </dl>
 
-        <Separator className="my-4" />
-
-        <p className="text-xs text-muted-foreground">
-          {t.creator.poweredBy}{" "}
-          <Link href={shopHref(shop.owner.handle ?? "")} className="underline underline-offset-2">
-            @{shop.owner.handle}
-          </Link>
-        </p>
       </Card>
     </div>
   );

@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Logo } from "@/components/brand";
+import { Disclosure } from "@/components/disclosure";
 import { ComingSoonBadge } from "@/components/locked-feature";
 import { CAPABILITY_SURFACES, capabilityPresentation } from "@/lib/capabilities/registry";
 import { planDisplay, type PlanId } from "@/lib/billing/plans";
@@ -71,33 +72,29 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const groups = [
     { title: t.redesign.workspace, items: items.filter((i) => ["/dashboard", "/orders", "/invites"].includes(i.href)) },
     { title: t.redesign.manageShop, items: items.filter((i) => ["/shop", "/services", "/portfolio", "/files", "/settings"].includes(i.href) || ("capabilities" in i && !i.soon)) },
-    { title: t.redesign.upcoming, items: items.filter((i) => "soon" in i && i.soon) },
   ];
-
+  const upcoming = items.filter((i) => "soon" in i && i.soon);
+  function navLink(item: (typeof items)[number]) {
+    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return (
+      <Link key={item.href} href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+        className={cn("flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+          active ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground")}>
+        <item.icon aria-hidden className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1">{item.label}</span>
+        {"soon" in item && item.soon && <ComingSoonBadge capabilities={item.capabilities} />}
+      </Link>
+    );
+  }
   return (
-    <nav className="flex flex-col gap-5 p-3">
-      {groups.filter((group) => group.items.length > 0).map((group) => <div key={group.title}><p className="mb-2 px-3 text-xs font-medium tracking-wide text-muted-foreground">{group.title}</p>
-      {group.items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
-              active
-                ? "bg-primary/10 font-semibold text-primary ring-1 ring-primary/15"
-                : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground",
-            )}
-          >
-            <item.icon className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1">{item.label}</span>
-            {"soon" in item && item.soon ? <ComingSoonBadge capabilities={item.capabilities} /> : null}
-          </Link>
-        );
-      })}</div>)}
+    <nav className="flex flex-col gap-4 p-3">
+      {groups.map((group) => <div key={group.title}>
+        <p className="mb-1 px-3 text-xs font-medium text-muted-foreground">{group.title}</p>
+        {group.items.map(navLink)}
+      </div>)}
+      {upcoming.length > 0 && <Disclosure title={t.redesign.upcoming} className="mx-2 text-muted-foreground" open={upcoming.some((i) => pathname === i.href || pathname.startsWith(`${i.href}/`)) || undefined}>
+        {upcoming.map(navLink)}
+      </Disclosure>}
     </nav>
   );
 }
@@ -142,14 +139,14 @@ export function AppShell({
   return (
     <div className="flex min-h-full flex-1">
       {/* Sidebar — desktop */}
-      <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col overflow-y-auto border-r bg-sidebar lg:flex">
-        <div className="flex h-18 shrink-0 items-center px-6">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r bg-sidebar lg:flex">
+        <div className="flex h-16 shrink-0 items-center border-b px-6">
           <Logo href="/dashboard" />
         </div>
         <NavList />
 
         <div className="mt-auto p-3">
-          <div className="rounded-xl border bg-card p-3">
+          <div className="border-t px-3 pt-3">
             <div className="flex items-center gap-2">
               <Badge variant={isPro ? "default" : "secondary"}>
                 {t.plan[plan.shown]}
@@ -157,9 +154,6 @@ export function AppShell({
             </div>
             {plan.offerUpgrade ? (
               <>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {t.dashboard.upgradeHint}
-                </p>
                 <Button asChild size="sm" className="mt-3 w-full">
                   <Link href="/pricing">{t.common.upgrade}</Link>
                 </Button>
@@ -175,14 +169,14 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-18 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur-xl lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background px-4 lg:px-8">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t.redesign.menu}>
                 <Menu className="size-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 data-[side=left]:w-72 max-w-[calc(100vw-2rem)] p-0">
+            <SheetContent side="left" aria-describedby={undefined} className="w-72 data-[side=left]:w-72 max-w-[calc(100vw-2rem)] p-0">
               <SheetTitle className="flex h-18 shrink-0 items-center px-6">
                 <Logo href="/dashboard" />
               </SheetTitle>
@@ -226,7 +220,13 @@ export function AppShell({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href={shopPageHref}>{t.nav.shop}</Link>
+                  <Link href={shopPageHref}>{t.studio.preview}</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/explore">{t.nav.explore}</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/my/requests">{t.nav.myRequests}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link href="/settings">{t.nav.settings}</Link>
@@ -238,7 +238,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 bg-muted/20">{children}</main>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
   );

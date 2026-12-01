@@ -19,7 +19,7 @@ export default async function ServicesPage() {
   const t = getDictionary(locale);
 
   const { user } = await requireCreator();
-  await ensureShop(user.id, user.name);
+  await ensureShop(user.id, user.handle);
   const shop = await getOwnShop(user.id);
   const services = shop?.services ?? [];
 
@@ -59,13 +59,12 @@ export default async function ServicesPage() {
           {services.map((s) => (
             <li key={s.id}>
               <Card className="flex-row items-center gap-4 p-3">
-                <ArtImage
-                  seed={s.id}
-                  src={s.cover?.url ?? null}
-                  alt={s.title}
+                {s.cover?.url && <ArtImage
+                  src={s.cover.url}
+                  alt=""
                   ratio={1}
                   className="size-16 shrink-0"
-                />
+                />}
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">

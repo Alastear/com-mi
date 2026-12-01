@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Clock, Inbox, TrendingUp, LayoutList, Send, Images, Wallet, CheckCircle2 } from "lucide-react";
-import { ArtImage } from "@/components/art-image";
+import { Disclosure } from "@/components/disclosure";
 import { UserAvatar } from "@/components/user-avatar";
 import { OrderStatusPill } from "@/components/status-pill";
 import { CopyLinkButton } from "@/components/copy-link-button";
@@ -27,7 +27,7 @@ export default async function DashboardPage() {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const { user } = await requireCreator();
-  const pageId = await ensureShop(user.id, user.name);
+  const pageId = await ensureShop(user.id, user.handle);
 
   const [allOrders, progress, usage] = await Promise.all([
     listOrdersForBoard(user.id),
@@ -83,7 +83,7 @@ export default async function DashboardPage() {
             <h1 className="text-xl font-semibold tracking-tight">
               {t.dashboard.greeting} {user.name}
             </h1>
-            <p className="text-sm text-muted-foreground">{t.dashboard.subtitle}</p>
+            {user.handle && <p className="text-sm text-muted-foreground">@{user.handle}</p>}
           </div>
         </div>
 
@@ -96,7 +96,7 @@ export default async function DashboardPage() {
             />
           ) : null}
           <Button asChild size="sm" variant="outline">
-            <Link href={shopPageHref}>{user.handle ? t.nav.shop : t.auth.finishSetup}</Link>
+            <Link href={shopPageHref}>{user.handle ? t.studio.preview : t.auth.finishSetup}</Link>
           </Button>
         </div>
       </div>
@@ -106,32 +106,28 @@ export default async function DashboardPage() {
         ครีเอเตอร์ใหม่เปิดเข้ามาเจอตัวเลข 0 ทั้งแถวโดยไม่รู้ว่าต้องทำอะไรต่อ
         คือจุดที่คนเลิกใช้มากที่สุด
       */}
-      {progress ? (
-        <div className="mt-6">
-          <SetupChecklist progress={progress} handle={user.handle ?? ""} locale={locale} />
-        </div>
-      ) : null}
+      {progress && <SetupChecklist progress={progress} locale={locale} />}
 
       {/* ตัวเลขสรุป */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         {stats.map((s) => (
-          <Card key={s.label} className="gap-3 p-5">
+          <div key={s.label} className="bg-card p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm text-muted-foreground">{s.label}</p>
               <s.icon className={`size-4 ${s.tone}`} />
             </div>
             <p className="tabular text-2xl font-semibold xl:text-3xl">{s.value}</p>
-          </Card>
+          </div>
         ))}
 
-        <Card className="gap-3 bg-primary/5 p-5">
+        <div className="min-w-0 bg-card p-4">
           <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{t.redesign.allTimeRevenue}</p><Wallet className="size-4 text-primary" /></div>
-          <p className="tabular text-2xl font-semibold xl:text-3xl">
+          <p className="tabular break-words text-2xl font-semibold xl:text-3xl">
             {/* TODO Phase 1: อ่านสกุลเงินจาก creator_page */}
             {formatMoney(revenue, currency, locale)}
           </p>
           <p className="text-xs text-muted-foreground">{t.redesign.revenueHint}</p>
-        </Card>
+        </div>
       </div>
 
       {/*
@@ -164,7 +160,6 @@ export default async function DashboardPage() {
                   <li key={o.code}>
                     <Link href={orderHref(o.code)}>
                       <Card className="flex-row items-center gap-3 p-3 transition-colors hover:bg-accent/40">
-                        <ArtImage seed={o.id} alt="" ratio={1} className="size-12 shrink-0" />
                         <div className="min-w-0 flex-1">
                           {/* ตัดบรรทัดได้ — การ์ดเป็น overflow-hidden ถ้าไม่ตัด ป้าย "เลยกำหนด" จะถูกบังบนจอแคบ */}
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -201,18 +196,13 @@ export default async function DashboardPage() {
 
           <div className="mt-8">
             <h2 className="font-semibold">{t.redesign.quickActions}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t.redesign.quickActionsHint}</p>
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 flex flex-wrap gap-2">
               {[
-                { href: "/services" as const, icon: LayoutList, title: t.nav.services, hint: t.redesign.serviceHint },
-                { href: "/invites" as const, icon: Send, title: t.nav.invites, hint: t.redesign.inviteHint },
-                { href: "/portfolio" as const, icon: Images, title: t.nav.portfolio, hint: t.redesign.portfolioHint },
+                { href: "/portfolio" as const, icon: Images, title: t.studio.addWork },
+                { href: "/services" as const, icon: LayoutList, title: t.nav.services },
+                { href: "/invites" as const, icon: Send, title: t.nav.invites },
               ].map((action) => (
-                <Link key={action.href} href={action.href} className="group flex items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/30">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary"><action.icon className="size-5" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{action.title}</span><span className="mt-0.5 block text-xs text-muted-foreground">{action.hint}</span></span>
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
-                </Link>
+                <Button key={action.href} asChild variant="outline"><Link href={action.href}><action.icon aria-hidden className="size-4" />{action.title}</Link></Button>
               ))}
             </div>
           </div>
@@ -220,9 +210,10 @@ export default async function DashboardPage() {
 
         {/* ขวา: โควตา + ความเคลื่อนไหว */}
         <aside className="space-y-6">
-          <Card className="gap-4 p-5">
+          <Disclosure className="rounded-lg border bg-card px-4" title={fill(t.dashboard.quotaTitle, { plan: t.plan[plan.shown] })}
+            open={usage.activeOrders > freeLimits.active_orders || usage.services > freeLimits.services || storageUsed > freeLimits.storage_bytes || undefined}>
             {/* ชื่อแพ็กเกจตามที่ใช้จริง — ช่วงเบต้าลิมิตข้างล่างเป็นของ Pro ถ้าหัวข้อยังเขียนว่า Free จะขัดกันเอง */}
-            <p className="font-medium">{fill(t.dashboard.quotaTitle, { plan: t.plan[plan.shown] })}</p>
+            <div className="space-y-4">
 
             <Quota
               label={t.dashboard.quotaOrders}
@@ -252,7 +243,8 @@ export default async function DashboardPage() {
                 <Link href="/pricing">{t.common.upgrade}</Link>
               </Button>
             ) : null}
-          </Card>
+            </div>
+          </Disclosure>
 
           {/*
             เดิมเป็นรายการแจ้งเตือนจำลอง — ตาราง notification ยังไม่มี (Phase 1c)

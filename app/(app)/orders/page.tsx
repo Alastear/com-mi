@@ -11,7 +11,7 @@ import type { OrderStatus } from "@/lib/types";
 
 export default async function OrdersPage() {
   const { user } = await requireCreator();
-  await ensureShop(user.id, user.name);
+  await ensureShop(user.id, user.handle);
 
   const [rows, locale] = await Promise.all([listOrdersForBoard(user.id), getLocale()]);
   const t = getDictionary(locale);

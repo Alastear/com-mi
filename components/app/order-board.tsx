@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Clock, LayoutGrid, List, MoveRight } from "lucide-react";
 import { toast } from "sonner";
-import { ArtImage } from "@/components/art-image";
 import { OrderStatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -226,7 +225,6 @@ export function OrderBoard({ orders }: { orders: BoardOrder[] }) {
                     href={orderHref(o.code)}
                     className="flex items-center gap-3 p-3 transition-colors hover:bg-accent/40"
                   >
-                    <ArtImage seed={o.id} alt="" ratio={1} className="size-10 shrink-0" />
                     <span className="tabular hidden font-mono text-xs text-muted-foreground sm:block">
                       #{o.code}
                     </span>
@@ -320,7 +318,6 @@ function OrderCard({
       {/* draggable={false} — anchor ลากได้เองโดยปริยาย ต้องปิดไม่ให้แย่งเป็น drag source */}
       <Link href={orderHref(order.code)} draggable={false} className="block p-3 pl-3.5">
         <div className="flex gap-2.5">
-          <ArtImage seed={order.id} alt="" ratio={1} className="size-11 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="tabular font-mono text-xs text-muted-foreground">#{order.code}</p>
             <p className="truncate text-sm font-medium">{order.title}</p>

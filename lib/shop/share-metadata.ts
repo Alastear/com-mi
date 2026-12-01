@@ -24,6 +24,7 @@ export function shareMetadata(input: {
   cover?: PublicImage;
   avatar?: PublicImage;
   ownerImage?: string | null;
+  noIndex?: boolean;
 }): Metadata {
   const url = new URL(input.path, siteUrl()).href;
   const image = publicImage(input.cover) ?? publicImage(input.avatar) ?? webUrl(input.ownerImage)
@@ -31,6 +32,7 @@ export function shareMetadata(input: {
   return {
     title: input.title,
     description: input.description,
+    ...(input.noIndex ? { robots: { index: false, follow: false } } : {}),
     alternates: { canonical: url },
     openGraph: {
       type: "website", siteName: SITE_NAME, title: input.title, description: input.description, url,

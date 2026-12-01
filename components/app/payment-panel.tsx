@@ -307,7 +307,7 @@ export function PaymentPanel({
         <div className="rounded-lg border border-dashed p-3">
           <p className="text-sm">{t.payment.noPayoutsCreator}</p>
           <Button asChild size="sm" variant="outline" className="mt-2">
-            <Link href="/settings">{t.payment.setup}</Link>
+            <Link href="/settings?tab=payments">{t.payment.setup}</Link>
           </Button>
         </div>
       ) : null}

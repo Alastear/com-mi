@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Hourglass, Minus, Sparkles } from "lucide-react";
+import { Check, Minus } from "lucide-react";
+import { Disclosure } from "@/components/disclosure";
 import { ComingSoonBadge } from "@/components/locked-feature";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,33 +29,28 @@ export function PricingClient() {
   const proPrice =
     cycle === "monthly" ? PLANS.pro.priceCentsMonthly : PLANS.pro.priceCentsYearly;
 
-  /**
-   * ⚠️ ข้อที่ `soon: true` คือยังไม่มีโค้ดรองรับ — ต้องติดป้ายเสมอ ห้ามแสดงเป็นเครื่องหมายถูก
-   * ข้อของ Free ใช้ได้จริงทุกข้อ (ลิมิตถูกบังคับในโค้ด) ส่วน Pro อ่านจาก PRO_BULLETS
-   */
+  // Cards show what is available today. Planned features retain their labels in the comparison.
   const tiers = [
     {
       id: "free" as const,
       name: t.plan.free,
       desc: t.plan.freeDesc,
       price: 0,
-      cta: t.pricing.startFree,
       highlight: false,
-      bullets: Object.values(t.pricing.freeBullets).map((text) => ({ text, soon: false, capabilities: undefined })),
+      bullets: Object.values(t.pricing.freeBullets),
     },
     {
       id: "pro" as const,
       name: t.plan.pro,
       desc: t.plan.proDesc,
       price: proPrice,
-      cta: t.pricing.choosePlan,
       highlight: true,
-      bullets: PRO_BULLETS.map((b) => ({ text: t.pricing.proBullets[b.key], soon: b.soon === true, capabilities: b.capabilities })),
+      bullets: PRO_BULLETS.filter((b) => !b.soon).map((b) => t.pricing.proBullets[b.key]),
     },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-16">
+    <div className="page-width py-10 sm:py-14">
       <div className="text-center">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t.pricing.title}</h1>
         <p className="mx-auto mt-3 max-w-lg text-muted-foreground">{t.pricing.subtitle}</p>
@@ -67,18 +63,18 @@ export function PricingClient() {
       {/* สลับรายเดือน / รายปี */}
       <div className="mt-8 flex justify-center">
         <div
-          role="tablist"
+          role="group"
           aria-label={t.pricing.title}
           className="inline-flex items-center gap-1 rounded-full border bg-card p-1"
         >
           {(["monthly", "yearly"] as const).map((c) => (
             <button
               key={c}
-              role="tab"
-              aria-selected={cycle === c}
+              type="button"
+              aria-pressed={cycle === c}
               onClick={() => setCycle(c)}
               className={cn(
-                "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                "min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
                 cycle === c
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -104,7 +100,6 @@ export function PricingClient() {
           >
             {tier.highlight && (
               <Badge className="absolute -top-2.5 left-6 gap-1">
-                <Sparkles className="size-3" />
                 {t.pricing.betaBadge}
               </Badge>
             )}
@@ -159,30 +154,19 @@ export function PricingClient() {
             </Button>
 
             <ul className="mt-6 space-y-2.5 text-sm">
-              {tier.bullets.map((b) =>
-                b.soon ? (
-                  // ไม่ใช้เครื่องหมายถูก — ถูกแปลว่า "ได้แล้ว" ซึ่งไม่จริง
-                  <li key={b.text} className="flex gap-2.5 text-muted-foreground">
-                    <Hourglass aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {b.text}
-                      <ComingSoonBadge capabilities={b.capabilities} />
-                    </span>
-                  </li>
-                ) : (
-                  <li key={b.text} className="flex gap-2.5">
-                    <Check className="mt-0.5 size-4 shrink-0 text-success" />
-                    <span>{b.text}</span>
-                  </li>
-                ),
-              )}
+              {tier.bullets.map((text) => (
+                <li key={text} className="flex gap-2.5">
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+                  <span>{text}</span>
+                </li>
+              ))}
             </ul>
           </Card>
         ))}
       </div>
 
       {/* ตารางเปรียบเทียบ */}
-      <div className="mt-16">
+      <Disclosure title={t.studio.compare} className="mx-auto mt-8 max-w-3xl border-y">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-separate border-spacing-0 text-sm">
             <thead>
@@ -199,23 +183,22 @@ export function PricingClient() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Disclosure>
 
       {/* FAQ */}
       <div className="mx-auto mt-16 max-w-2xl">
         <h2 className="text-xl font-semibold tracking-tight">{t.pricing.faqTitle}</h2>
-        <dl className="mt-6 space-y-6">
+        <div className="mt-4">
           {[
             { q: t.pricing.noEscrowQ, a: t.pricing.noEscrowA },
             { q: t.pricing.freeLimitQ, a: t.pricing.freeLimitA },
             { q: t.pricing.downgradeQ, a: t.pricing.downgradeA },
           ].map((f) => (
-            <div key={f.q}>
-              <dt className="font-medium">{f.q}</dt>
-              <dd className="mt-1.5 leading-relaxed text-muted-foreground">{f.a}</dd>
-            </div>
+            <Disclosure key={f.q} title={f.q}>
+              <p className="text-sm leading-relaxed text-muted-foreground">{f.a}</p>
+            </Disclosure>
           ))}
-        </dl>
+        </div>
       </div>
     </div>
   );

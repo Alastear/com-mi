@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { PricingClient } from "./pricing-client";
+import { getDict } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "ราคา / Pricing",
-  description:
-    "ลูกค้าที่มาสั่งงานใช้ฟรีเสมอ เราเก็บค่าบริการจากครีเอเตอร์เท่านั้น — Free และ Pro",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getDict();
+  return { title: t.nav.pricing, description: t.pricing.betaNote };
+}
 
 export default function PricingPage() {
   return <PricingClient />;
