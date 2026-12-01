@@ -27,7 +27,6 @@ export function ThemeToggle() {
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => setTheme("dark")}>{t.common.themeDark}</DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme("light")}>{t.common.themeLight}</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("system")}>{t.common.themeSystem}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Thai } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
@@ -44,13 +44,6 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: "summary_large_image", images: ["/share-image"] },
   };
 }
-
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f9f8f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#191b1c" },
-  ],
-};
 
 export default async function RootLayout({
   children,
