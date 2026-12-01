@@ -26,6 +26,7 @@ import { summarizeTrackRecord } from "@/lib/reputation/track-record";
 import { ShopReviews, ShopTrackRecord } from "@/components/shop-reputation";
 import type { ShopStatus } from "@/lib/types";
 import { shareMetadata } from "@/lib/shop/share-metadata";
+import { publicShopCreditHidden } from "@/lib/shop/appearance-server";
 
 type Props = { params: Promise<{ handle: string }> };
 
@@ -62,7 +63,7 @@ export default async function CreatorPage({ params }: Props) {
    * ประวัติร้านยิงพร้อมกับ session — ไม่ขึ้นต่อกัน รอทีละตัวคือเสีย round trip เปล่า ๆ
    * ร้านที่ยังไม่เผยแพร่แล้วคนดูไม่ใช่เจ้าของ ผลนี้ถูกทิ้งไป — คิวรีเดียวที่ถูก ไม่คุ้มจะรอ session ก่อน
    */
-  const [session, reputation] = await Promise.all([getSession(), getShopReputation(shop.id)]);
+  const [session, reputation, hideCredit] = await Promise.all([getSession(), getShopReputation(shop.id), publicShopCreditHidden(shop)]);
   const isOwner = session?.user.id === shop.userId;
   if (!shop.isPublished && !isOwner) notFound();
   const trackRecord = summarizeTrackRecord(reputation.raw);
@@ -271,12 +272,12 @@ export default async function CreatorPage({ params }: Props) {
           </>
         ) : null}
 
-        <p className="mt-8 text-center text-xs text-muted-foreground">
+        {!hideCredit && <p className="mt-8 text-center text-xs text-muted-foreground">
           {t.creator.poweredBy}{" "}
           <Link href="/" className="underline underline-offset-2">
             {t.brand.name}
           </Link>
-        </p>
+        </p>}
       </div>
     </ShopThemeSurface>
   );

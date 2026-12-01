@@ -2,7 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm
 import { getDb, schema } from "@/lib/db";
 import { normalizeHandle } from "@/lib/handles";
 import type { DiscoveryFilters } from "@/lib/shop/discovery";
-import { publicShopTheme } from "@/lib/shop/theme-server";
+import { publicShopTheme } from "@/lib/shop/appearance-server";
 import { themeRevision } from "@/lib/shop/theme-sql";
 import { cache } from "react";
 

@@ -15,7 +15,8 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
   const db = getDb();
   const { shop: search, capability: selected } = await searchParams;
   const capability = PILOT_CAPABILITIES.find(c => c === selected) ?? "crm";
-  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export", themes: getDictionary(locale).settings.themeTitle };
+  const t = getDictionary(locale);
+  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export", themes: t.settings.themeTitle, hide_badge: t.compare.rows.badge };
   const shopFilter = typeof search === "string" ? search.trim().slice(0, 150) : "";
   const [release] = await db.select().from(schema.capabilityRollout).where(eq(schema.capabilityRollout.capability, capability)).limit(1);
   const members = await db.select({ shopId: schema.capabilityCohort.creatorPageId, cohort: schema.capabilityCohort.cohort, version: schema.capabilityCohort.version })

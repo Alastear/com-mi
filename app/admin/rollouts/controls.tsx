@@ -10,7 +10,7 @@ import { FormSelect } from "@/components/ui/select";
 import { useLocale } from "@/lib/i18n/client";
 
 export function RolloutControls({ capability, kind, version, current, shopId }: { capability: PilotCapability; kind: "release" | "cohort"; version: number; current?: string; shopId?: string }) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const th = locale === "th";
   const valueId = useId();
   const router = useRouter();
@@ -22,6 +22,7 @@ export function RolloutControls({ capability, kind, version, current, shopId }: 
       try {
         const base = { capability, version, reason: data.get("reason") };
         const res = await updateRollout(kind === "release" ? { ...base, kind, status: data.get("value") } : { ...base, kind, creatorPageId: shopId ?? data.get("shop"), cohort: data.get("value") });
+        if (!res.ok && res.error === "credit_store") { setMessage(t.admin.creditStoreNeeded); return; }
         setMessage(res.ok ? (th ? "บันทึกพร้อมประวัติแล้ว" : "Saved with audit record") : (th ? "บันทึกไม่ได้ ข้อมูลอาจเปลี่ยนหรือเหตุผลไม่ครบ กรุณาโหลดล่าสุด" : "Could not save. Check input or reload the latest version."));
         if (res.ok) { form.reset(); router.refresh(); }
       } catch { setMessage(th ? "ยังยืนยันผลไม่ได้ กรุณาโหลดล่าสุดก่อนลองอีกครั้ง" : "Result unconfirmed. Reload before retrying."); }

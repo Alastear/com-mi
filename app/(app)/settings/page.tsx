@@ -22,9 +22,10 @@ import { UserAvatar } from "@/components/user-avatar";
 import { ContactForm } from "./contact-form";
 import { PayoutForm } from "./payout-form";
 import { ShopThemeEditor } from "./shop-theme-editor";
+import { ShopCreditControl } from "./shop-credit-control";
 import { readShopTheme } from "@/lib/shop/theme-schema";
 import { visibleShopTheme } from "@/lib/shop/theme-policy";
-import { loadShopThemeAccess } from "@/lib/shop/theme-server";
+import { loadShopAppearanceAccess, readCreditSetting } from "@/lib/shop/appearance-server";
 import type { PromptPayType } from "@/lib/payments/promptpay-id";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -35,7 +36,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   const { user } = await requireCreator();
   await ensureShop(user.id, user.handle);
-  const [shop, accounts, themeAccess] = await Promise.all([
+  const [shop, accounts, appearance] = await Promise.all([
     getOwnShop(user.id),
     /**
      * ป้ายวิธีเข้าสู่ระบบต้องมาจากบัญชีที่ผูกไว้จริง
@@ -46,8 +47,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       .select({ providerId: schema.account.providerId })
       .from(schema.account)
       .where(eq(schema.account.userId, user.id)),
-    loadShopThemeAccess(user.id).catch(() => null),
+    loadShopAppearanceAccess(user.id).catch(() => null),
   ]);
+  const hiddenCredit = await readCreditSetting(appearance).catch(() => null);
   const previewWork = shop?.portfolio.find(item => item.media?.contentType.startsWith("image/") || item.media?.posterUrl);
   const previewService = shop?.services.find(service => service.isActive);
   const providers = new Set(accounts.map((a) => a.providerId));
@@ -177,9 +179,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             </Button>
           </Card>
 
-          {shop && user.handle && themeAccess?.creatorPageId === shop.id && themeAccess.level !== "off"
-            ? <ShopThemeEditor key={`${shop.themeRevision}-${themeAccess.level}`} revision={shop.themeRevision}
-              initial={visibleShopTheme(readShopTheme(shop.theme), themeAccess.level)} customAccent={themeAccess.level === "accent"} shop={{
+          {shop && user.handle && appearance?.creatorPageId === shop.id && appearance.theme !== "off"
+            ? <ShopThemeEditor key={`${shop.themeRevision}-${appearance.theme}`} revision={shop.themeRevision}
+              initial={visibleShopTheme(readShopTheme(shop.theme), appearance.theme)} customAccent={appearance.theme === "accent"} shop={{
               name: shop.displayName, handle: user.handle, tagline: shop.tagline,
               avatar: shop.avatar?.url || user.image || null,
               image: previewWork?.media?.posterUrl || previewWork?.media?.url || previewService?.cover?.url || null,
@@ -192,6 +194,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                 </div>
                 <p className="text-sm text-muted-foreground">{t.settings.themeDesc}</p>
               </Card>}
+          {user.handle && hiddenCredit !== null && <ShopCreditControl hidden={hiddenCredit} handle={user.handle} />}
         </TabsContent>
 
         {/* การรับเงิน */}

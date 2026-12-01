@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db";
 import { shopHref } from "@/lib/routes";
 import { ThemeChange } from "@/lib/shop/theme-schema";
 import { maySaveShopTheme } from "@/lib/shop/theme-policy";
-import { loadShopThemeAccess } from "@/lib/shop/theme-server";
+import { loadShopAppearanceAccess } from "@/lib/shop/appearance-server";
 import { saveShopThemeSql } from "@/lib/shop/theme-sql";
 
 export async function saveShopTheme(input: unknown) {
@@ -14,8 +14,8 @@ export async function saveShopTheme(input: unknown) {
   const parsed = ThemeChange.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const { theme, revision } = parsed.data;
-  const access = await loadShopThemeAccess(user.id);
-  if (!access || !maySaveShopTheme(theme, access.level)) return { ok: false, error: "denied" } as const;
+  const access = await loadShopAppearanceAccess(user.id);
+  if (!access || !maySaveShopTheme(theme, access.theme)) return { ok: false, error: "denied" } as const;
   const { rows } = await getDb().execute<{ revision: string }>(saveShopThemeSql(access, theme, revision));
   if (!rows.length) return { ok: false, error: "conflict" } as const;
   revalidatePath("/settings");

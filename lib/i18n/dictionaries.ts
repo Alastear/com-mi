@@ -68,6 +68,7 @@ const th = {
    * ก็ไม่มีใครกลับมาย้ายทีหลัง
    */
   admin: {
+    creditStoreNeeded: "ลง migration 0030 ในฐานข้อมูลของสภาพแวดล้อมนี้ก่อนเปิดให้ทดลองซ่อนเครดิต",
     title: "ผู้ดูแลระบบ",
     backToSite: "กลับหน้าเว็บ",
     overview: "ภาพรวม",
@@ -661,7 +662,7 @@ const th = {
       shop: "หน้าร้านสาธารณะ + ลิงก์ของตัวเอง",
       portfolio: "ผลงานใน portfolio",
       theme: "ธีมหน้าร้าน",
-      badge: "ซ่อนแบดจ์แพลตฟอร์ม",
+      badge: "ซ่อนเครดิต “สร้างด้วย com-mi”",
       services: "จำนวนเมนูรับงาน",
       active: "งานที่รับพร้อมกัน",
       form: "ฟอร์มบรีฟ",
@@ -1291,6 +1292,11 @@ const th = {
       failed: "บันทึกธีมไม่สำเร็จ กรุณาลองอีกครั้ง", reload: "โหลดค่าล่าสุด", visit: "ดูหน้าร้าน",
       fallback: "เมื่อกลับไปใช้ Free ร้านจะใช้สีเน้นประจำชุด หากออกจากกลุ่มทดลอง ร้านจะใช้สีมาตรฐาน สีที่บันทึกไว้จะยังอยู่",
     },
+    shopCredit: {
+      description: "ซ่อนบรรทัดเครดิตท้ายหน้าร้าน เมื่อสิทธิ์สิ้นสุด เครดิตจะกลับมาแสดง และระบบจะเก็บค่าที่คุณเลือกไว้",
+      hidden: "ซ่อนเครดิตท้ายหน้าร้านแล้ว", shown: "แสดงเครดิตท้ายหน้าร้านแล้ว",
+      denied: "สิทธิ์ของร้านเปลี่ยนไป จึงบันทึกการตั้งค่านี้ไม่ได้", failed: "ยังยืนยันการบันทึกไม่ได้ โปรดตรวจค่าล่าสุดก่อนลองอีกครั้ง",
+    },
     promptpayDesc: "ระบบสร้าง QR จากหมายเลขนี้ให้อัตโนมัติ เงินเข้าบัญชีคุณโดยตรง",
     promptpayLabel: "เบอร์โทร หรือ เลขบัตรประชาชน",
     noFeeNote:
@@ -1421,6 +1427,7 @@ const en: Dictionary = {
   },
 
   admin: {
+    creditStoreNeeded: "Apply migration 0030 to this environment’s database before enabling the storefront credit pilot.",
     title: "Admin",
     backToSite: "Back to site",
     overview: "Overview",
@@ -1969,7 +1976,7 @@ const en: Dictionary = {
       shop: "Public shop page with your own link",
       portfolio: "Portfolio pieces",
       theme: "Shop theme",
-      badge: "Remove platform badge",
+      badge: "Hide the “Made with com-mi” credit",
       services: "Commission menu items",
       active: "Concurrent orders",
       form: "Brief form",
@@ -2568,6 +2575,11 @@ const en: Dictionary = {
       denied: "Your shop’s access changed. It can’t save these colours, but its previous colours are kept.", conflict: "Another tab changed the theme. Load the latest colours before saving.",
       failed: "Could not save the theme. Please try again.", reload: "Load latest colours", visit: "View storefront",
       fallback: "On Free, your palette uses its preset accent. If pilot access ends, the shop uses the standard colours. Your saved colours are kept.",
+    },
+    shopCredit: {
+      description: "Hide the credit line at the bottom of your storefront. If access ends, the credit returns and your preference is kept.",
+      hidden: "Storefront credit hidden", shown: "Storefront credit shown",
+      denied: "Your shop’s access changed. This setting could not be saved.", failed: "Could not confirm the change. Check the latest setting before trying again.",
     },
     promptpayDesc: "We generate the QR from this number. Money goes straight to your account.",
     promptpayLabel: "Phone number or national ID",

@@ -13,3 +13,4 @@ export * from "./order";
 export * from "./notification";
 export * from "./crm";
 export * from "./rollout";
+export * from "./shop-credit";
