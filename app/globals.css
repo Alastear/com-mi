@@ -206,6 +206,27 @@
   }
 }
 
+.print-signals { display: none; }
+.print-weave { transform-origin: 220px 151px; }
+.print-study * { transition-property: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .print-weave {
+    animation: print-fold 8s ease-in-out infinite alternate;
+  }
+  .print-spot { animation: print-register 6s ease-in-out infinite alternate; }
+  .print-signals { display: inline; }
+  .print-signals ellipse { animation: print-trace 6s linear infinite; }
+  .print-signals ellipse + ellipse { animation: print-trace 8s linear -3s infinite reverse; }
+  .print-study:has(input:checked) :is(.print-weave, .print-spot, .print-signals ellipse) {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes print-fold { to { transform: translate(3px, -2px) rotate(2deg); } }
+@keyframes print-register { to { transform: translate(-4px, 3px); } }
+@keyframes print-trace { to { stroke-dashoffset: -100; } }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

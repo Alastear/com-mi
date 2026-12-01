@@ -279,6 +279,7 @@ const th = {
   },
 
   index: {
+    pausePrint: "หยุดภาพเคลื่อนไหว",
     label: "สารบัญศิลปิน",
     title: "ค้นพบศิลปิน",
     accent: "ในสไตล์ที่ชอบ",
@@ -1208,12 +1209,20 @@ const th = {
   },
 
   analytics: {
-    desc: "ยอดเข้าชมหน้าร้าน อัตราการสั่งงาน และรายได้ย้อนหลัง",
-    lockDesc: "ดูยอดเข้าชมหน้าร้าน อัตราการสั่งงาน และรายได้ย้อนหลัง",
-    views: "ยอดเข้าชม",
-    requests: "คำขอ",
-    conversion: "อัตราการสั่ง",
-    shopViews: "ยอดเข้าชมหน้าร้าน",
+    title: "สถิติงานของร้าน",
+    desc: "ยังไม่ได้เปิดรายงานสถิติให้ร้านนี้ ดูงานปัจจุบันได้ที่หน้าภาพรวม",
+    range: "ช่วงเวลา", days: "{n} วัน", custom: "เลือกวันที่เอง", from: "ตั้งแต่วันที่", to: "ถึงวันที่", apply: "ดูรายงาน",
+    invalid: "เลือกวันเริ่มและวันสิ้นสุดที่ไม่เกินวันนี้ รวมกันไม่เกิน 90 วัน",
+    zone: "เวลาไทย (UTC+7)", requests: "คำขอใหม่", accepted: "รับงานแล้ว", completed: "งานที่จบ",
+    receipts: "ยอดรับที่ยืนยันแล้ว", noReceipts: "ยังไม่มียอดรับที่ยืนยัน",
+    open: "งานที่ยังไม่ปิด ณ ตอนนี้", returning: "ลูกค้าที่กลับมาจ้างซ้ำ",
+    trend: "คำขอใหม่รายวัน", daily: "ดูตารางรายวัน", date: "วันที่",
+    columns: { requests: "คำขอ", accepted: "รับงาน", completed: "จบงาน", receipts: "ยอดรับ" },
+    emptyShop: "เมื่อมีคำขอแรก สถิติของร้านจะแสดงที่นี่", emptyRange: "ไม่มีรายการที่บันทึกในช่วงที่เลือก",
+    partial: "ประวัติบางงานไม่ครบ จำนวนงานที่รับ งานที่จบ และลูกค้าซ้ำจึงนับได้เฉพาะที่มีวันที่ยืนยัน",
+    firstEvidence: "วันที่แรกที่มีหลักฐานรับหรือจบงาน: {date}",
+    definitions: "วิธีนับ", definitionsText: "คำขอใหม่นับตามวันสร้างออเดอร์ รวมงานจากใบเชิญ ลูกค้าซ้ำนับคนที่ร้านรับงานทั้งก่อนและในช่วงที่เลือก งานที่ยังไม่ปิดนับตั้งแต่รับงานจนถึงส่งมอบ ยอดรับยึดวันที่ชำระ แยกตามสกุลเงิน และปรับย้อนหลังเมื่อยกเลิกการยืนยัน",
+    error: "โหลดรายงานไม่สำเร็จ",
   },
 
   listings: {
@@ -1592,6 +1601,7 @@ const en: Dictionary = {
   },
 
   index: {
+    pausePrint: "Pause animation",
     label: "Artist index",
     title: "Find an artist.",
     accent: "Find your style.",
@@ -2456,12 +2466,20 @@ const en: Dictionary = {
   },
 
   analytics: {
-    desc: "Shop views, request conversion, and revenue over time",
-    lockDesc: "See shop views, request conversion, and revenue over time",
-    views: "Shop views",
-    requests: "Requests",
-    conversion: "Conversion",
-    shopViews: "Shop views",
+    title: "Order analytics",
+    desc: "Reports aren’t enabled for this shop. See your current work in Overview.",
+    range: "Date range", days: "{n} days", custom: "Choose dates", from: "Start date", to: "End date", apply: "View report",
+    invalid: "Choose up to 90 days, including the start and end dates. The end date cannot be in the future.",
+    zone: "Bangkok time (UTC+7)", requests: "New requests", accepted: "Orders accepted", completed: "Orders completed",
+    receipts: "Confirmed receipts", noReceipts: "No confirmed payments",
+    open: "Open commissions now", returning: "Returning clients",
+    trend: "New requests by day", daily: "View daily table", date: "Date",
+    columns: { requests: "Requests", accepted: "Accepted", completed: "Completed", receipts: "Receipts" },
+    emptyShop: "Your first request will appear here.", emptyRange: "No recorded activity in this period.",
+    partial: "Some order history is incomplete. Accepted orders, completions and returning clients count only dated records.",
+    firstEvidence: "Earliest recorded acceptance or completion: {date}",
+    definitions: "How this is counted", definitionsText: "Requests count orders on their creation date, including invitations. Returning clients had work accepted both before and during the period. Open commissions are accepted through delivered orders still awaiting closure. Receipts use the payment date, stay in their original currency, and change if confirmation is voided.",
+    error: "Could not load the report",
   },
 
   listings: {

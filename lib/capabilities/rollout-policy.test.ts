@@ -32,5 +32,7 @@ test("beta membership, revocation and pause apply independently of paid plans", 
 test("admin inputs require a reason, bounded version and supported state", () => {
   const valid = { kind: "release", capability: "crm", status: "paused", reason: "Incident review", version: 0 };
   assert.ok(RolloutInput.safeParse(valid).success);
+  assert.ok(RolloutInput.safeParse({ ...valid, capability: "analytics" }).success);
+  assert.equal(RolloutInput.safeParse({ ...valid, capability: "csv_export" }).success, false);
   for (const change of [{ status: "live" }, { status: "planned" }, { capability: "auctions" }, { reason: " " }, { version: -1 }, { version: 1.5 }]) assert.equal(RolloutInput.safeParse({ ...valid, ...change }).success, false);
 });

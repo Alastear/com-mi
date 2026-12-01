@@ -3,7 +3,9 @@ import type { CapabilityDefinition } from "./registry";
 import type { CapabilityContext } from "./policy";
 
 // Public launch is a code release, not an admin toggle. No live/planned reset here.
-const common = { capability: z.literal("crm"), version: z.number().int().min(0).max(2147483646), reason: z.string().trim().min(5).max(500) };
+export const PILOT_CAPABILITIES = ["crm", "analytics"] as const;
+export type PilotCapability = (typeof PILOT_CAPABILITIES)[number];
+const common = { capability: z.enum(PILOT_CAPABILITIES), version: z.number().int().min(0).max(2147483646), reason: z.string().trim().min(5).max(500) };
 export const RolloutInput = z.discriminatedUnion("kind", [
   z.object({ ...common, kind: z.literal("release"), status: z.enum(["internal", "beta", "paused"]) }),
   z.object({ ...common, kind: z.literal("cohort"), creatorPageId: z.string().min(1).max(150), cohort: z.enum(["internal", "beta", "revoked"]) }),

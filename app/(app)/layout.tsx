@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/app/app-shell";
 import { requireCreator } from "@/lib/auth-guard";
+import { ownAnalyticsScope } from "@/lib/analytics/queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   /**
@@ -11,9 +12,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    * (/onboarding อยู่นอกกลุ่ม (app) จึงไม่วนลูป)
    */
   const { user } = await requireCreator();
+  // A rollout-store outage must not block the rest of the workspace. The report handles its own errors.
+  const analyticsAvailable = Boolean(await ownAnalyticsScope().catch(() => null));
 
   return (
     <AppShell
+      analyticsAvailable={analyticsAvailable}
       user={{
         name: user.name,
         email: user.email,

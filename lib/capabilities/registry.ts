@@ -22,7 +22,7 @@ export const CAPABILITIES = {
   auctions: { roadmap: "AUC", implemented: false, status: "planned", entitlement: "auctions" },
   waitlist: { roadmap: "WTL", implemented: false, status: "planned", entitlement: "waitlist_broadcast" },
   crm: { roadmap: "CRM", implemented: true, status: "planned", entitlement: "crm" },
-  analytics: { roadmap: "ANL", implemented: false, status: "planned", entitlement: "analytics" },
+  analytics: { roadmap: "ANL", implemented: true, status: "planned", entitlement: "analytics" },
   csv_export: { roadmap: "EXP", implemented: false, status: "planned", entitlement: "export" },
 } as const satisfies Record<string, CapabilityDefinition>;
 
@@ -55,7 +55,7 @@ export const CAPABILITY_SURFACES = {
     waitlist: ["waitlist"], crm: ["crm"], analytics: ["analytics", "csv_export"],
   },
   proBullets: { notify: ["web_push", "discord"], auctions: ["auctions"], theme: ["themes"], analytics: ["analytics", "crm"] },
-  nav: { "/listings": ["listings", "auctions"], "/clients": ["crm"], "/analytics": ["analytics", "csv_export"] },
+  nav: { "/listings": ["listings", "auctions"], "/clients": ["crm"], "/analytics": ["analytics"] },
   settings: { theme: ["themes"], push: ["web_push"], discord: ["discord"] },
   marketing: { brief: ["custom_brief", "reference_uploads"], notify: ["web_push", "discord"], adopt: ["listings", "auctions"] },
 } as const satisfies Record<string, Record<string, CapabilityGroup>>;

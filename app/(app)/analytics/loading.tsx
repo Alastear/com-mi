@@ -6,8 +6,8 @@ export default function Loading() {
   return (
     <PageSkeleton width="max-w-5xl">
       <HeaderSkeleton />
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, i) => (
+      <div className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
           <Card key={i} className="gap-1 p-4">
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-8 w-16" />

@@ -14,7 +14,7 @@ const now = new Date("2026-10-04T00:00:00Z");
 const paidOnly = { betaFreePro: false, now };
 
 describe("release gates, separately from package upgrades", () => {
-  it("all thirteen unfinished capabilities reject reads and writes even for beta Pro", () => {
+  it("all thirteen public defaults deny access without a rollout, even for beta Pro", () => {
     assert.equal(Object.keys(CAPABILITIES).length, 13);
     for (const definition of Object.values(CAPABILITIES)) {
       for (const operation of ["write", "read_existing"] as const) {

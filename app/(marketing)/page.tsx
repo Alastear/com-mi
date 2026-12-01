@@ -22,15 +22,15 @@ export default async function HomePage() {
   const t = getDictionary(locale);
   return (
     <div className="page-width pb-12 sm:pb-20">
-      <section className="grid grid-cols-1 items-center gap-x-2 gap-y-5 pt-10 pb-9 min-[24rem]:grid-cols-[minmax(0,1fr)_26%] sm:gap-x-8 sm:py-14 md:grid-cols-[1.1fr_1fr] lg:gap-x-16 lg:py-16">
-        <div>
+      <section className="grid grid-cols-[minmax(0,1fr)_26%] items-center gap-x-2 gap-y-5 pt-10 pb-9 sm:gap-x-8 sm:py-14 md:grid-cols-[1.1fr_1fr] lg:gap-x-16 lg:py-16">
+        <div className="contents min-[24rem]:block">
           <p className="section-label">{t.index.label}</p>
-          <h1 className="index-title mt-4">
+          <h1 className="index-title col-span-2 row-start-2 min-[24rem]:mt-4">
             {t.index.title}<span className="block text-primary">{t.index.accent}</span>
           </h1>
         </div>
-        <PrintStudy className="hidden w-full min-[24rem]:block md:row-span-2" />
-        <div className="max-w-xl min-[24rem]:col-span-2 md:col-span-1">
+        <PrintStudy pauseLabel={t.index.pausePrint} className="col-start-2 row-start-1 w-full md:row-span-2" />
+        <div className="col-span-2 max-w-xl md:col-span-1">
           <p className="text-base text-muted-foreground">{t.index.intro}</p>
           <form action="/explore" role="search" className="mt-5 flex items-center gap-2 rounded-lg border border-input bg-card p-1.5 focus-within:border-primary">
             <Search className="ml-2 size-4 shrink-0 text-muted-foreground" aria-hidden />

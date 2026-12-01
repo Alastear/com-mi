@@ -44,7 +44,7 @@ export default async function AdminPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:py-8">
       <h1 className="text-xl font-semibold tracking-tight">{t.overview}</h1>
-      <Button asChild variant="outline" className="mt-4"><Link href={dynamicHref("/admin/rollouts")}>CRM rollout</Link></Button>
+      <Button asChild variant="outline" className="mt-4"><Link href={dynamicHref("/admin/rollouts")}>{locale === "th" ? "จัดการกลุ่มทดลอง" : "Manage feature pilots"}</Link></Button>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-4">
         {stats.map((s) => (

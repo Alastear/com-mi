@@ -44,10 +44,10 @@ import { shopUrlDisplay } from "@/lib/site";
 
 /**
  * สถานะจาก registry ใช้ร่วมทั้ง desktop/mobile — planned/internal/beta/paused
- * ยังอยู่ในกลุ่ม upcoming; เมื่อ live จึงย้ายเข้ากลุ่มจัดการร้าน
+ * อยู่ในกลุ่ม upcoming ยกเว้นเครื่องมือที่เปิดจริงให้ร้านนี้แล้ว
  * ป้ายไม่ใช่ permission gate: query/action ของฟีเจอร์จริงต้องตรวจฝั่ง server เสมอ
  */
-function useNavItems() {
+function useNavItems(analyticsAvailable: boolean) {
   const t = useDict();
   const { locale } = useLocale();
   return [
@@ -60,14 +60,14 @@ function useNavItems() {
     { href: "/portfolio", label: t.nav.portfolio, icon: Images },
     { href: "/files", label: locale === "th" ? "จัดการไฟล์" : "Files", icon: Images },
     { href: "/clients", label: t.nav.clients, icon: Users, ...capabilityPresentation(CAPABILITY_SURFACES.nav["/clients"]) },
-    { href: "/analytics", label: t.nav.analytics, icon: BarChart3, ...capabilityPresentation(CAPABILITY_SURFACES.nav["/analytics"]) },
+    { href: "/analytics", label: t.nav.analytics, icon: BarChart3, ...(analyticsAvailable ? { capabilities: CAPABILITY_SURFACES.nav["/analytics"] } : capabilityPresentation(CAPABILITY_SURFACES.nav["/analytics"])) },
     { href: "/settings", label: t.nav.settings, icon: Settings },
   ] as const;
 }
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+function NavList({ onNavigate, analyticsAvailable }: { onNavigate?: () => void; analyticsAvailable: boolean }) {
   const pathname = usePathname();
-  const items = useNavItems();
+  const items = useNavItems(analyticsAvailable);
   const t = useDict();
   const groups = [
     { title: t.redesign.workspace, items: items.filter((i) => ["/dashboard", "/orders", "/invites"].includes(i.href)) },
@@ -110,15 +110,17 @@ export type SessionUser = {
 export function AppShell({
   user,
   children,
+  analyticsAvailable,
 }: {
   user: SessionUser;
   children: React.ReactNode;
+  analyticsAvailable: boolean;
 }) {
   const t = useDict();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
-  const currentPage = useNavItems().find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const currentPage = useNavItems(analyticsAvailable).find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   /**
    * ⚠️ ป้ายแพ็กเกจต้องมาจากแพ็กเกจที่ใช้จริง ไม่ใช่ค่าที่เก็บใน DB
    * เดิมอ่าน `user.plan` ตรง ๆ ช่วงเบต้าทุกคนจึงเห็น "Free" + ปุ่มอัปเกรดทุกหน้า
@@ -143,7 +145,7 @@ export function AppShell({
         <div className="flex h-16 shrink-0 items-center border-b px-6">
           <Logo href="/dashboard" />
         </div>
-        <NavList />
+        <NavList analyticsAvailable={analyticsAvailable} />
 
         <div className="mt-auto p-3">
           <div className="border-t px-3 pt-3">
@@ -180,7 +182,7 @@ export function AppShell({
               <SheetTitle className="flex h-18 shrink-0 items-center px-6">
                 <Logo href="/dashboard" />
               </SheetTitle>
-              <NavList onNavigate={() => setMenuOpen(false)} />
+              <NavList analyticsAvailable={analyticsAvailable} onNavigate={() => setMenuOpen(false)} />
             </SheetContent>
           </Sheet>
 
