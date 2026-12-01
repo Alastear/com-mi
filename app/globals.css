@@ -115,9 +115,8 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --print-paper: #eeeee6;
-  --print-ink: #344bc1;
-  --print-spot: #eb976f;
+  --ribbon-start: #087e8d;
+  --ribbon-end: #9652be;
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -149,9 +148,8 @@
   --chart-3: oklch(0.735 0.155 155);
   --chart-4: oklch(0.79 0.145 75);
   --chart-5: oklch(0.7 0.16 15);
-  --print-paper: #282c30;
-  --print-ink: #a9b7ff;
-  --print-spot: #dc956f;
+  --ribbon-start: #61d7ce;
+  --ribbon-end: #cc9aff;
 }
 
 @media (min-width: 64rem) {
@@ -205,27 +203,6 @@
     scrollbar-width: none;
   }
 }
-
-.print-signals { display: none; }
-.print-weave { transform-origin: 220px 151px; }
-.print-study * { transition-property: none; }
-
-@media screen and (prefers-reduced-motion: no-preference) {
-  .print-weave {
-    animation: print-fold 8s ease-in-out infinite alternate;
-  }
-  .print-spot { animation: print-register 6s ease-in-out infinite alternate; }
-  .print-signals { display: inline; }
-  .print-signals ellipse { animation: print-trace 6s linear infinite; }
-  .print-signals ellipse + ellipse { animation: print-trace 8s linear -3s infinite reverse; }
-  .print-study:has(input:checked) :is(.print-weave, .print-spot, .print-signals ellipse) {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes print-fold { to { transform: translate(3px, -2px) rotate(2deg); } }
-@keyframes print-register { to { transform: translate(-4px, 3px); } }
-@keyframes print-trace { to { stroke-dashoffset: -100; } }
 
 @media (prefers-reduced-motion: reduce) {
   *,

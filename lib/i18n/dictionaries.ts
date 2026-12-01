@@ -279,7 +279,7 @@ const th = {
   },
 
   index: {
-    pausePrint: "หยุดภาพเคลื่อนไหว",
+    pauseAnimation: "หยุดแอนิเมชันชั่วคราว",
     label: "สารบัญศิลปิน",
     title: "ค้นพบศิลปิน",
     accent: "ในสไตล์ที่ชอบ",
@@ -1601,7 +1601,7 @@ const en: Dictionary = {
   },
 
   index: {
-    pausePrint: "Pause animation",
+    pauseAnimation: "Pause animation",
     label: "Artist index",
     title: "Find an artist.",
     accent: "Find your style.",

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Box, Film, Layers2, PenTool, Search } from "lucide-react";
 import { ArtistDirectory } from "@/components/artist-directory";
-import { PrintStudy } from "@/components/print-study";
+import { KineticRibbon } from "@/components/kinetic-ribbon";
 import { Button } from "@/components/ui/button";
 import { getLocale } from "@/lib/i18n/server";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -22,14 +22,14 @@ export default async function HomePage() {
   const t = getDictionary(locale);
   return (
     <div className="page-width pb-12 sm:pb-20">
-      <section className="grid grid-cols-[minmax(0,1fr)_26%] items-center gap-x-2 gap-y-5 pt-10 pb-9 sm:gap-x-8 sm:py-14 md:grid-cols-[1.1fr_1fr] lg:gap-x-16 lg:py-16">
-        <div className="contents min-[24rem]:block">
+      <section className="grid grid-cols-[minmax(0,1fr)_40%] items-center gap-x-3 gap-y-3 pt-5 pb-9 sm:grid-cols-[1.1fr_1fr] sm:gap-x-8 sm:gap-y-5 sm:py-14 lg:gap-x-16 lg:py-16">
+        <div className="contents sm:block">
           <p className="section-label">{t.index.label}</p>
-          <h1 className="index-title col-span-2 row-start-2 min-[24rem]:mt-4">
+          <h1 className="index-title col-span-2 row-start-2 sm:mt-4">
             {t.index.title}<span className="block text-primary">{t.index.accent}</span>
           </h1>
         </div>
-        <PrintStudy pauseLabel={t.index.pausePrint} className="col-start-2 row-start-1 w-full md:row-span-2" />
+        <KineticRibbon pauseLabel={t.index.pauseAnimation} className="col-start-2 row-start-1 w-full md:row-span-2" />
         <div className="col-span-2 max-w-xl md:col-span-1">
           <p className="text-base text-muted-foreground">{t.index.intro}</p>
           <form action="/explore" role="search" className="mt-5 flex items-center gap-2 rounded-lg border border-input bg-card p-1.5 focus-within:border-primary">
