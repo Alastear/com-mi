@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { UserAvatar } from "@/components/user-avatar";
 import { requireCreator } from "@/lib/auth-guard";
+import { OrderReferences } from "@/components/app/order-references";
 import { getLiveQuote, getOrderForCreator } from "@/lib/queries/orders";
 import { markThreadRead } from "@/lib/orders/actions";
 import { toThreadEntries } from "@/lib/orders/thread";
@@ -175,6 +176,7 @@ export default async function OrderPage({ params }: Props) {
               </dl>
             </Card>
           ) : null}
+          <OrderReferences orderId={order.id} />
         </div>
 
         <aside className="space-y-4">

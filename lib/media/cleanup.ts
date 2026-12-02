@@ -11,6 +11,7 @@ import {
   referencedPaths,
 } from "./cleanup-rules";
 import { dueOrphanSql, mediaReferencedSql, relinkReferencedOrphansSql } from "./references";
+import { sweepReferences } from "@/lib/references/server";
 
 /**
  * เก็บกวาดไฟล์ที่ไม่มีใครใช้แล้ว
@@ -35,6 +36,7 @@ import { dueOrphanSql, mediaReferencedSql, relinkReferencedOrphansSql } from "./
  */
 
 export type CleanupReport = {
+  referencesCleared: number;
   orphanRowsDeleted: number;
   intentsCleared: number;
   abandonedUploadsDeleted: number;
@@ -57,6 +59,7 @@ export async function cleanupMedia(
   const cutoff = new Date(now - GRACE_MS);
 
   const report: CleanupReport = {
+    referencesCleared: 0,
     orphanRowsDeleted: 0,
     intentsCleared: 0,
     abandonedUploadsDeleted: 0,
@@ -70,6 +73,8 @@ export async function cleanupMedia(
   };
 
   const db = getDb();
+  try { report.referencesCleared = await sweepReferences(dryRun); }
+  catch { report.errors.push("Private reference cleanup incomplete; retry retained receipts"); }
 
   /* ── 1. แถวที่ค้างเป็น orphan เกินเวลาผ่อนผัน ─────────────────────── */
 

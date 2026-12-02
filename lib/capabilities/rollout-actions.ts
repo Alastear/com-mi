@@ -7,6 +7,7 @@ import { newId } from "@/lib/db/id";
 import { RolloutInput } from "./rollout-policy";
 import { rolloutMutationSql } from "./rollout-sql";
 import { briefStorageReadySql } from "@/lib/briefs/sql";
+import { referenceStoreReady } from "@/lib/references/server";
 
 export async function updateRollout(input: unknown) {
   const session = await requireAdmin();
@@ -14,6 +15,8 @@ export async function updateRollout(input: unknown) {
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const v = parsed.data;
   const db = getDb();
+  if (v.capability === "reference_uploads" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
+    && !await referenceStoreReady()) return { ok: false, error: "reference_store" } as const;
   if (v.capability === "custom_brief" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")) {
     if (!(await db.execute<{ ready: boolean }>(briefStorageReadySql)).rows[0]?.ready) return { ok: false, error: "brief_store" } as const;
   }
@@ -29,6 +32,8 @@ export async function updateRollout(input: unknown) {
     revalidatePath("/(public)/[handle]", v.capability === "themes" ? "layout" : "page");
   } else if (v.capability === "custom_brief") {
     revalidatePath("/(app)/services/[id]", "page");
+    revalidatePath("/(public)/[handle]/s/[slug]", "page");
+  } else if (v.capability === "reference_uploads") {
     revalidatePath("/(public)/[handle]/s/[slug]", "page");
   } else {
     revalidatePath(v.capability === "crm" ? "/clients" : "/analytics", "layout");

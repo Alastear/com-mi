@@ -1,5 +1,6 @@
 import type { Locale } from "./config";
 import { briefFormsEn, briefFormsTh } from "./brief-forms";
+import { referencesEn, referencesTh } from "./references";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -912,6 +913,7 @@ const th = {
   },
 
   forms: briefFormsTh,
+  references: referencesTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -2210,6 +2212,7 @@ const en: Dictionary = {
   },
 
   forms: briefFormsEn,
+  references: referencesEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",

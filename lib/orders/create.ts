@@ -15,6 +15,9 @@ import { isStaleBriefSnapshot } from "@/lib/briefs/sql";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/server";
 import { LOCALES } from "@/lib/i18n/config";
+import { ReferenceIds } from "@/lib/references/rules";
+import { referenceStoreReady } from "@/lib/references/server";
+import { isReferenceConflict, previouslySentSql } from "@/lib/references/sql";
 
 /**
  * สร้างออเดอร์จากฟอร์มบรีฟ
@@ -32,6 +35,7 @@ const CreateOrderSchema = z.object({
     .array(z.object({ optionId: z.string().max(60), quantity: z.number().int().min(0).max(99) }))
     .max(30),
   answers: WireAnswers,
+  referenceIds: ReferenceIds.optional(),
   // Old clients can only submit the original four fields; this never selects a stored version by client ID.
   formVersionId: z.string().min(1).max(64).default(LEGACY_VERSION),
   // Another tab may change the language cookie. Freeze labels in the language of the displayed form.
@@ -57,6 +61,7 @@ export type CreateOrderResult =
   | { ok: true; code: string }
   | { ok: false; error: "brief_changed"; brief: PublicBrief }
   | { ok: false; error: "brief_invalid"; issues: Record<string, FieldIssue> }
+  | { ok: false; error: "references_sent"; code: string }
   | {
       ok: false;
       error:
@@ -67,6 +72,7 @@ export type CreateOrderResult =
         | "own_shop"
         | "creator_full"
         | "rate_limited"
+        | "references_changed"
         /** ราคาหรือมัดจำบนเมนูเปลี่ยนไปจากที่ลูกค้าเห็นบนฟอร์ม — ไม่ได้สร้างออเดอร์ */
         | "changed";
       retryAfterSeconds?: number;
@@ -164,6 +170,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const brief = await loadBrief();
   const checked = checkSubmission(brief.shown, v.formVersionId, v.answers);
   if (!checked.ok) return checked;
+  const refs = v.referenceIds ?? [];
+  if (refs.length && !await referenceStoreReady()) return { ok:false, error:"references_changed" };
   const created = await insertNewOrder({
     page,
     owner,
@@ -172,13 +180,17 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     actorUserId: session.user.id,
     quote: { ...quote, depositCents },
     brief, answers: checked.rows,
+    referenceClaim: refs.length ? { ids:refs, sessionId:session.session.id } : undefined,
     isPublicInQueue: v.isPublicInQueue,
   }).catch(async (err: unknown) => {
+    if (refs.length && isReferenceConflict(err)) {
+      const [sent] = (await db.execute<{code:string}>(previouslySentSql(service.id,refs,{userId:session.user.id,sessionId:session.session.id}))).rows;
+      return sent ? {ok:false,error:"references_sent",code:sent.code} as const : {ok:false,error:"references_changed"} as const;
+    }
     if (!isStaleBriefSnapshot(err)) throw err;
     return { ok: false, error: "brief_changed", brief: (await loadBrief()).shown } as const;
   });
-  if (!created.ok && created.error === "brief_changed") return created;
-  if (!created.ok) return { ok: false, error: created.error };
+  if (!created.ok) return created;
 
   // ออเดอร์ใหม่คือแจ้งเตือนที่สำคัญที่สุดสำหรับครีเอเตอร์ — คือรายได้ที่เพิ่งเข้ามา
   await notify({

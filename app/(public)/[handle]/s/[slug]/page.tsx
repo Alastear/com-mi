@@ -21,6 +21,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { shareMetadata } from "@/lib/shop/share-metadata";
 import { readOrderBrief } from "@/lib/briefs/server";
+import { referenceIntake } from "@/lib/references/server";
 
 type Props = { params: Promise<{ handle: string; slug: string }> };
 
@@ -60,7 +61,10 @@ export default async function ServicePage({ params }: Props) {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const gate = assertCanAcceptNewOrder({ page: shop, owner: shop.owner, clientUserId: session?.user.id });
-  const brief = gate.ok ? await readOrderBrief(shop.userId, shop.id, service.id, t).then(v => v.shown).catch(() => null) : null;
+  const [brief,references] = gate.ok ? await Promise.all([
+    readOrderBrief(shop.userId, shop.id, service.id, t).then(v => v.shown).catch(() => null),
+    referenceIntake(service.id).catch(() => ({enabled:false,files:[]})),
+  ]) : [null,{enabled:false,files:[]}];
   const cover = service.cover?.url ?? (service.tiers.length === 1 ? service.tiers[0].preview?.url : null);
   const minimum = service.basePriceCents + (service.tiers.length ? Math.min(...service.tiers.map((tier) => tier.priceDeltaCents)) : 0);
 
@@ -100,7 +104,7 @@ export default async function ServicePage({ params }: Props) {
 
       <div className="page-width pb-8 lg:pb-12">
         <Separator className="mb-10" />
-        {gate.ok ? brief ? <ServiceOrderFlow key={service.id} service={service} initialBrief={brief} shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
+        {gate.ok ? brief ? <ServiceOrderFlow key={`${service.id}:${session?.user.id ?? "guest"}`} service={service} initialBrief={brief} initialReferences={references} shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
           <p role="status">{t.forms.briefUnavailable}</p> :
           <div className="flex flex-wrap items-center gap-3">
             {gate.error === "own_shop" ? <Button asChild><Link href={dynamicHref(`/services/${service.id}`)}>{t.studio.editService}</Link></Button> :

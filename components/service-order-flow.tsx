@@ -8,6 +8,10 @@ import { ArtImage } from "@/components/art-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BriefQuestions } from "@/components/brief-questions";
+import { BriefReferenceInput } from "@/components/brief-reference-input";
+import { ReferenceList } from "@/components/reference-list";
+import { reloadReferences } from "@/lib/references/actions";
+import type { ReferenceIntake } from "@/lib/references/server";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -32,11 +36,13 @@ export function ServiceOrderFlow({
   shop,
   signedIn,
   initialBrief,
+  initialReferences,
 }: {
   service: ShopService;
   shop: Pick<Shop, "currency" | "tos"> & { owner: Pick<Shop["owner"], "handle"> };
   signedIn: boolean;
   initialBrief: PublicBrief;
+  initialReferences: ReferenceIntake;
 }) {
   const { t, locale } = useLocale();
 
@@ -51,6 +57,9 @@ export function ServiceOrderFlow({
   const [options, setOptions] = useState<Record<string, number>>({});
   // Pin what this client actually saw. A revalidated page must not silently confirm a newer version.
   const [form, setForm] = useState(initialBrief);
+  const [references, setReferences] = useState(initialReferences);
+  const [referenceReview,setReferenceReview] = useState(false);
+  const [referenceBlocked,setReferenceBlocked] = useState(false);
   const [brief, setBrief] = useState<Answers>({});
   const [review, setReview] = useState<ReturnType<typeof reconcileBrief>["changes"] | null>(null);
   const [showIssues, setShowIssues] = useState(false);
@@ -169,6 +178,7 @@ export function ServiceOrderFlow({
         brief?: Answers;
         form?: PublicBrief;
         hideFromQueue?: boolean;
+        returnToBrief?: boolean;
       };
       if (d.tierId) setTierId(d.tierId);
       if (d.options) setOptions(d.options);
@@ -183,7 +193,7 @@ export function ServiceOrderFlow({
         const changed = previous.versionId !== initialBrief.versionId;
         setBrief(kept);
         if (changed) setReview(changes);
-        setStep(!changed && validateAnswers(initialBrief, answerEntries(kept)).valid ? 2 : 1);
+        setStep(!d.returnToBrief && !changed && validateAnswers(initialBrief, answerEntries(kept)).valid ? 2 : 1);
         toast.info(t.order.draftRestored);
       }
     } catch {
@@ -193,25 +203,25 @@ export function ServiceOrderFlow({
   }, [draftKey, t, initialBrief]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  function saveDraft() {
+  function saveDraft(returnToBrief: boolean) {
     try {
       localStorage.setItem(
         draftKey,
-        JSON.stringify({ tierId: tier?.id, options, brief, form, hideFromQueue }),
+        JSON.stringify({ tierId: tier?.id, options, brief, form, hideFromQueue, returnToBrief }),
       );
     } catch {
       // โหมดส่วนตัวบางเบราว์เซอร์เขียนไม่ได้ — ปล่อยผ่าน ไม่ใช่เรื่องคอขาดบาดตาย
     }
   }
 
-  function signInWithDraft() {
-    saveDraft();
+  function signInWithDraft(returnToBrief = false) {
+    saveDraft(returnToBrief);
     router.push(dynamicHref(`/sign-in?next=${encodeURIComponent(pathname)}`));
   }
 
   function submit() {
     if (!signedIn) return signInWithDraft();
-    if (!checked.valid || !tosAccepted) return;
+    if (!checked.valid || !tosAccepted || referenceBlocked) return;
     startSubmit(async () => {
       const res = await createOrder({
         handle: shop.owner.handle ?? "",
@@ -223,6 +233,7 @@ export function ServiceOrderFlow({
         formVersionId: form.versionId,
         briefLocale: locale,
         answers: entries,
+        referenceIds: references.files.map(f => f.id),
         acceptTos: true,
         expectedTerms: terms,
         isPublicInQueue: !hideFromQueue,
@@ -232,9 +243,10 @@ export function ServiceOrderFlow({
       }).catch(() => null);
       if (!res) { toast.error(t.orderError.generic); return; }
 
-      if (res.ok) {
+      if (res.ok || res.error === "references_sent") {
         try { localStorage.removeItem(draftKey); } catch { /* Storage is optional. */ }
-        toast.success(t.order.sent, { description: t.order.sentHint });
+        if (res.ok) toast.success(t.order.sent, { description: t.order.sentHint });
+        else toast.info(t.references.alreadySent);
         router.push(dynamicHref(`/my/requests/${res.code}`));
         return;
       }
@@ -257,6 +269,11 @@ export function ServiceOrderFlow({
         return;
       }
       if (res.error === "brief_invalid") { setShowIssues(true); goTo(1); return; }
+      if (res.error === "references_changed") {
+        setAcceptedTerms(null); setReferenceReview(true);
+        try { setReferences(await reloadReferences(service.id)); } catch { toast.error(t.orderError.generic); }
+        goTo(1); return;
+      }
 
       if (res.error === "unauthenticated") {
         toast.info(t.orderError.signInFirst);
@@ -293,7 +310,7 @@ export function ServiceOrderFlow({
               <button
                 type="button"
                 onClick={() => i < step && goTo(i as Step)}
-                disabled={i > step}
+                 disabled={i > step || referenceBlocked || pending}
                 aria-current={i === step ? "step" : undefined}
                 className={cn(
                   "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-2.5 py-2 transition-colors",
@@ -441,6 +458,11 @@ export function ServiceOrderFlow({
                 </li>)}</ul></div>}
               <BriefQuestions form={form} answers={brief} issues={showIssues ? checked.issues : {}}
                 onChange={(id, value) => setBrief(prev => ({ ...prev, [id]: value }))} />
+              {referenceReview && <p role="status" className="rounded-lg border p-3 text-sm">{t.references.review} {!references.enabled && t.references.errors.unavailable}</p>}
+              {references.enabled && <BriefReferenceInput serviceId={service.id} files={references.files} signedIn={signedIn}
+                signIn={() => signInWithDraft(true)} onBlockedChange={setReferenceBlocked}
+                onFile={file => setReferences(r => r.files.some(f => f.id === file.id) ? r : {...r, files:[...r.files,file]})}
+                onRemove={id => setReferences(r => ({...r,files:r.files.filter(f => f.id !== id)}))} />}
             </div>
           )}
 
@@ -469,6 +491,8 @@ export function ServiceOrderFlow({
                   ))}
                 </dl>
                 {!checked.rows.length && <p className="text-sm text-muted-foreground">{t.forms.emptyAnswers}</p>}
+                {references.files.length > 0 && <><p className="text-sm font-medium">{t.references.title}</p>
+                  <ReferenceList files={references.files} labels={t.references} /></>}
               </Card>
 
               {shop.tos.length > 0 && <Card className="gap-3 p-4">
@@ -519,7 +543,7 @@ export function ServiceOrderFlow({
         {/* ปุ่มเดินหน้า/ถอยหลัง */}
         <div className="mt-8 flex items-center gap-3">
           {step > firstStep && (
-            <Button variant="outline" onClick={() => goTo((step - 1) as Step)}>
+            <Button variant="outline" disabled={referenceBlocked || pending} onClick={() => goTo((step - 1) as Step)}>
               <ArrowLeft className="size-4" />
               {t.common.back}
             </Button>
@@ -527,6 +551,7 @@ export function ServiceOrderFlow({
           {step < 2 ? (
             <Button
               className="ml-auto"
+              disabled={referenceBlocked}
               onClick={() => {
                 if (step === 1 && !checked.valid) {
                   setShowIssues(true); document.getElementById(Object.keys(checked.issues)[0])?.focus(); return;

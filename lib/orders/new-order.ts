@@ -8,6 +8,7 @@ import { generateOrderCode } from "./code";
 import type { PriceLine } from "./pricing";
 import type { OrderBrief } from "@/lib/briefs/server";
 import { insertBriefSnapshotSql } from "@/lib/briefs/sql";
+import { claimReferencesSql, lockBuyerSql } from "@/lib/references/sql";
 
 /**
  * ออเดอร์ใหม่เกิดขึ้นได้ที่นี่ที่เดียว
@@ -91,6 +92,7 @@ export async function insertNewOrder(input: {
   };
   answers?: NewOrderAnswer[];
   brief?: OrderBrief;
+  referenceClaim?: { ids: string[]; sessionId: string };
   isPublicInQueue: boolean;
   /** ใครเป็นคนทำให้ออเดอร์นี้เกิด — ขึ้นบน timeline เป็น event แรก */
   actorUserId: string;
@@ -206,7 +208,10 @@ export async function insertNewOrder(input: {
             sortOrder: i,
           })),
         )] : [];
-      await db.batch([insertOrder, insertItems, ...snapshot, ...insertAnswers, insertEvent]);
+      const claim = input.referenceClaim;
+      const references = claim ? [db.execute(lockBuyerSql(input.clientUserId)),
+        db.execute(claimReferencesSql(orderId, service.id, claim.ids, {userId:input.clientUserId, sessionId:claim.sessionId}))] : [];
+      await db.batch([insertOrder, insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent]);
       return { ok: true, orderId, code };
     } catch (err) {
       if (attempt === 0 && isUniqueViolation(err, "order_code_unique")) continue;

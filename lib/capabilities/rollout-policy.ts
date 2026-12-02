@@ -3,7 +3,7 @@ import { CAPABILITIES, type CapabilityDefinition, type CapabilityId } from "./re
 import type { CapabilityContext } from "./policy";
 
 // Public launch is a code release, not an admin toggle. No live/planned reset here.
-export const PILOT_CAPABILITIES = ["crm", "analytics", "csv_export", "themes", "hide_badge", "custom_brief"] as const;
+export const PILOT_CAPABILITIES = ["crm", "analytics", "csv_export", "themes", "hide_badge", "custom_brief", "reference_uploads"] as const;
 export type PilotCapability = (typeof PILOT_CAPABILITIES)[number];
 const common = { capability: z.enum(PILOT_CAPABILITIES), version: z.number().int().min(0).max(2147483646), reason: z.string().trim().min(5).max(500) };
 export const RolloutInput = z.discriminatedUnion("kind", [

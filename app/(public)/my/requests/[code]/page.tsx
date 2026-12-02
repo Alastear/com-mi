@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { requireSession } from "@/lib/auth-guard";
+import { OrderReferences } from "@/components/app/order-references";
 import { getLiveQuote, getOrderForClient } from "@/lib/queries/orders";
 import { markThreadRead } from "@/lib/orders/actions";
 import { toThreadEntries } from "@/lib/orders/thread";
@@ -223,6 +224,7 @@ export default async function ClientRequestPage({ params }: Props) {
           </dl>
         </Card>
       ) : null}
+      <div className="empty:hidden mt-4"><OrderReferences orderId={order.id} /></div>
 
       {/*
         เธรดกับปุ่มเป็นคอมโพเนนต์เดียวกับฝั่งครีเอเตอร์ ต่างกันแค่ `actor`

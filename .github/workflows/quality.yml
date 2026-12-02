@@ -23,6 +23,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Check reference uploads with concurrent PostgreSQL sessions
+        run: pg_virtualenv -t -o cluster_name=ref-regression pnpm exec tsx scripts/check-reference-concurrency.mts
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build

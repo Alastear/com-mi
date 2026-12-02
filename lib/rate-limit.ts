@@ -109,6 +109,7 @@ export const LIMITS = {
    * — เพดานนี้ไม่ขวางคนจัดร้านจริง แต่กันสคริปต์ที่ขอ URL วนไม่หยุด
    */
   mediaUpload: { limit: 100, windowSeconds: 3600 },
+  referenceUpload: { limit: 40, windowSeconds: 3600 },
   /**
    * ขอรหัส OTP: 5 ครั้งต่อชั่วโมง **ต่ออีเมล**
    *

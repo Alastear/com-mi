@@ -1,0 +1,36 @@
+export const referencesTh = {
+  title: "รูปอ้างอิงส่วนตัว", optional: "แนบได้ถ้าต้องการ", choose: "เลือกรูปอ้างอิง", remove: "เอาออก", download: "ดาวน์โหลด",
+  privacy: "ก่อนส่ง มีเพียงคุณที่เปิดรูปได้ เมื่อส่งแล้ว ศิลปินเจ้าของงานจะเปิดได้ด้วย",
+  limits: "JPEG, PNG หรือ WebP สูงสุด 5 รูป รูปละไม่เกิน 10 MiB ระบบจะย่อรูปก่อนแนบ",
+  retention: "รูปในร่างเก็บไว้ 24 ชั่วโมง รูปที่ส่งแล้วเก็บถึง 30 วันหลังปิดงาน ใช้พื้นที่รูปอ้างอิงของคุณ 100 MiB ต่อบัญชี",
+  signInToAttach: "เข้าสู่ระบบเพื่อแนบรูป", busy: "กำลังเตรียมและแนบรูป…", count: "แนบแล้ว {n}/5 รูป",
+  retryFile: "ลองแนบอีกครั้ง", skipFile: "ข้ามรูปนี้", review: "ตรวจรูปอ้างอิงอีกครั้งก่อนส่ง คำตอบบรีฟยังอยู่",
+  alreadySent: "รูปชุดนี้ถูกส่งพร้อมคำขอแล้ว เปิดคำขอเดิมให้แล้ว", expiredOn: "ดาวน์โหลดได้ถึง {date}",
+  orderHint: "เฉพาะคุณและคู่สัญญาเปิดได้ รูปจะหมดอายุ 30 วันหลังปิดงาน",
+  storeNeeded: "ลง migration 0032 ในฐานข้อมูลของสภาพแวดล้อมนี้ก่อนเปิดให้ทดลองรูปอ้างอิง",
+  errors: {
+    unavailable: "เมนูนี้ยังไม่รับรูปอ้างอิง คุณยังส่งบรีฟเป็นข้อความได้", signIn: "กรุณาเข้าสู่ระบบอีกครั้งเพื่อแนบรูป",
+    invalidImage: "อ่านรูปนี้ไม่ได้ กรุณาเลือกไฟล์ภาพ JPEG, PNG หรือ WebP", tooLarge: "รูปใหญ่เกินไป กรุณาย่อรูปหรือเลือกไฟล์ไม่เกิน 10 MiB",
+    limit: "แนบได้ไม่เกิน 5 รูปต่อบรีฟ เอารูปเดิมออกก่อนเพิ่มรูปใหม่", quota: "พื้นที่รูปอ้างอิง 100 MiB ของคุณเต็ม พื้นที่จะคืนเมื่อระบบเก็บกวาดรูปที่เอาออกหรือหมดอายุ",
+    retry: "ยังยืนยันการแนบรูปไม่ได้ ลองอีกครั้งโดยไม่ต้องเลือกรูปใหม่", rate: "แนบรูปถี่เกินไป กรุณาลองใหม่ภายหลัง",
+    changed: "รายการรูปเปลี่ยนหรือหมดอายุแล้ว",
+  },
+};
+export const referencesEn = {
+  title: "Private reference images", optional: "Optional", choose: "Choose reference images", remove: "Remove", download: "Download",
+  privacy: "Only you can open draft images. Once you send your request, the artist can open them too.",
+  limits: "Up to 5 JPEG, PNG or WebP images, 10 MiB each. Images are resized before upload.",
+  retention: "Draft images last 24 hours. Submitted images last until 30 days after the order closes. Your reference storage is 100 MiB per account.",
+  signInToAttach: "Sign in to attach images", busy: "Preparing and attaching images…", count: "{n}/5 images attached",
+  retryFile: "Retry attachment", skipFile: "Skip this image", review: "Review your reference images before sending. Your brief answers are still here.",
+  alreadySent: "These images were already submitted. Opening the original request.", expiredOn: "Download until {date}",
+  orderHint: "Only you and the other party can open these files. Images expire 30 days after the order closes.",
+  storeNeeded: "Apply migration 0032 to this environment’s database before enabling private reference images.",
+  errors: {
+    unavailable: "This service isn’t accepting images. You can still send a text brief.", signIn: "Sign in again to attach images.",
+    invalidImage: "We couldn’t read this image. Choose a JPEG, PNG or WebP file.", tooLarge: "This image is too large. Resize it or choose a file up to 10 MiB.",
+    limit: "You can attach up to 5 images per brief. Remove one before adding another.", quota: "Your 100 MiB reference storage is full. Space is freed when removed or expired images are cleaned up.",
+    retry: "We couldn’t confirm this upload. Retry without selecting the image again.", rate: "Too many uploads. Try again later.",
+    changed: "The attachment list changed or an image expired.",
+  },
+};

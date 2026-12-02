@@ -72,6 +72,20 @@ export function publicUrl(key: string): string {
   return publicUrlFor(env("R2_PUBLIC_BASE_URL"), key);
 }
 
+/** The browser never gets a write URL or chooses the key. A retry may only observe
+ * the same immutable pixels: the upload reservation is bound to their SHA-256. */
+export async function putPrivateReference(key: string, pixels: Uint8Array) {
+  const { client, bucket } = store("private");
+  try {
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: pixels,
+      ContentLength: pixels.byteLength, ContentType: "image/webp", CacheControl: "private, no-store", IfNoneMatch: "*" }),
+    { abortSignal: AbortSignal.timeout(18_000) });
+  } catch (err) {
+    if (err instanceof S3ServiceException && err.$metadata.httpStatusCode === 412) return;
+    throw err;
+  }
+}
+
 /** รูปทุกไฟล์มี key ไม่ซ้ำและไม่เคยถูกเขียนทับ — ให้ CDN กับเบราว์เซอร์จำไว้ได้ตลอด */
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
