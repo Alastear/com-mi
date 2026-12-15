@@ -1,0 +1,146 @@
+import { sql } from "drizzle-orm";
+import { newId } from "@/lib/db/id";
+import { MAX_ATTEMPTS, MAX_REQUEUES, type Mode, type Outcome } from "./policy";
+
+export const outboxReadySql = sql`select to_regclass('public.domain_event') is not null
+  and to_regclass('public.notification_delivery') is not null and to_regclass('public.notification_preference') is not null
+  and to_regclass('public.notification_worker') is not null and to_regclass('public.notification_retry_audit') is not null as ready`;
+
+export type Viewer = { userId: string; sessionId: string };
+export type Preferences = { in_app: boolean; email: boolean; version: number };
+function live(v: Viewer, admin = false) {
+  return sql`exists(select 1 from session ss join "user" a on a.id=ss.user_id
+    where ss.id=${v.sessionId} and a.id=${v.userId} and ss.expires_at > statement_timestamp() and a.suspended_at is null
+      ${admin ? sql`and a.role='admin'` : sql``})`;
+}
+
+const routing = sql`
+  join "user" u on u.id=p.user_id
+  left join capability_rollout r on r.capability='notification_outbox'
+  left join capability_cohort c on c.capability='notification_outbox' and c.creator_page_id=p.id
+  left join notification_preference pref on pref.user_id=u.id and pref.kind='order_created'`;
+function active(mode: Mode | null) {
+  return sql`(${mode !== null} and not p.is_demo and p.suspended_at is null and u.suspended_at is null
+    and ((r.status='beta' and c.cohort='beta') or (${mode === "sandbox"} and r.status in ('internal','beta') and c.cohort='internal')))`;
+}
+// Re-read the same identity at dispatch. A changed address, consent or pilot generation never inherits old mail.
+const audience = sql`encode(sha256(convert_to(jsonb_build_array(u.id,u.email,coalesce(pref.email_version,0),
+  p.id,r.version,c.version)::text,'UTF8')),'hex')`;
+
+export function preferenceSql(v: Viewer, mode: Mode) {
+  return sql`select coalesce(pref.in_app,true) as in_app,coalesce(pref.email,true) as email,coalesce(pref.version,0) as version
+    from creator_page p ${routing} where p.user_id=${v.userId} and ${live(v)} and ${active(mode)}`;
+}
+
+export function savePreferenceSql(v: Viewer, mode: Mode, value: Preferences) {
+  return sql`insert into notification_preference as prev(user_id,kind,in_app,email,email_version)
+    select ${v.userId},'order_created',${value.in_app},${value.email},${value.email ? 0 : 1}
+    from (${preferenceSql(v, mode)}) current_pref where current_pref.version=${value.version}
+    on conflict (user_id,kind) do update set in_app=excluded.in_app,email=excluded.email,version=prev.version+1,
+      email_version=prev.email_version+(prev.email<>excluded.email)::int
+    where prev.version=${value.version} returning in_app,email,version`;
+}
+
+export type Receipt = { managed: boolean; queued: string | null };
+/** Final statement in the order batch. Only the winning event can insert the bell and channel receipts.
+ * Previously enrolled shops keep their bell preference during a pause; never bypass an opt-out via notify(). */
+export function enqueueOrderSql(orderId: string, mode: Mode | null) {
+  const event = newId("evt"), bell = newId("ntf"), mail = newId("dlv");
+  return sql`with target as (
+    select o.id,o.code,o.client_user_id,u.id as recipient,case when u.locale='en' then 'en' else 'th' end as locale,
+      coalesce(pref.in_app,true) and u.suspended_at is null and p.suspended_at is null as in_app,
+      coalesce(pref.email,true) and u.email_verified and ${active(mode)} as email,${audience} as audience
+    from "order" o join creator_page p on p.id=o.creator_page_id ${routing}
+    where o.id=${orderId} and o.client_user_id<>p.user_id and (c.creator_page_id is not null or pref.user_id is not null)
+  ), recorded as (
+    insert into domain_event(id,kind,order_id,version)
+    select ${event},'order_created',id,1 from target
+    on conflict (order_id,kind,version) do nothing returning id
+  ), bell as (
+    insert into notification(id,user_id,type,data,url,entity_type,entity_id,actor_user_id)
+    select ${bell},t.recipient,'order_created',jsonb_build_object('code',t.code),'/orders/'||t.code,'order',t.id,t.client_user_id
+    from target t cross join recorded where t.in_app returning id
+  ), deliveries as (
+    insert into notification_delivery(id,event_id,recipient_id,channel,mode,status,locale,audience_hash,accepted_at)
+    select ${newId("dlv")}::text,e.id,t.recipient,'in_app',${mode ?? "off"}::text,
+      case when b.id is null then 'suppressed' else 'sent' end,t.locale,null,
+      case when b.id is not null then statement_timestamp() end
+    from recorded e cross join target t left join bell b on true
+    union all
+    select ${mail}::text,e.id,t.recipient,'email',${mode ?? "off"}::text,
+      case when t.email then 'pending' else 'suppressed' end,t.locale,t.audience,null
+    from recorded e cross join target t returning id,status
+  ) select exists(select 1 from target) as managed,(select id from deliveries where status='pending') as queued`;
+}
+
+export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean };
+export function claimMailSql(mode: Mode, only?: string) {
+  // A crashed final attempt goes to review. Claim one row at a time, never lease a whole
+  // batch that could expire while the first provider call is still waiting for a response.
+  const exhausted = sql`d.attempts >= ${MAX_ATTEMPTS} + d.requeues`;
+  return sql`with candidate as (
+    select id from notification_delivery
+    where channel='email' and mode=${mode} ${only ? sql`and id=${only}` : sql``}
+      and ((status in ('pending','retry') and next_attempt_at<=statement_timestamp())
+        or (status='sending' and lease_until<=statement_timestamp()))
+    order by next_attempt_at,id limit 1 for update skip locked
+  )
+  update notification_delivery d set
+    status=case when ${exhausted} then 'dead' else 'sending' end,
+    last_error_code=case when ${exhausted} then 'lease_expired' else d.last_error_code end,
+    lease_token=case when not (${exhausted}) then ${newId("lease")}::text end,
+    lease_until=case when not (${exhausted}) then statement_timestamp()+interval '90 seconds' end,
+    attempts=d.attempts+(not (${exhausted}))::int
+  from candidate where d.id=candidate.id
+  returning d.id,d.lease_token,d.attempts,d.uncertain_since is not null as uncertain`;
+}
+
+function holder(job: Lease) {
+  return sql`d.id=${job.id} and d.status='sending' and d.lease_token=${job.lease_token} and d.lease_until>statement_timestamp()`;
+}
+
+// Resend keeps idempotency keys for 24h. Reserve one hour for network/clock skew.
+const safeWindow = sql`(d.uncertain_since is null or d.uncertain_since>statement_timestamp()-interval '23 hours')`;
+function eligible(mode: Mode) {
+  return sql`select u.email,o.code from domain_event e join "order" o on o.id=e.order_id
+    join creator_page p on p.id=o.creator_page_id ${routing}
+    where e.id=d.event_id and e.kind='order_created' and e.version=1 and o.status='requested'
+      and u.id=d.recipient_id and u.id<>o.client_user_id and u.email_verified and coalesce(pref.email,true)
+      and ${active(mode)} and ${audience}=d.audience_hash`;
+}
+
+export type Dispatch = { email: string | null; code: string | null; locale: string; safe: boolean };
+/** Persist possible acceptance BEFORE doing I/O. A crash or failed acknowledgement leaves this fence intact. */
+export function dispatchSql(mode: Mode, job: Lease) {
+  return sql`with check_target as (
+    select d.id,d.locale,${safeWindow} as safe,t.email,t.code from notification_delivery d
+    left join lateral (${eligible(mode)}) t on true
+    where ${holder(job)} and d.mode=${mode} and d.channel='email'
+  ) update notification_delivery d set uncertain_since=case
+      when t.safe and t.email is not null then coalesce(d.uncertain_since,statement_timestamp()) else d.uncertain_since end
+    from check_target t where d.id=t.id and ${holder(job)}
+    returning t.email,t.code,t.locale,t.safe`;
+}
+
+export function settleSql(job: Lease, outcome: Outcome) {
+  const failed = outcome.status === "retry" || outcome.status === "dead";
+  const keepFence = outcome.status !== "sent" && outcome.status !== "simulated" &&
+    (job.uncertain || (failed && outcome.uncertain === true));
+  return sql`update notification_delivery d set status=${outcome.status},lease_token=null,lease_until=null,
+    last_error_code=${"code" in outcome ? outcome.code : null},
+    uncertain_since=case when ${keepFence} then d.uncertain_since end,
+    accepted_at=case when ${outcome.status === "sent"} then statement_timestamp() end,
+    next_attempt_at=statement_timestamp()+make_interval(secs=>${failed ? outcome.delay ?? 0 : 0})
+    where ${holder(job)} returning id`;
+}
+
+export function requeueSql(v: Viewer, mode: Mode, id: string, generation: number) {
+  return sql`with changed as (
+    update notification_delivery d set status='pending',requeues=requeues+1,next_attempt_at=statement_timestamp()
+    where d.id=${id} and d.mode=${mode} and d.channel='email' and d.status='dead' and d.requeues=${generation}
+      and d.requeues<${MAX_REQUEUES} and d.last_error_code not in ('window_closed','payload_conflict')
+      and ${live(v, true)} and ${safeWindow} and exists(${eligible(mode)})
+    returning d.id,d.requeues,d.last_error_code
+  ) insert into notification_retry_audit(id,delivery_id,actor_user_id,error_code,requeue)
+    select ${newId("retry")},id,${v.userId},last_error_code,requeues from changed returning id`;
+}

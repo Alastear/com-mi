@@ -215,6 +215,12 @@ export function emailPath(facts: EmailFacts): string {
 
 export type RenderedEmail = { subject: string; body: string; ctaLabel: string; path: string };
 
+/** Durable new-request email: no mutable customer, service, payment or brief details. */
+export function renderRequestNotice(code: string, locale: Locale): RenderedEmail {
+  const e = getDictionary(locale).email;
+  return { subject: fill(e.orderCreatedSubject, { code }), body: e.newRequestNotice, ctaLabel: e.viewOrder, path: `/orders/${code}` };
+}
+
 export type RenderResult =
   | { ok: true; email: RenderedEmail }
   | { ok: false; reason: "wrong_audience" | "wrong_entity" | "no_live_quote" | "missing_data"; detail?: string };

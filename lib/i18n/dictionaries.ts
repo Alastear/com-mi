@@ -437,6 +437,7 @@ const th = {
   email: {
     // ── ถึงครีเอเตอร์ ──
     orderCreatedSubject: "มีคำขอใหม่ #{code}",
+    newRequestNotice: "มีลูกค้าส่งคำขอเข้าร้านของคุณ เปิดอ่านบรีฟเพื่อตอบรับ ส่งใบเสนอราคา หรือปฏิเสธคำขอ",
     orderCreatedBody: "{client} ส่งคำขอ \"{service}\" เข้ามา ยอด {total}\n\nเปิดดูบรีฟแล้วตอบรับ ส่งใบเสนอราคา หรือปฏิเสธได้ที่หน้างาน",
     quoteAcceptedSubject: "{client} ยอมรับใบเสนอราคางาน #{code}",
     quoteAcceptedBody: "{client} ยอมรับใบเสนอราคา \"{service}\" ยอด {total} แล้ว งานนี้ตอบรับเรียบร้อย",
@@ -1773,6 +1774,7 @@ const en: Dictionary = {
 
   email: {
     orderCreatedSubject: "New request #{code}",
+    newRequestNotice: "You have a new commission request. Open the brief to accept, send a quote or decline.",
     orderCreatedBody: "{client} sent a request for \"{service}\" — {total}\n\nOpen the order to read the brief, then accept it, send a quote or decline",
     quoteAcceptedSubject: "{client} accepted your quote for order #{code}",
     quoteAcceptedBody: "{client} accepted your quote for \"{service}\" at {total}. The order is now accepted",

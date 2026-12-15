@@ -48,6 +48,8 @@ function from(): string {
  * ต่อคิวผ่านตัวนี้ ไม่ใช่ยิง Resend พร้อมกันจนโดน 429
  */
 const pacer = createPacer({ gapMs: EMAIL_GAP_MS });
+// The outbox revalidates consent after waiting for a slot, just before its single HTTP attempt.
+export const waitForEmailSlot = pacer.wait;
 
 export type SendResult = { sent: boolean; reason?: string };
 

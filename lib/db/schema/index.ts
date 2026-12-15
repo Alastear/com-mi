@@ -11,6 +11,7 @@ export * from "./auth";
 export * from "./app";
 export * from "./order";
 export * from "./notification";
+export * from "./outbox";
 export * from "./crm";
 export * from "./rollout";
 export * from "./shop-credit";
