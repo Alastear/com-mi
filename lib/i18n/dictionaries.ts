@@ -1,6 +1,7 @@
 import type { Locale } from "./config";
 import { briefFormsEn, briefFormsTh } from "./brief-forms";
 import { referencesEn, referencesTh } from "./references";
+import { outboxEn, outboxTh } from "./outbox";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -915,6 +916,7 @@ const th = {
 
   forms: briefFormsTh,
   references: referencesTh,
+  outbox: outboxTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -1312,7 +1314,7 @@ const th = {
     notifyInApp: "แจ้งเตือนในเว็บ",
     notifyInAppBody: "เปิดใช้งานอยู่",
     notifyEmail: "อีเมล",
-    notifyEmailBody: "ส่งทันทีเมื่อมีคำขอใหม่ และเมื่อลูกค้าแจ้งโอนเงิน",
+    notifyEmailBody: "รับข่าวสารสำคัญเกี่ยวกับงานและการชำระเงิน",
     notifyPushBody: "เด้งบนเบราว์เซอร์ทันทีที่มีงานเข้า แม้ปิดแท็บอยู่",
     notifyDiscordBody: "ส่งเข้าเซิร์ฟเวอร์ Discord ของคุณเองผ่าน webhook",
     account: "บัญชีที่ใช้เข้าสู่ระบบ",
@@ -2215,6 +2217,7 @@ const en: Dictionary = {
 
   forms: briefFormsEn,
   references: referencesEn,
+  outbox: outboxEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",
@@ -2600,7 +2603,7 @@ const en: Dictionary = {
     notifyInApp: "In-app notifications",
     notifyInAppBody: "Enabled",
     notifyEmail: "Email",
-    notifyEmailBody: "Sent instantly for new requests and when a client reports a payment",
+    notifyEmailBody: "Important updates about orders and payments",
     notifyPushBody: "Fires the moment work arrives, even with the tab closed",
     notifyDiscordBody: "Posts into your own Discord server via webhook",
     account: "Signed-in account",

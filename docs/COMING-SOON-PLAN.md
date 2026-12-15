@@ -1,6 +1,6 @@
 # แผนพัฒนาฟีเจอร์ “เร็ว ๆ นี้” ของ com-mi
 
-จัดทำครั้งแรก: 4 ตุลาคม 2026 · ทบทวนเส้นทางใช้งานและจัดคิวใหม่: 1 ธันวาคม 2026
+จัดทำครั้งแรก: 4 ตุลาคม 2026 · ทบทวนคิวล่าสุด: 15 ธันวาคม 2026
 สถานะใน [registry](../lib/capabilities/registry.ts): **13 รายการยังไม่เปิดทั่วไป; 7 รายการมีโค้ดให้ทดลองรายร้าน (CRM, ANL, EXP, THM, BDG, BRF, REF) อีก 6 รายการยังต้องพัฒนา**
 
 <a id="feature-queue"></a>
@@ -17,8 +17,8 @@
 | 4 | **BDG-01 · มีโค้ดพร้อมทดลองรายร้าน** | เจ้าของซ่อนหรือแสดงบรรทัด “สร้างด้วย com-mi” ได้โดยไม่ต้องเปิดธีม เมื่อหมดสิทธิ์หน้าร้านที่โหลดใหม่จะแสดงเครดิต |
 | 5 | **BRF-01/02 · มีโค้ดพร้อมทดลองรายร้าน** | ร้านบันทึกร่าง ดูตัวอย่าง และเผยแพร่คำถามรายเมนูได้ ลูกค้าทบทวนอีกครั้งถ้าฟอร์มเปลี่ยน งานเก่ายังอ่านเหมือนเดิม |
 | 6 | **REF-01 · มีโค้ดพร้อมทดลองรายร้าน** | ลูกค้าแนบรูปส่วนตัวในบรีฟได้ ศิลปินเห็นเมื่อส่งคำขอ มีโควตาและอายุเก็บรูปแยกจากไฟล์ส่งมอบ |
-| 7 | **REL-01/02/03 · ถัดไป: พื้นฐานการส่งแจ้งเตือน** | เริ่มจากเหตุการณ์จริงหนึ่งชนิด ส่งต่อได้หลัง worker หยุดกลางคัน ตรวจ retry, preference และงานค้าง |
-| 8 | DSC-01 · Discord | เชื่อม ทดสอบ และตัดการเชื่อมต่อได้ โดยใช้ REL |
+| 7 | **REL-01/02/03 · มีโค้ดให้ทดลองรายร้าน** | คำขอใหม่บันทึกพร้อมการแจ้งเตือน ศิลปินตั้งค่ากระดิ่ง/อีเมลได้ ผู้ดูแลตรวจงานค้างและลองส่งทีละรายการได้ |
+| 8 | **DSC-01 · ถัดไป: Discord** | เชื่อม ทดสอบ และตัดการเชื่อมต่อได้ โดยใช้ REL |
 | 9 | PUSH-01 · Web Push | เปิด/ปิดเป็นรายอุปกรณ์ การเปลี่ยนบัญชีหยุดการส่งให้บัญชีเดิม |
 | 10 | CAP-01 → WTL-01 · รายชื่อรอ | จัดสรรช่องแบบไม่เกินจำนวน แล้วให้ลูกค้าลงชื่อ ยกเลิก และรับคำเชิญเมื่อเปิดรอบได้ |
 | 11 | LST-01/02 · Adopts/YCH ราคาคงที่ | เผยแพร่รายการ จอง และสร้างออเดอร์จากราคา/เงื่อนไขที่ตกลง ผู้ซื้อพร้อมกันไม่ชนะซ้ำ |
@@ -112,7 +112,7 @@ DB ที่ผู้ใช้เพิ่มให้เชื่อมต่�
 | REF | แนบไฟล์อ้างอิง: หน้าบรีฟ / For creators | แนบรูปจากร่างเข้าคำขอ ตรวจสิทธิ์ทุกครั้งที่ดาวน์โหลด และเก็บกวาดเมื่อหมดอายุ | ทดสอบกับถัง R2 ของ staging ก่อนเพิ่มร้านทดลอง | R2 หลัง BRF |
 | MIL | แบ่งงานหลายงวด: Pricing | deposit + ยอดคงเหลือและ payment records | milestone agreement, allocation, approval/revision/release ต่อช่วง | R4 |
 | PUSH | Web Push: Settings / Pricing / For creators | มี manifest และ in-app notification | service worker, subscription, permission UI, sender | R2 หลัง REL |
-| DSC | Discord: Settings / Pricing / For creators | มี notification event / email template | channel config, secret storage, sender, retry, test delivery | R1 หลัง REL |
+| DSC | Discord: Settings / Pricing / For creators | มีคิวสำหรับ `order_created` ช่องทางอีเมลและกระดิ่ง | เพิ่มช่องทาง Discord, เก็บ webhook แบบเข้ารหัส, ทดสอบ/ยกเลิกและจัดการการส่งซ้ำตามข้อจำกัดของ Discord | R1 หลัง REL |
 | LST | ลงขาย Adopts/YCH: `/listings`, Pricing | หน้าแจ้งสถานะและลิงก์ไปจัดการบริการ; `active_listings` ในแผน | schema, editor, public listing, reservation, order integration | R3a |
 | AUC | ประมูล: `/listings`, Pricing / For creators | capability/ข้อความแพ็กเกจ ยังไม่มีเส้นทาง bid | atomic bid, close/extend, winner, payment expiry | R3b หลัง LST |
 | WTL | คิวรอ / แจ้งเมื่อเปิด: Pricing | `ShopStatus = waitlist` เป็นสถานะร้าน | subscriber, consent, campaign, reservation/claim | R3a |
@@ -168,23 +168,18 @@ DB ที่ผู้ใช้เพิ่มให้เชื่อมต่�
 
 ### REL — ส่งแจ้งเตือนให้ตามงานได้
 
-ปัจจุบัน `notify()` เขียน notification แบบ best effort แล้วส่งอีเมลผ่าน `after()`; เป็นพื้นฐานที่ใช้ได้แต่ยังไม่มี outbox ที่ฟื้นงานส่งค้างได้ จึงทำส่วนนี้ก่อนเพิ่มช่องทางส่ง
+**ขอบเขตที่ทำแล้ว:** `order_created` จากการส่งบรีฟถึงเจ้าของร้านทดลองเท่านั้น ใช้ `notification_outbox` แยกจาก registry สาธารณะ ดู[ตารางช่องทางและขั้นตอนเปิด/พัก/กู้คิว](ROLLOUT-IMPLEMENTATION.md#rel)
 
-- [ ] ออกแบบ `domain_event` / `notification_delivery` / `notification_preference` (ชื่อเสนอ ยังไม่ใช่ schema ที่มีแล้ว)
-- [ ] บันทึก event ในการเขียนธุรกรรมเดียวกับการเปลี่ยนงาน/เงิน มี `eventId` และ unique key จากชนิด event + entity + version; transaction rollback แล้วต้องไม่มี event
-- [ ] ใช้ atomic SQL / `db.batch()` ที่เข้ากับ `neon-http` ปัจจุบัน ไม่สมมติว่า interactive transaction ใช้ได้; prototype พร้อม failure/concurrency test ก่อนย้าย action จริง
-- [ ] แยก delivery ต่อ event/recipient/channel มี unique constraint, `pending/sending/sent/retry/dead`, attempt count, nextAttemptAt, lease expiry และ lastErrorCode
-- [ ] worker claim งานแบบ atomic; process ตายแล้ว lease หมดอายุและกลับมาลองต่อได้; timeout/429/5xx ใช้ backoff + jitter และมีเพดาน
-- [ ] การตอบรับจาก provider ไม่เท่ากับผู้ใช้อ่านแล้ว แยก accepted/delivered เมื่อมีหลักฐาน; ห้ามสัญญา exactly-once ภายนอกเมื่อ provider ไม่รองรับ idempotency
-- [ ] กรณี provider รับแล้วแต่บันทึก sent ไม่สำเร็จอาจส่งซ้ำ: ใช้ provider idempotency ถ้ามี, dedupe/tag ฝั่งช่องทางที่รองรับ, บันทึกความไม่แน่นอนและไม่ replay ทั้งคิวแบบเหมารวม
-- [ ] ตรวจผู้รับ สิทธิ์ และ preference อีกครั้งก่อนส่ง; การยกเลิก/เปลี่ยนบัญชี/หยุดช่องทางต้องหยุดข้อความที่ยังค้างด้วย
-- [ ] แยก security/account notice จาก order update และ marketing; การปิดช่องทางไม่ทำให้ข้อมูลในหน้าออเดอร์หาย
-- [ ] ตั้ง heartbeat, backlog age และ dead-letter view; retry ด้วยสิทธิ์ admin และ audit trail โดยไม่แสดง secret/body ส่วนตัวใน logs
-- [ ] ย้าย event ทีละชนิด มี ownership ของ sender เพียงเส้นทางเดียวต่อ event เพื่อไม่ส่งทั้งแบบเดิมและแบบใหม่พร้อมกัน
+- [x] REL-01: [migration 0033](../lib/db/migrations/0033_notification_outbox.sql) และ [SQL](../lib/notifications/outbox/sql.ts) บันทึก event เดียวต่อออเดอร์/ชนิด/เวอร์ชัน และหนึ่งรายการต่อผู้รับ/ช่องทางใน [`db.batch()`](../lib/orders/new-order.ts) เดียวกับออเดอร์ กระดิ่ง บรีฟ และรูป การยกเลิกธุรกรรมไม่ทิ้งการแจ้งเตือน
+- [x] REL-02: [worker](../lib/notifications/outbox/worker.ts) รับงานทีละแถวด้วย lease และ token ตรวจผู้รับ สถานะคำขอ สิทธิ์และค่าที่บันทึกก่อนส่ง ลองซ้ำแบบจำกัดเมื่อ timeout/429/5xx ใช้ [Resend key เดิม](../lib/notifications/outbox/provider.ts) หยุดเมื่อไม่แน่ใจและเลยช่วงป้องกันซ้ำ
+- [x] สำเร็จทางอีเมลหมายถึงผู้ให้บริการตอบรับเท่านั้น การอ่านกระดิ่งแยกต่างหาก [action](../lib/orders/create.ts) ใช้ผู้ส่งเส้นทางเดียวต่อคำขอ ส่วนเหตุการณ์อื่นรวมถึงใบเชิญและรายการเงินยังใช้ `notify()`
+- [x] REL-03: ตั้งค่าคำขอใหม่รายช่องทางที่ `/settings?tab=notifications` แยกจากอีเมลบัญชีและการเงิน ปิดทั้งสองช่องทางแล้วยังอ่านออเดอร์ได้ ผู้ดูแลดูรอบทำงาน อายุคิว และรายการที่หยุดส่งที่ `/admin/notifications` ลองส่งรายรายการพร้อมประวัติผู้ดำเนินการ
+- [x] [ชุดทดสอบในหน่วยความจำ](../lib/notifications/outbox.test.ts) และ [การทดสอบ PostgreSQL หลาย session](../scripts/check-outbox-concurrency.mts) ครอบคลุม rollback, event ซ้ำ, แย่งรับงานค้าง, การยืนยันจาก worker เก่า และการกด retry พร้อมกัน
+- [ ] พิสูจน์การแยก staging และการกู้คืน ทดสอบ Neon และ scheduler ในสภาพแวดล้อมนั้น กำหนดงบและผู้รับ alert แล้วจึงทดลองส่งจริงกับผู้รับที่ยินยอม วัดเวลาและอัตราสำเร็จก่อนขยายชนิดเหตุการณ์
 
 กำหนดเป้าหมายภายในเริ่มต้น: 95% ของ event ทดสอบถูก provider รับภายใน 60 วินาทีเมื่อ provider ปกติ และไม่มีคิวค้างโดยไร้สัญญาณเตือน ปรับจาก load test ก่อนนำไปใช้เป็นคำสัญญาต่อผู้ใช้
 
-`vercel.json` ปัจจุบันมี cleanup วันละครั้ง จึงยังใช้ยืนยันคำว่า “แจ้งทันที” ไม่ได้ ต้องเลือก cadence/worker ที่รองรับและยืนยันงบก่อนเปิด DSC/PUSH ส่วน Vercel Cron อาจรันซ้ำ พลาดรอบ หรือรันทับกัน และไม่มี retry อัตโนมัติเมื่อ invocation ล้มเหลว จึงต้องมีทั้ง lease และการไล่งานค้างในระบบเอง ตาม [เอกสาร Vercel](https://vercel.com/docs/cron-jobs/manage-cron-jobs)
+`after()` ช่วยเริ่มส่งหลังตอบลูกค้า ส่วน `vercel.json` มีรอบกู้คิวรายวันแยกจาก cleanup รอบรายวันห่างเกินไปสำหรับเป้าหมาย 60 วินาทีและการเตือนคิวค้าง 15 นาที ต้องกำหนด worker ที่ถี่ขึ้นและ monitor อิสระก่อนเปิดส่งภายนอก [Vercel Cron](https://vercel.com/docs/cron-jobs/manage-cron-jobs) อาจพลาดรอบหรือรันทับกัน
 
 ## 5. รายละเอียดแต่ละฟีเจอร์
 
@@ -514,7 +509,7 @@ CI ใช้ [ฐาน PostgreSQL ชั่วคราว](../scripts/check-re
 
 | รายการ | การจัดการที่เสนอ |
 |---|---|
-| `notification_prefs` | ทำใน REL เป็นฐานของช่องทางใหม่ |
+| `notification_prefs` | REL มีสวิตช์เฉพาะกระดิ่งและอีเมลคำขอใหม่รายร้าน ยังไม่เปิดกับทุกเหตุการณ์ |
 | `instant_email` | มีการส่งเหตุการณ์สำคัญแล้ว; ไม่สร้างข้ออ้างว่า Free เป็น digest เพราะโค้ดยังไม่มี |
 | `line_messaging` | Discovery หลัง Discord มีผู้ใช้จริง; ต้องเลือกผู้รับ/การเชื่อม OA/งบและตรวจเอกสารล่าสุดก่อนเริ่ม ไม่กลับไปใช้ชื่อ LINE Notify |
 | `invoice_pdf` | Discovery แยก: ประเภทเอกสาร ข้อมูลผู้ออก เลขที่เอกสาร/การแก้ไข และนโยบายเก็บ ต้องให้เจ้าของกำหนดก่อนออกแบบ; ไม่เรียกทุก PDF ว่าใบกำกับภาษี |

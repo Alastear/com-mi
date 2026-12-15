@@ -375,6 +375,8 @@ export function buildZodFromFormSchema(s: FormSchema): z.ZodType { ... }
 
 ## 9. Notifications
 
+**อัปเดต 15 ธันวาคม 2026:** ตารางด้านล่างเป็นแบบร่างเดิม โค้ดจริงเก็บ `notification.type` + `data` แล้วแปลตอนอ่าน สำหรับคำขอใหม่ของร้านทดลอง [0033](../lib/db/schema/outbox.ts) เพิ่ม `domain_event` (order, kind, version), `notification_delivery` (event, recipient, channel), `notification_preference` (user, kind), `notification_worker` และ `notification_retry_audit` ดู[ตารางช่องทางและการกู้คิว](ROLLOUT-IMPLEMENTATION.md#rel)
+
 ### `notification`
 | id | userId | type | title | body | url | entityType | entityId | readAt nullable | createdAt |
 

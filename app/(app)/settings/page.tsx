@@ -23,6 +23,8 @@ import { ContactForm } from "./contact-form";
 import { PayoutForm } from "./payout-form";
 import { ShopThemeEditor } from "./shop-theme-editor";
 import { ShopCreditControl } from "./shop-credit-control";
+import { RequestAlerts } from "./request-alerts";
+import { requestPreferences } from "@/lib/notifications/outbox/server";
 import { readShopTheme } from "@/lib/shop/theme-schema";
 import { visibleShopTheme } from "@/lib/shop/theme-policy";
 import { loadShopAppearanceAccess, readCreditSetting } from "@/lib/shop/appearance-server";
@@ -34,9 +36,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const locale = await getLocale();
   const t = getDictionary(locale);
 
-  const { user } = await requireCreator();
+  const { user, session } = await requireCreator();
   await ensureShop(user.id, user.handle);
-  const [shop, accounts, appearance] = await Promise.all([
+  const [shop, accounts, appearance, alerts] = await Promise.all([
     getOwnShop(user.id),
     /**
      * ป้ายวิธีเข้าสู่ระบบต้องมาจากบัญชีที่ผูกไว้จริง
@@ -48,6 +50,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       .from(schema.account)
       .where(eq(schema.account.userId, user.id)),
     loadShopAppearanceAccess(user.id).catch(() => null),
+    requestPreferences({ userId: user.id, sessionId: session.id }),
   ]);
   const hiddenCredit = await readCreditSetting(appearance).catch(() => null);
   const previewWork = shop?.portfolio.find(item => item.media?.contentType.startsWith("image/") || item.media?.posterUrl);
@@ -255,6 +258,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           และต่อให้จ่ายจริงก็ไม่ได้อะไร จึงเป็นป้าย "เร็ว ๆ นี้" ไม่มีปุ่มให้กด
         */}
         <TabsContent value="notifications" className="mt-5 space-y-4">
+          {alerts && (alerts.editable
+            ? <RequestAlerts key={user.id} owner={user.id} value={alerts.value} sandbox={alerts.sandbox} />
+            : <Card className="gap-2 p-4 sm:p-5">
+                <h2 className="font-semibold">{t.outbox.title}</h2>
+                <p className="text-sm">{t.settings.notifyInApp}: {alerts.value.in_app ? t.common.on : t.outbox.off}</p>
+                <p className="text-sm text-muted-foreground">{t.outbox.paused}</p>
+              </Card>)}
           {[
             {
               icon: Bell,
@@ -280,7 +290,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               body: t.settings.notifyDiscordBody,
               capabilities: CAPABILITY_SURFACES.settings.discord,
             },
-          ].map((n) => (
+          ].filter(n => !alerts || n.capabilities).map((n) => (
             <Card key={n.title} className="flex-row items-center gap-4 p-4">
               <div className="grid size-9 shrink-0 place-items-center rounded-lg border bg-muted/50">
                 <n.icon className="size-4" />

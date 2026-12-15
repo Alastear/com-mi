@@ -2,12 +2,21 @@ import { sql } from "drizzle-orm";
 import { newId } from "@/lib/db/id";
 import { MAX_ATTEMPTS, MAX_REQUEUES, type Mode, type Outcome } from "./policy";
 
-export const outboxReadySql = sql`select to_regclass('public.domain_event') is not null
-  and to_regclass('public.notification_delivery') is not null and to_regclass('public.notification_preference') is not null
+const orderStore = sql`to_regclass('public.domain_event') is not null
+  and to_regclass('public.notification_delivery') is not null and to_regclass('public.notification_preference') is not null`;
+export const outboxReadySql = sql`select ${orderStore}
   and to_regclass('public.notification_worker') is not null and to_regclass('public.notification_retry_audit') is not null as ready`;
+
+// An old schema is safe for a never-enrolled shop only. Missing monitoring tables
+// must not disable transactional writes or route an opted-out artist to notify().
+export function orderStoreSql(shopId: string) {
+  return sql`select ${orderStore} as ready, exists(select 1 from capability_cohort
+    where capability='notification_outbox' and creator_page_id=${shopId}) as enrolled`;
+}
 
 export type Viewer = { userId: string; sessionId: string };
 export type Preferences = { in_app: boolean; email: boolean; version: number };
+export type PreferenceView = Preferences & { editable: boolean };
 function live(v: Viewer, admin = false) {
   return sql`exists(select 1 from session ss join "user" a on a.id=ss.user_id
     where ss.id=${v.sessionId} and a.id=${v.userId} and ss.expires_at > statement_timestamp() and a.suspended_at is null
@@ -19,6 +28,7 @@ const routing = sql`
   left join capability_rollout r on r.capability='notification_outbox'
   left join capability_cohort c on c.capability='notification_outbox' and c.creator_page_id=p.id
   left join notification_preference pref on pref.user_id=u.id and pref.kind='order_created'`;
+const managed = sql`(c.creator_page_id is not null or pref.user_id is not null)`;
 function active(mode: Mode | null) {
   return sql`(${mode !== null} and not p.is_demo and p.suspended_at is null and u.suspended_at is null
     and ((r.status='beta' and c.cohort='beta') or (${mode === "sandbox"} and r.status in ('internal','beta') and c.cohort='internal')))`;
@@ -27,22 +37,23 @@ function active(mode: Mode | null) {
 const audience = sql`encode(sha256(convert_to(jsonb_build_array(u.id,u.email,coalesce(pref.email_version,0),
   p.id,r.version,c.version)::text,'UTF8')),'hex')`;
 
-export function preferenceSql(v: Viewer, mode: Mode) {
-  return sql`select coalesce(pref.in_app,true) as in_app,coalesce(pref.email,true) as email,coalesce(pref.version,0) as version
-    from creator_page p ${routing} where p.user_id=${v.userId} and ${live(v)} and ${active(mode)}`;
+export function preferenceSql(v: Viewer, mode: Mode | null) {
+  return sql`select coalesce(pref.in_app,true) and p.suspended_at is null as in_app,
+      coalesce(pref.email,true) as email,coalesce(pref.version,0) as version,coalesce(${active(mode)},false) as editable
+    from creator_page p ${routing} where p.user_id=${v.userId} and ${live(v)} and ${managed}`;
 }
 
 export function savePreferenceSql(v: Viewer, mode: Mode, value: Preferences) {
   return sql`insert into notification_preference as prev(user_id,kind,in_app,email,email_version)
     select ${v.userId},'order_created',${value.in_app},${value.email},${value.email ? 0 : 1}
-    from (${preferenceSql(v, mode)}) current_pref where current_pref.version=${value.version}
+    from (${preferenceSql(v, mode)}) current_pref where current_pref.editable and current_pref.version=${value.version}
     on conflict (user_id,kind) do update set in_app=excluded.in_app,email=excluded.email,version=prev.version+1,
       email_version=prev.email_version+(prev.email<>excluded.email)::int
     where prev.version=${value.version} returning in_app,email,version`;
 }
 
 export type Receipt = { managed: boolean; queued: string | null };
-/** Final statement in the order batch. Only the winning event can insert the bell and channel receipts.
+/** Runs after the order insert. Only the winning event can insert the bell and channel receipts.
  * Previously enrolled shops keep their bell preference during a pause; never bypass an opt-out via notify(). */
 export function enqueueOrderSql(orderId: string, mode: Mode | null) {
   const event = newId("evt"), bell = newId("ntf"), mail = newId("dlv");
@@ -51,7 +62,7 @@ export function enqueueOrderSql(orderId: string, mode: Mode | null) {
       coalesce(pref.in_app,true) and u.suspended_at is null and p.suspended_at is null as in_app,
       coalesce(pref.email,true) and u.email_verified and ${active(mode)} as email,${audience} as audience
     from "order" o join creator_page p on p.id=o.creator_page_id ${routing}
-    where o.id=${orderId} and o.client_user_id<>p.user_id and (c.creator_page_id is not null or pref.user_id is not null)
+    where o.id=${orderId} and o.client_user_id<>p.user_id and ${managed}
   ), recorded as (
     insert into domain_event(id,kind,order_id,version)
     select ${event},'order_created',id,1 from target
@@ -134,13 +145,48 @@ export function settleSql(job: Lease, outcome: Outcome) {
     where ${holder(job)} returning id`;
 }
 
+function retryable(mode: Mode) {
+  return sql`d.requeues<${MAX_REQUEUES} and d.next_attempt_at<=statement_timestamp()
+    and d.last_error_code not in ('window_closed','payload_conflict')
+    and ${safeWindow} and exists(${eligible(mode)})`;
+}
+
 export function requeueSql(v: Viewer, mode: Mode, id: string, generation: number) {
   return sql`with changed as (
     update notification_delivery d set status='pending',requeues=requeues+1,next_attempt_at=statement_timestamp()
     where d.id=${id} and d.mode=${mode} and d.channel='email' and d.status='dead' and d.requeues=${generation}
-      and d.requeues<${MAX_REQUEUES} and d.last_error_code not in ('window_closed','payload_conflict')
-      and ${live(v, true)} and ${safeWindow} and exists(${eligible(mode)})
+      and ${live(v, true)} and ${retryable(mode)}
     returning d.id,d.requeues,d.last_error_code
   ) insert into notification_retry_audit(id,delivery_id,actor_user_id,error_code,requeue)
     select ${newId("retry")},id,${v.userId},last_error_code,requeues from changed returning id`;
+}
+
+export type Health = {
+  waiting: number; sending: number; retries: number; dead: number; oldest_seconds: number;
+  started_at: string | null; succeeded_at: string | null; failed_at: string | null; stale: boolean;
+};
+export function healthSql(mode: Mode) {
+  return sql`with summary as (
+    select count(*) filter(where status='pending')::int as waiting,
+      count(*) filter(where status='sending')::int as sending,
+      count(*) filter(where status='retry')::int as retries,
+      count(*) filter(where status='dead')::int as dead,
+      coalesce(extract(epoch from statement_timestamp()-min(created_at) filter(where status<>'dead'))::int,0) as oldest_seconds
+    from notification_delivery where channel='email' and mode=${mode} and status in ('pending','sending','retry','dead')
+  ) select s.*,w.started_at,w.succeeded_at,w.failed_at,
+    (w.succeeded_at is null or w.succeeded_at < statement_timestamp()-interval '26 hours' or
+      coalesce(w.failed_at>w.succeeded_at,false)) as stale
+    from summary s left join notification_worker w on w.mode=${mode}`;
+}
+
+export type DeadLetter = {
+  id: string; attempts: number; requeues: number; last_error_code: string; uncertain: boolean; retryable: boolean; created_at: string;
+};
+export const PAGE_SIZE = 20;
+export function deadLettersSql(mode: Mode, before?: string) {
+  return sql`select d.id,d.attempts,d.requeues,d.last_error_code,d.created_at,
+      d.uncertain_since is not null as uncertain,(${retryable(mode)}) as retryable
+    from notification_delivery d where d.mode=${mode} and d.channel='email' and d.status='dead'
+      ${before ? sql`and d.id<${before}` : sql``}
+    order by d.id desc limit ${PAGE_SIZE + 1}`;
 }

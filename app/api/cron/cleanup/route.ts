@@ -1,5 +1,5 @@
 import { cronResponseStatus } from "@/lib/cron/report";
-import { timingSafeEqual } from "node:crypto";
+import { authorizedCron } from "@/lib/cron/auth";
 import { cleanupMedia, type CleanupReport } from "@/lib/media/cleanup";
 import { runLifecycle, type LifecycleReport } from "@/lib/orders/lifecycle-run";
 import { isOrderCode } from "@/lib/orders/code";
@@ -39,12 +39,7 @@ import { planStages, type Stage } from "@/lib/cron/stages";
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  // ยังไม่ได้ตั้งกุญแจ = ปิดไว้ ไม่ใช่เปิดให้ใครก็เรียกได้
-  if (!secret) return new Response("Not found", { status: 404 });
-
-  const header = request.headers.get("authorization") ?? "";
-  if (!safeEqual(header, `Bearer ${secret}`)) {
+  if (!authorizedCron(request)) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -92,16 +87,4 @@ export async function GET(request: Request) {
     status: cronResponseStatus(report),
     headers: { "Cache-Control": "no-store" },
   });
-}
-
-/**
- * เทียบแบบใช้เวลาคงที่ — การเทียบสตริงธรรมดาหยุดทันทีที่เจอตัวอักษรต่างกัน
- * ความต่างของเวลาตอบกลับจึงบอกใบ้ได้ว่ากุญแจถูกไปกี่ตัว
- */
-function safeEqual(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  // ความยาวไม่เท่ากันก็รู้ได้จากขนาดอยู่แล้ว ไม่ได้ปิดบังอะไรเพิ่ม
-  if (x.length !== y.length) return false;
-  return timingSafeEqual(x, y);
 }

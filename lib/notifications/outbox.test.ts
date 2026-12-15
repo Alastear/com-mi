@@ -4,7 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { sql, type SQL } from "drizzle-orm";
-import { claimMailSql, dispatchSql, enqueueOrderSql, outboxReadySql, preferenceSql, requeueSql,
+import { claimMailSql, deadLettersSql, dispatchSql, enqueueOrderSql, healthSql, orderStoreSql, outboxReadySql, preferenceSql, requeueSql,
   savePreferenceSql, settleSql, type Lease, type Receipt } from "./outbox/sql";
 import { failure, outboxMode, type Outcome } from "./outbox/policy";
 import { sendRequestMail, type Mail } from "./outbox/provider";
@@ -17,7 +17,10 @@ test("REL: atomic order → bell + mail, private delivery, lease recovery and co
   const query = async <T extends Record<string, unknown>>(statement: SQL) => (await db.execute(statement)).rows as T[];
   const dir = new URL("../db/migrations/", import.meta.url);
   for (const name of (await readdir(dir)).filter(f => f.endsWith(".sql")).sort()) {
-    if (name.startsWith("0033")) assert.equal((await query(outboxReadySql))[0].ready, false);
+    if (name.startsWith("0033")) {
+      assert.equal((await query(outboxReadySql))[0].ready, false);
+      assert.deepEqual((await query(orderStoreSql("shop")))[0], { ready: false, enrolled: false });
+    }
     await pg.exec(await readFile(new URL(name, dir), "utf8"));
   }
   assert.equal((await query(outboxReadySql))[0].ready, true);
@@ -112,7 +115,8 @@ test("REL: atomic order → bell + mail, private delivery, lease recovery and co
     assert.equal((await runOutbox({ ...worker, mode: "sandbox" }, next)).simulated, 1);
     assert.equal((await mail(next)).accepted_at, null);
     await pg.exec(`update capability_rollout set status='paused'`);
-    assert.deepEqual(await query(preferenceSql(owner, "resend")), []);
+    assert.deepEqual(await query(preferenceSql(owner, "resend")), [{ in_app: false, email: true, version: 2, editable: false }]);
+    assert.deepEqual(await query(savePreferenceSql(owner, "resend", { ...muted, version: 2 })), []);
     await query(request("ABCDEFKK"));
     assert.deepEqual((await query(enqueueOrderSql("ABCDEFKK", "resend")))[0], { managed: true, queued: null });
     await pg.exec(`update capability_rollout set status='beta'`);
@@ -137,6 +141,73 @@ test("REL: atomic order → bell + mail, private delivery, lease recovery and co
     assert.equal((await query(requeueSql(admin, "resend", id, 1))).length, 0);
     assert.deepEqual(await query(sql`select delivery_id,actor_user_id,requeue from notification_retry_audit`),
       [{ delivery_id: id, actor_user_id: "admin", requeue: 1 }]);
+  });
+  await t.test("monitor distinguishes stale heartbeats, old jobs and a closed retry window without exposing recipients", async () => {
+    const id = await create("ABCDEFNN");
+    await query(sql`update notification_delivery set created_at=now()-interval '16 minutes' where id=${id}`);
+    await pg.exec(`update notification_worker set succeeded_at=now()-interval '27 hours'`);
+    const [before] = await query(healthSql("resend"));
+    assert.equal(before.stale, true);
+    assert.equal(before.waiting, 1);
+    assert.ok(Number(before.oldest_seconds) >= 960);
+    const dead = await query(deadLettersSql("resend"));
+    assert.equal(dead.length, 1);
+    assert.equal(dead[0].retryable, false);
+    assert.doesNotMatch(JSON.stringify(dead), /example.org|artist|ABCDEFBX|audience_hash/i);
+    await runOutbox(worker);
+    const [after] = await query(healthSql("resend"));
+    assert.equal(after.stale, false);
+    assert.equal(after.oldest_seconds, 0);
+    assert.equal(after.dead, 1);
+  });
+  await t.test("a crash after provider acceptance reuses the original key and settles a single message", async () => {
+    const id = await create("ABCDEFPP");
+    const accepted = new Map<string, string>();
+    const attempts: number[] = [];
+    const send = async (mail: Mail): Promise<Outcome> => {
+      attempts.push(mail.attempt);
+      return sendRequestMail(mail, async (_, init) => {
+        const key = new Headers(init?.headers).get("idempotency-key")!;
+        const body = String(init?.body);
+        if (accepted.has(key)) assert.equal(accepted.get(key), body);
+        else accepted.set(key, body);
+        return Response.json({ id: "same-provider-id" });
+      }, { ...process.env, RESEND_API_KEY: "mock", EMAIL_FROM: "mock@example.invalid" });
+    };
+    const loseAck: typeof query = statement => {
+      if (accepted.size) throw new Error("database unavailable during acknowledgement");
+      return query(statement);
+    };
+    await assert.rejects(runOutbox({ ...worker, send, query: loseAck }, id), /worker interrupted/);
+    assert.equal((await mail(id)).status, "sending");
+    await expire(id);
+    assert.equal((await runOutbox({ ...worker, send }, id)).sent, 1);
+    assert.deepEqual([...accepted.keys()], [`order-created/${id}`]);
+    assert.deepEqual(attempts, [1, 2]);
+    assert.equal((await mail(id)).uncertain_since, null);
+  });
+  await t.test("neither admin nor a stale tab can bypass a cooldown or revoked session", async () => {
+    const id = await create("ABCDEFQQ");
+    await query(sql`update notification_delivery set attempts=4 where id=${id}`);
+    assert.equal((await runOutbox({ ...worker, send: async m => failure("rate_limited", m.attempt, "600") }, id)).dead, 1);
+    assert.equal((await query(requeueSql(admin, "resend", id, 0))).length, 0);
+    await query(sql`update notification_delivery set next_attempt_at=now() where id=${id}`);
+    await pg.exec(`update session set expires_at=now() where user_id in ('admin','artist')`);
+    assert.equal((await query(requeueSql(admin, "resend", id, 0))).length, 0);
+    assert.deepEqual(await query(preferenceSql(owner, "resend")), []);
+    assert.deepEqual(await query(savePreferenceSql(owner, "resend", { version: 2, email: false, in_app: true })), []);
+    assert.deepEqual(await query(sql`select id from notification_retry_audit where delivery_id=${id}`), []);
+  });
+  await t.test("server off and a partial schema never route a former member to the legacy sender", async () => {
+    await pg.exec(`update capability_cohort set cohort='revoked'`);
+    await query(request("ABCDEFRR"));
+    assert.deepEqual((await query(enqueueOrderSql("ABCDEFRR", null)))[0], { managed: true, queued: null });
+    assert.deepEqual(await query(sql`select id from notification where entity_id='ABCDEFRR'`), []);
+    await pg.exec(`alter table notification_worker rename to disabled_worker`);
+    assert.equal((await query(outboxReadySql))[0].ready, false);
+    assert.deepEqual((await query(orderStoreSql("shop")))[0], { ready: true, enrolled: true });
+    await pg.exec(`alter table notification_preference rename to disabled_preference`);
+    assert.deepEqual((await query(orderStoreSql("shop")))[0], { ready: false, enrolled: true });
   });
 });
 

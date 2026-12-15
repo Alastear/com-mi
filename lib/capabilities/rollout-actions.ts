@@ -8,6 +8,7 @@ import { RolloutInput } from "./rollout-policy";
 import { rolloutMutationSql } from "./rollout-sql";
 import { briefStorageReadySql } from "@/lib/briefs/sql";
 import { referenceStoreReady } from "@/lib/references/server";
+import { canEnroll } from "@/lib/notifications/outbox/server";
 
 export async function updateRollout(input: unknown) {
   const session = await requireAdmin();
@@ -15,6 +16,8 @@ export async function updateRollout(input: unknown) {
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const v = parsed.data;
   const db = getDb();
+  if (v.capability === "notification_outbox" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
+    && !await canEnroll()) return { ok: false, error: "outbox_store" } as const;
   if (v.capability === "reference_uploads" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
     && !await referenceStoreReady()) return { ok: false, error: "reference_store" } as const;
   if (v.capability === "custom_brief" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")) {
@@ -27,7 +30,10 @@ export async function updateRollout(input: unknown) {
   const rows = await db.execute<{ version: number }>(rolloutMutationSql(v, session.user.id, newId("audit")));
   if (!rows.rows.length) return { ok: false, error: "conflict" } as const;
   revalidatePath("/admin/rollouts");
-  if (v.capability === "themes" || v.capability === "hide_badge") {
+  if (v.capability === "notification_outbox") {
+    revalidatePath("/settings");
+    revalidatePath("/admin/notifications");
+  } else if (v.capability === "themes" || v.capability === "hide_badge") {
     revalidatePath("/settings");
     revalidatePath("/(public)/[handle]", v.capability === "themes" ? "layout" : "page");
   } else if (v.capability === "custom_brief") {

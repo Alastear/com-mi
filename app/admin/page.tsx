@@ -21,8 +21,8 @@ import { SuspendControls } from "./suspend-controls";
  */
 export default async function AdminPage() {
   await requireAdmin();
-  const t = getDictionary(await getLocale()).admin;
   const locale = await getLocale();
+  const { admin: t, outbox } = getDictionary(locale);
 
   const db = getDb();
   const [[users], [shops], [orders], rows] = await Promise.all([
@@ -44,7 +44,10 @@ export default async function AdminPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:py-8">
       <h1 className="text-xl font-semibold tracking-tight">{t.overview}</h1>
-      <Button asChild variant="outline" className="mt-4"><Link href={dynamicHref("/admin/rollouts")}>{locale === "th" ? "จัดการกลุ่มทดลอง" : "Manage feature pilots"}</Link></Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild variant="outline"><Link href={dynamicHref("/admin/rollouts")}>{locale === "th" ? "จัดการกลุ่มทดลอง" : "Manage feature pilots"}</Link></Button>
+        <Button asChild variant="outline"><Link href="/admin/notifications">{outbox.adminTitle}</Link></Button>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-4">
         {stats.map((s) => (

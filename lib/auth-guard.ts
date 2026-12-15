@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
@@ -56,10 +56,13 @@ export async function requireCreator() {
 export async function requireAdmin() {
   const session = await requireSession();
 
-  const row = await getDb().query.user.findFirst({
-    columns: { role: true },
-    where: eq(schema.user.id, session.user.id),
-  });
+  // Check the session in the same query so a revoked cookie cannot read the queue or audit history.
+  const [row] = await getDb().select({ role: schema.user.role }).from(schema.user)
+    .innerJoin(schema.session, eq(schema.session.userId, schema.user.id))
+    .where(and(
+      eq(schema.user.id, session.user.id), isNull(schema.user.suspendedAt),
+      eq(schema.session.id, session.session.id), gt(schema.session.expiresAt, sql`statement_timestamp()`),
+    ));
   if (row?.role !== "admin") notFound();
 
   return session;

@@ -9,6 +9,7 @@ import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { depositFor, quoteOrder } from "./pricing";
 import { assertCanAcceptNewOrder, insertNewOrder } from "./new-order";
 import { notify } from "@/lib/notifications/create";
+import { wakeMail } from "@/lib/notifications/outbox/server";
 import { checkSubmission, LEGACY_VERSION, WireAnswers, type FieldIssue, type PublicBrief } from "@/lib/briefs/form";
 import { readOrderBrief } from "@/lib/briefs/server";
 import { isStaleBriefSnapshot } from "@/lib/briefs/sql";
@@ -192,16 +193,20 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   });
   if (!created.ok) return created;
 
-  // ออเดอร์ใหม่คือแจ้งเตือนที่สำคัญที่สุดสำหรับครีเอเตอร์ — คือรายได้ที่เพิ่งเข้ามา
-  await notify({
-    userId: owner.id,
-    actorUserId: session.user.id,
-    type: "order_created",
-    data: { code: created.code, service: service.title },
-    url: `/orders/${created.code}`,
-    entityType: "order",
-    entityId: created.orderId,
-  });
+  // The transaction chooses the only sender. A muted or paused channel is still managed.
+  if (created.notice?.managed) {
+    if (created.notice.queued) wakeMail(created.notice.queued);
+  } else {
+    await notify({
+      userId: owner.id,
+      actorUserId: session.user.id,
+      type: "order_created",
+      data: { code: created.code, service: service.title },
+      url: `/orders/${created.code}`,
+      entityType: "order",
+      entityId: created.orderId,
+    });
+  }
 
   return { ok: true, code: created.code };
 }

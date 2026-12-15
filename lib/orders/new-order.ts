@@ -9,6 +9,9 @@ import type { PriceLine } from "./pricing";
 import type { OrderBrief } from "@/lib/briefs/server";
 import { insertBriefSnapshotSql } from "@/lib/briefs/sql";
 import { claimReferencesSql, lockBuyerSql } from "@/lib/references/sql";
+import { outboxMode } from "@/lib/notifications/outbox/policy";
+import { orderOutboxReady } from "@/lib/notifications/outbox/server";
+import { enqueueOrderSql, type Receipt } from "@/lib/notifications/outbox/sql";
 
 /**
  * ออเดอร์ใหม่เกิดขึ้นได้ที่นี่ที่เดียว
@@ -106,7 +109,7 @@ export async function insertNewOrder(input: {
    */
   acceptedTosAt?: Date;
 }): Promise<
-  { ok: true; orderId: string; code: string } | { ok: false; error: "creator_full" | "invalid" }
+  { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" }
 > {
   const db = getDb();
   const { page, service, quote } = input;
@@ -138,6 +141,8 @@ export async function insertNewOrder(input: {
   }
 
   const orderId = newId("ord");
+  // An invitation has its own recipient and event. Old schemas continue to use notify().
+  const withOutbox = (input.eventType ?? "order_created") === "order_created" && await orderOutboxReady(page.id);
   const now = new Date();
   const dueAt = new Date(now.getTime() + service.deliveryDays * 86_400_000);
 
@@ -211,7 +216,15 @@ export async function insertNewOrder(input: {
       const claim = input.referenceClaim;
       const references = claim ? [db.execute(lockBuyerSql(input.clientUserId)),
         db.execute(claimReferencesSql(orderId, service.id, claim.ids, {userId:input.clientUserId, sessionId:claim.sessionId}))] : [];
-      await db.batch([insertOrder, insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent]);
+      const details = [insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent] as const;
+      if (withOutbox) {
+        // A stale form or lost attachment later in this batch rolls back the bell and mail too.
+        const [, result] = await db.batch([
+          insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, outboxMode())), ...details,
+        ]);
+        return { ok: true, orderId, code, notice: result.rows[0] };
+      }
+      await db.batch([insertOrder, ...details]);
       return { ok: true, orderId, code };
     } catch (err) {
       if (attempt === 0 && isUniqueViolation(err, "order_code_unique")) continue;
