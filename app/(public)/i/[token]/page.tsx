@@ -5,7 +5,7 @@ import { FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { UserAvatar } from "@/components/user-avatar";
+import { ArtAvatar } from "@/components/art-image";
 import { getSession } from "@/lib/auth-guard";
 import { getInviteByToken } from "@/lib/queries/orders";
 import { formatMoney } from "@/lib/format";
@@ -25,34 +25,36 @@ export default async function InvitePage({ params }: Props) {
   const invite = await getInviteByToken(token);
   if (!invite) notFound();
 
-  const t = getDictionary(await getLocale());
   const locale = await getLocale();
+  const t = getDictionary(locale);
   const session = await getSession();
   const rev = invite.revisions[0] ?? null;
+  const claim = invite.claims.find(c => c.userId === session?.user.id);
+
+  // A revoked link must stop disclosing the offer, not just hide the acceptance button.
+  if (invite.confirmedAt || invite.revokedAt || invite.expired || invite.unavailable) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-4 py-10">
+        <Card className="gap-2 p-5">
+          <h1 className="font-semibold">{invite.confirmedAt ? t.invite.alreadyOrder : t.invite.deadTitle}</h1>
+          {!invite.confirmedAt && <p className="text-sm text-muted-foreground">{t.invite.deadBody}</p>}
+          {claim && !invite.confirmedAt && !invite.revokedAt && <WithdrawClaimButton claimId={claim.id} />}
+        </Card>
+      </div>
+    );
+  }
 
   /**
    * ⚠️ เทียบอีเมลที่นี่ แล้วส่งลงไปแค่ค่าจริง/เท็จ
    * ห้ามส่งตัวอีเมลของใบลงไปที่ client component และห้ามแสดงบนหน้าจอ
    * ไม่งั้นลิงก์ที่ถูกส่งต่อกันมาจะกลายเป็นเครื่องมือตรวจอีเมลของคนอื่น
    */
-  const emailMatches =
-    Boolean(session) &&
-    (session!.user.email ?? "").toLowerCase() === invite.email.toLowerCase();
-
-  const dead = Boolean(invite.revokedAt) || invite.expired || Boolean(invite.confirmedAt);
-  const claimedByMe = invite.claims[0]?.userId === session?.user.id;
+  const emailMatches = session?.user.email.toLowerCase() === invite.email.toLowerCase();
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-10">
       <div className="flex items-center gap-3">
-        <UserAvatar
-          user={{
-            name: invite.page.user?.name ?? invite.page.displayName,
-            email: "",
-            image: invite.page.user?.image,
-          }}
-          className="size-11"
-        />
+        <ArtAvatar alt={invite.page.displayName} src={invite.page.avatar?.url} className="size-11" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{invite.page.displayName}</p>
           {invite.page.user?.handle ? (
@@ -66,10 +68,10 @@ export default async function InvitePage({ params }: Props) {
         </div>
       </div>
 
-      <Card className="mt-6 gap-3 border-primary/40 bg-primary/[0.03] p-6">
+      <Card className="mt-6 gap-3 p-5 [overflow-wrap:anywhere] sm:p-6">
         <div className="flex items-center gap-2">
           <FileText className="size-4 text-primary" />
-          <p className="font-medium">{t.invite.previewTitle}</p>
+          <h1 className="font-semibold">{t.invite.previewTitle}</h1>
         </div>
         <p className="text-sm text-muted-foreground">{invite.service?.title ?? "—"}</p>
 
@@ -131,16 +133,7 @@ export default async function InvitePage({ params }: Props) {
       </Card>
 
       <div className="mt-5">
-        {invite.confirmedAt ? (
-          <Card className="gap-1.5 p-5">
-            <p className="font-medium">{t.invite.alreadyOrder}</p>
-          </Card>
-        ) : dead ? (
-          <Card className="gap-1.5 p-5">
-            <p className="font-medium">{t.invite.deadTitle}</p>
-            <p className="text-sm text-muted-foreground">{t.invite.deadBody}</p>
-          </Card>
-        ) : !session ? (
+        {!session ? (
           <Card className="gap-3 p-5">
             <p className="text-sm text-muted-foreground">{t.invite.signInFirst}</p>
             <Button asChild className="w-full">
@@ -149,12 +142,12 @@ export default async function InvitePage({ params }: Props) {
               </Link>
             </Button>
           </Card>
-        ) : claimedByMe ? (
+        ) : claim ? (
           <Card className="gap-1.5 p-5">
             <p className="font-medium">{t.invite.claimedTitle}</p>
             <p className="text-sm text-muted-foreground">{t.invite.claimedBody}</p>
             {/* กดรับผิดใบหรือเปลี่ยนใจต้องถอนได้ — ไม่งั้นติดค้างโดยไม่มีปุ่มไหนช่วย */}
-            <WithdrawClaimButton claimId={invite.claims[0]!.id} />
+            <WithdrawClaimButton claimId={claim.id} />
           </Card>
         ) : !emailMatches ? (
           /* ไม่บอกว่าใบนี้ออกให้อีเมลไหน — บอกแค่ว่าไม่ใช่บัญชีนี้ */

@@ -37,6 +37,29 @@ export function verifiedSum(
   return rows.reduce((n, r) => (r.state === "verified" ? n + r.amountCents : n), 0);
 }
 
+/** The stored order total reflects confirmations and reversals. Never add unlike minor units. */
+export function receivedByCurrency(orders: readonly { currency: string; amountPaidCents: number }[]) {
+  const totals = new Map<string, bigint>();
+  for (const { currency, amountPaidCents } of orders) {
+    if (!amountPaidCents) continue;
+    totals.set(currency, (totals.get(currency) ?? BigInt(0)) + BigInt(amountPaidCents));
+  }
+  return [...totals].sort(([a], [b]) => a.localeCompare(b));
+}
+
+// The PromptPay payload always encodes ISO 4217 764. Never reinterpret other currencies as baht.
+export function supportsPaymentMethod(currency: string, method: string) {
+  return currency === "THB" || (method !== "promptpay" && method !== "true_wallet");
+}
+
+export function payoutChannels(currency: string, page: {
+  promptpayId: string | null; bankAccountNumber: string | null; trueWalletPhone: string | null;
+}) {
+  const promptpay = supportsPaymentMethod(currency, "promptpay") && page.promptpayId;
+  const wallet = supportsPaymentMethod(currency, "true_wallet") && page.trueWalletPhone;
+  return { promptpay, wallet, available: Boolean(promptpay || wallet || page.bankAccountNumber) };
+}
+
 /** ยอดคงค้าง — ไม่ติดลบ แม้ข้อมูลเก่าจะมียอดเกินราคางานอยู่แล้วก็ตาม */
 export function outstandingCents(order: { totalCents: number; amountPaidCents: number }): number {
   return Math.max(0, order.totalCents - order.amountPaidCents);

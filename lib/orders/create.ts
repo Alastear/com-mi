@@ -53,6 +53,7 @@ const CreateOrderSchema = z.object({
    * ส่งเลขปลอมมาก็ได้แค่ส่งคำขอไม่ผ่าน ราคาที่บันทึกไม่มีทางมาจากค่านี้
    */
   expectedTotalCents: z.number().int().min(0).max(1_000_000_000),
+  expectedCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
   expectedDepositCents: z.number().int().min(0).max(1_000_000_000),
 });
 
@@ -101,7 +102,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 
   const owner = await db.query.user.findFirst({
     columns: { id: true, plan: true },
-    where: eq(schema.user.handle, v.handle.toLowerCase()),
+    where: and(eq(schema.user.handle, v.handle.toLowerCase()), isNull(schema.user.suspendedAt)),
   });
   if (!owner) return { ok: false, error: "not_found" };
 
@@ -161,7 +162,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const depositCents = depositFor(quote.totalCents, service.depositPercent);
 
   // ลูกค้าเห็นคนละตัวเลขกับที่จะบันทึก = ไม่สร้างออเดอร์ ให้กลับไปดูราคาใหม่ก่อน (ดู `expectedTotalCents`)
-  if (quote.totalCents !== v.expectedTotalCents || depositCents !== v.expectedDepositCents ||
+  if (page.currency !== (v.expectedCurrency ?? "THB") ||
+      quote.totalCents !== v.expectedTotalCents || depositCents !== v.expectedDepositCents ||
       (v.expectedTerms !== undefined && v.expectedTerms !== page.tos.join("\n"))) {
     return { ok: false, error: "changed" };
   }
@@ -178,7 +180,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     owner,
     service,
     clientUserId: session.user.id,
-    actorUserId: session.user.id,
+    sessionId: session.session.id,
     quote: { ...quote, depositCents },
     brief, answers: checked.rows,
     referenceClaim: refs.length ? { ids:refs, sessionId:session.session.id } : undefined,

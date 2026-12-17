@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { isNotNullViolation } from "@/lib/db/pg-error";
 import type { BriefForm, PublicBrief } from "./form";
 import type { BriefShop } from "./policy";
 
@@ -49,10 +50,5 @@ export function insertBriefSnapshotSql(orderId: string, guard: BriefGuard, publi
       ${JSON.stringify(shown.fields)}::jsonb)`;
 }
 export function isStaleBriefSnapshot(err: unknown) {
-  for (let i = 0; i < 6 && err && typeof err === "object"; i++) {
-    const e = err as { code?: string; table?: string; column?: string; table_name?: string; column_name?: string; cause?: unknown };
-    if (e.code === "23502" && (e.table ?? e.table_name) === "order_brief_snapshot" && (e.column ?? e.column_name) === "version_id") return true;
-    err = e.cause;
-  }
-  return false;
+  return isNotNullViolation(err, "order_brief_snapshot", "version_id");
 }

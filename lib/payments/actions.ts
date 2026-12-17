@@ -14,7 +14,7 @@ import { lockOrder } from "@/lib/orders/lock";
 import { EVENT_AFTER } from "@/lib/orders/due-clock-sql";
 import { notify } from "@/lib/notifications/create";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
-import { checkReportAmount, fitsUnderTotal, isWholeBaht, paymentState, verifiedSum } from "./money";
+import { checkReportAmount, fitsUnderTotal, isWholeBaht, paymentState, supportsPaymentMethod, verifiedSum } from "./money";
 import { mayRecordDeposit, needsWorkApproval } from "./approval-policy";
 
 /**
@@ -111,7 +111,7 @@ export type PaymentResult =
 async function resolveOrder(code: string, userId: string) {
   const order = await getDb().query.order.findFirst({
     where: eq(schema.order.code, code),
-    columns: { id: true, code: true, clientUserId: true, totalCents: true, depositCents: true, approvedPreviewId: true, status: true },
+    columns: { id: true, code: true, clientUserId: true, currency: true, totalCents: true, depositCents: true, approvedPreviewId: true, status: true },
     with: { page: { columns: { userId: true } } },
   });
   if (!order) return null;
@@ -340,6 +340,7 @@ export async function recordPayment(input: z.input<typeof RecordSchema>): Promis
   const byCreator = order.isCreator;
   const rows = await loadPayments(order.id);
   if (v.paymentId && rows.some((r) => r.id === v.paymentId)) return { ok: true };
+  if (!supportsPaymentMethod(order.currency, v.method)) return { ok: false, error: "invalid" };
   // Final payments must originate from the client's payment report.
   if (byCreator && !mayRecordDeposit(verifiedSum(rows), order.depositCents, v.amountCents)) {
     return { ok: false, error: "forbidden" };

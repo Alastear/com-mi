@@ -8,6 +8,8 @@ import {
   outstandingCents,
   parseBaht,
   paymentState,
+  payoutChannels,
+  receivedByCurrency,
   toBahtInput,
   verifiedSum,
 } from "./money";
@@ -18,6 +20,18 @@ import {
  */
 
 const at = new Date("2026-09-01T00:00:00Z");
+
+it("keeps historical receipts separate and never generates baht-only payment options for USD", () => {
+  assert.deepEqual(receivedByCurrency([
+    { currency: "USD", amountPaidCents: 1350 }, { currency: "THB", amountPaidCents: 3550 },
+    { currency: "THB", amountPaidCents: 500 }, { currency: "EUR", amountPaidCents: 0 },
+  ]), [["THB", BigInt(4050)], ["USD", BigInt(1350)]]);
+  const page = { promptpayId: "phone", trueWalletPhone: "wallet", bankAccountNumber: null };
+  assert.equal(payoutChannels("THB", page).promptpay, "phone");
+  assert.equal(payoutChannels("USD", page).available, false);
+  const usd = payoutChannels("USD", { ...page, bankAccountNumber: "bank" });
+  assert.ok(usd.available && !usd.promptpay && !usd.wallet);
+});
 
 describe("สถานะของรายการชำระ", () => {
   it("ยังไม่มีใครตอบ = รอยืนยัน", () => {

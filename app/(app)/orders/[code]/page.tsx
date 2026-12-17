@@ -17,6 +17,7 @@ import { getLiveQuote, getOrderForCreator } from "@/lib/queries/orders";
 import { markThreadRead } from "@/lib/orders/actions";
 import { toThreadEntries } from "@/lib/orders/thread";
 import { toPaymentRows } from "@/lib/payments/rows";
+import { payoutChannels } from "@/lib/payments/money";
 import { PaymentPanel } from "@/components/app/payment-panel";
 import { DeliveryPanel } from "@/components/app/delivery-panel";
 import { QuoteBuilder } from "@/components/app/quote-builder";
@@ -61,6 +62,7 @@ export default async function OrderPage({ params }: Props) {
     pendingFiles,
   } = await readDelivery(order.id, order.deliveries);
   const remaining = order.totalCents - order.amountPaidCents;
+  const payout = payoutChannels(order.currency, order.page);
   const status = order.status as OrderStatus;
   const mode = paymentMode(status);
   const closed = closedText(t, status, completionOf(order.messages));
@@ -287,7 +289,7 @@ export default async function OrderPage({ params }: Props) {
                     depositCents={order.depositCents}
                     currency={order.currency}
                     payments={payments}
-                    hasPayout={Boolean(order.page.promptpayId || order.page.bankAccountNumber || order.page.trueWalletPhone)}
+                    hasPayout={payout.available}
                     closed
                   />
                 </>
@@ -306,7 +308,7 @@ export default async function OrderPage({ params }: Props) {
               currency={order.currency}
               payments={payments}
               // ครีเอเตอร์ไม่ต้องเห็น QR ของตัวเอง แต่ต้องรู้ว่าตั้งค่ารับเงินแล้วหรือยัง
-              hasPayout={Boolean(order.page.promptpayId || order.page.bankAccountNumber || order.page.trueWalletPhone)}
+              hasPayout={payout.available}
             />
           </Card>
           )}

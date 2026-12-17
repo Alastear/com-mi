@@ -245,6 +245,7 @@ export function PaymentPanel({
         ) : hasPayout ? (
           <ReportForm
             code={code}
+            currency={currency}
             qr={qr}
             dueNow={dueNow}
             outstanding={outstanding}
@@ -293,7 +294,7 @@ export function PaymentPanel({
             {t.payment.recordBlockedPending}
           </p>
         ) : (
-          <RecordForm code={code} dueNow={dueNow} outstanding={Math.min(outstanding, depositCents - paidCents)} money={money} />
+          <RecordForm code={code} currency={currency} dueNow={dueNow} outstanding={Math.min(outstanding, depositCents - paidCents)} money={money} />
         )
       ) : null}
 
@@ -350,6 +351,7 @@ function useRequestId() {
 
 function ReportForm({
   code,
+  currency,
   qr,
   dueNow,
   outstanding,
@@ -357,6 +359,7 @@ function ReportForm({
   channels,
 }: {
   code: string;
+  currency: string;
   qr: React.ReactNode;
   dueNow: number;
   outstanding: number;
@@ -394,7 +397,7 @@ function ReportForm({
       {selected?.method === "promptpay" || !selected ? qr : selected.details}
       <div>
         <Label htmlFor="pay-amount" className="text-sm">
-          {t.payment.amountSent}
+          {fill(t.payment.amountSent, { currency })}
         </Label>
         <Input
           id="pay-amount"
@@ -640,11 +643,13 @@ function PaymentItem({
  */
 function RecordForm({
   code,
+  currency,
   dueNow,
   outstanding,
   money,
 }: {
   code: string;
+  currency: string;
   dueNow: number;
   outstanding: number;
   money: (c: number) => string;
@@ -701,7 +706,7 @@ function RecordForm({
       <p className="text-xs leading-relaxed text-muted-foreground">{t.payment.recordReceivedHint}</p>
       <div>
         <Label htmlFor="record-amount" className="text-xs">
-          {t.payment.recordAmount}
+          {fill(t.payment.recordAmount, { currency })}
         </Label>
         <Input
           id="record-amount"

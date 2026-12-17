@@ -289,20 +289,25 @@ export async function getInviteByToken(token: string) {
   const row = await getDb().query.orderInvite.findFirst({
     where: eq(schema.orderInvite.token, token),
     columns: {
-      id: true,
       email: true,
       expiresAt: true,
       revokedAt: true,
       confirmedAt: true,
-      orderId: true,
     },
     with: {
       page: {
-        columns: { displayName: true, avatarMediaId: true },
-        with: { user: { columns: { handle: true, name: true, image: true } } },
+        columns: { displayName: true, suspendedAt: true, status: true, isPublished: true },
+        with: {
+          avatar: { columns: { url: true } },
+          user: { columns: { handle: true, suspendedAt: true } },
+        },
       },
-      service: { columns: { title: true } },
+      service: { columns: { title: true, isActive: true, deletedAt: true } },
       revisions: {
+        columns: {
+          id: true, lines: true, totalCents: true, depositCents: true, deliveryDays: true,
+          revisionsIncluded: true, note: true, tosSnapshot: true,
+        },
         where: and(
           isNull(schema.orderInviteRevision.supersededAt),
           isNull(schema.orderInviteRevision.acceptedAt),
@@ -315,7 +320,7 @@ export async function getInviteByToken(token: string) {
           isNull(schema.orderInviteClaim.withdrawnAt),
         ),
         limit: 1,
-        columns: { id: true, userId: true, claimedAt: true },
+        columns: { id: true, userId: true },
       },
     },
   });
@@ -323,6 +328,8 @@ export async function getInviteByToken(token: string) {
 
   return {
     ...row,
+    unavailable: !row.page.isPublished || Boolean(row.page.suspendedAt || row.page.user.suspendedAt)
+      || !["open", "waitlist"].includes(row.page.status) || !row.service?.isActive || Boolean(row.service.deletedAt),
     expired: Boolean(row.expiresAt && row.expiresAt.getTime() <= Date.now()),
   };
 }

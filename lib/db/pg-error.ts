@@ -27,3 +27,13 @@ export function isUniqueViolation(err: unknown, constraint: string): boolean {
   }
   return false;
 }
+
+/** A guarded insert can deliberately yield NULL to roll back the entire HTTP batch. */
+export function isNotNullViolation(err: unknown, table: string, column: string): boolean {
+  for (let depth = 0; depth < 6 && err && typeof err === "object"; depth++) {
+    const e = err as { code?: string; table?: string; column?: string; table_name?: string; column_name?: string; cause?: unknown };
+    if (e.code === "23502") return (e.table ?? e.table_name) === table && (e.column ?? e.column_name) === column;
+    err = e.cause;
+  }
+  return false;
+}

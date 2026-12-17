@@ -2,6 +2,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { sql } from "drizzle-orm";
+import { admittedShopSql } from "./intake-sql";
+import { isNotNullViolation } from "../db/pg-error";
 
 /**
  * ออเดอร์ต้องเกิดได้ทางเดียว
@@ -24,6 +29,49 @@ function sourceFiles(dir: string, acc: string[] = []): string[] {
 }
 
 describe("ทางสร้างออเดอร์", () => {
+  it("rechecks both accounts, the acting session, price currency and invitation consent at insert", async t => {
+    const pg = new PGlite();
+    t.after(() => pg.close());
+    const db = drizzle(pg);
+    const dir = join(process.cwd(), "lib/db/migrations");
+    for (const file of readdirSync(dir).filter(f => f.endsWith(".sql")).sort()) {
+      await pg.exec(readFileSync(join(dir, file), "utf8"));
+    }
+    await pg.exec(`insert into "user"(id,name,email) values ('seller','A','a@example.invalid'),('buyer','B','b@example.invalid');
+      insert into session(id,user_id,token,expires_at) select 's-'||id,id,id,now()+interval '1 hour' from "user";
+      insert into creator_page(id,user_id,display_name,is_published,currency) values ('p','seller','Studio',true,'USD');
+      insert into service(id,creator_page_id,slug,title) values ('s','p','art','Art');
+      insert into order_invite(id,token,creator_page_id,service_id,created_by_user_id,email)
+        values ('i','token','p','s','seller','b@example.invalid');
+      insert into order_invite_revision(id,invite_id,created_by_user_id,lines,subtotal_cents,total_cents,delivery_days,revisions_included)
+        values ('rev','i','seller','[]',5000,5000,7,1)`);
+    const common = { pageId: "p", serviceId: "s", ownerId: "seller", buyerId: "buyer", sessionId: "s-buyer" };
+    const store = { ...common, currency: "USD" };
+    const claim = { ...common, invite: { id: "i", revisionId: "rev" } };
+    const confirm = { ...common, sessionId: "s-seller", invite: { ...claim.invite, claimId: "c" } };
+    const admitted = async (v: Parameters<typeof admittedShopSql>[0]) =>
+      (await db.execute(sql`select ${admittedShopSql(v)} as shop`)).rows[0].shop;
+    assert.equal(await admitted(store), "p");
+    assert.equal(await admitted({ ...store, currency: "THB" }), null);
+    assert.equal(await admitted({ ...store, sessionId: "s-seller" }), null);
+    assert.equal(await admitted(claim), "p");
+    assert.equal(await admitted(confirm), null);
+    await pg.exec(`insert into order_invite_claim(id,invite_id,revision_id,user_id) values ('c','i','rev','buyer')`);
+    assert.equal(await admitted(confirm), "p");
+    for (const [table, id] of [['"user"', "seller"], ['"user"', "buyer"], ["creator_page", "p"]]) {
+      await pg.exec(`update ${table} set suspended_at=now() where id='${id}'`);
+      for (const v of [store, claim, confirm]) assert.equal(await admitted(v), null);
+      await pg.exec(`update ${table} set suspended_at=null where id='${id}'`);
+    }
+    await pg.exec("update order_invite_claim set withdrawn_at=now()");
+    await assert.rejects(db.execute(sql`insert into "order"(id,code,creator_page_id,client_user_id)
+      values ('o','ABCDEFGH',${admittedShopSql(confirm)},'buyer')`).execute(),
+    err => isNotNullViolation(err, "order", "creator_page_id"));
+    await pg.exec("delete from session where id='s-buyer'");
+    assert.equal(await admitted(store), null);
+    assert.equal(await admitted(claim), null);
+  });
+
   it("มีที่เดียวในทั้งโปรเจกต์ที่ insert แถว order ได้", () => {
     const root = process.cwd();
     const files = [...sourceFiles(join(root, "lib")), ...sourceFiles(join(root, "app"))];

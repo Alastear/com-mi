@@ -726,7 +726,7 @@ describe("ด่านใน SQL ที่เทสต์นี้รันไ�
     assert.match(qSet, /\.\.\.startClockOnAcceptSet\(now, quote\.depositCents\)/);
 
     // ครีเอเตอร์ยืนยันใบเชิญ
-    const inv = read("lib/orders/invite.ts");
+    const inv = read("lib/orders/new-order.ts");
     assert.match(inv, /\.set\(\{ status: "accepted", updatedAt: now, \.\.\.startClockOnAcceptSet\(now\) \}\)/);
   });
 
@@ -768,10 +768,10 @@ describe("ด่านใน SQL ที่เทสต์นี้รันไ�
     assert.ok(qBatch.indexOf("startClockOnAcceptSet(now, quote.depositCents)") < qBatch.indexOf("insertClockStartedEvent(order.id, now)"));
     assert.ok(qBatch.indexOf("insertClockStartedEvent(order.id, now)") < qBatch.indexOf("  ]);"));
 
-    const inv = read("lib/orders/invite.ts");
-    const iBatch = inv.slice(inv.lastIndexOf("await db.batch(["));
-    assert.ok(iBatch.indexOf("startClockOnAcceptSet(now)") < iBatch.indexOf("insertClockStartedEvent(created.orderId, now)"));
-    assert.ok(iBatch.indexOf("insertClockStartedEvent(created.orderId, now)") < iBatch.indexOf("  ]);"));
+    const inv = read("lib/orders/new-order.ts");
+    const iBatch = inv.slice(inv.indexOf("db.execute(lockInviteSql(invite.id))")).split("]);")[0];
+    assert.ok(iBatch.includes("startClockOnAcceptSet(now)"));
+    assert.ok(iBatch.indexOf("startClockOnAcceptSet(now)") < iBatch.indexOf("insertClockStartedEvent(orderId, now)"));
   });
 
   it("เลื่อนกำหนดส่งตอนมัดจำครบอยู่ใน UPDATE เดียวกับยอดเงิน และเช็ค 'ข้ามเส้น' + 'ครั้งเดียว'", () => {

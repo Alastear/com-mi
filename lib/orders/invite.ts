@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
-import { isUniqueViolation } from "@/lib/db/pg-error";
+import { isNotNullViolation, isUniqueViolation } from "@/lib/db/pg-error";
 import { newId } from "@/lib/db/id";
 import { getSession, requireCreator } from "@/lib/auth-guard";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -12,8 +12,7 @@ import { quoteFromLines, depositFor } from "./pricing";
 import { assertCanAcceptNewOrder, insertNewOrder } from "./new-order";
 import { generateInviteToken, isInviteToken } from "./invite-token";
 import { notify } from "@/lib/notifications/create";
-import { sql } from "drizzle-orm";
-import { insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
+import { admittedShopSql, lockInviteSql } from "./intake-sql";
 
 /**
  * ใบเชิญลูกค้า — ฝั่งครีเอเตอร์
@@ -213,6 +212,7 @@ export async function reviseInvite(input: z.input<typeof ReviseSchema>): Promise
   const now = new Date();
   try {
     await db.batch([
+      db.execute(lockInviteSql(invite.id)),
       db
         .update(schema.orderInviteRevision)
         .set({ supersededAt: now })
@@ -225,7 +225,8 @@ export async function reviseInvite(input: z.input<typeof ReviseSchema>): Promise
         ),
       db.insert(schema.orderInviteRevision).values({
         id: newId("irev"),
-        inviteId: invite.id,
+        inviteId: sql`(select id from order_invite where id=${invite.id} and created_by_user_id=${user.id}
+          and confirmed_at is null and revoked_at is null and (expires_at is null or expires_at>statement_timestamp()))`,
         createdByUserId: user.id,
         lines: quote.lines.map((l) => ({ label: l.label, amountCents: l.unitPriceCents })),
         subtotalCents: quote.subtotalCents,
@@ -257,6 +258,7 @@ export async function reviseInvite(input: z.input<typeof ReviseSchema>): Promise
         ),
     ]);
   } catch (err) {
+    if (isNotNullViolation(err, "order_invite_revision", "invite_id")) return { ok: false, error: "closed" };
     // ยิงพร้อมกันสองครั้งแล้วชน index — ตอบว่าชนกัน ไม่ใช่ปล่อยเป็น 500
     if (isUniqueViolation(err, "order_invite_revision_live_idx")) {
       return { ok: false, error: "conflict" };
@@ -297,22 +299,25 @@ export async function revokeInvite(inviteId: string): Promise<RevokeResult> {
   if (invite.confirmedAt) return { ok: false, error: "closed" };
 
   const now = new Date();
-  await db.batch([
+  const [revoked] = await db.batch([
     db
       .update(schema.orderInvite)
       .set({ revokedAt: now })
-      .where(and(eq(schema.orderInvite.id, inviteId), isNull(schema.orderInvite.revokedAt))),
+      .where(and(eq(schema.orderInvite.id, inviteId), isNull(schema.orderInvite.revokedAt), isNull(schema.orderInvite.confirmedAt)))
+      .returning({ id: schema.orderInvite.id }),
     db
       .update(schema.orderInviteClaim)
       .set({ rejectedAt: now })
       .where(
         and(
           eq(schema.orderInviteClaim.inviteId, inviteId),
+          sql`exists(select 1 from order_invite where id=${inviteId} and revoked_at is not null)`,
           isNull(schema.orderInviteClaim.rejectedAt),
           isNull(schema.orderInviteClaim.withdrawnAt),
         ),
       ),
   ]);
+  if (!revoked.length) return { ok: false, error: "closed" };
 
   revalidatePath("/invites");
   return { ok: true };
@@ -366,7 +371,7 @@ export async function claimInvite(token: string, revisionId: string): Promise<Cl
   const db = getDb();
   const invite = await db.query.orderInvite.findFirst({
     where: eq(schema.orderInvite.token, token),
-    columns: { id: true, email: true, revokedAt: true, confirmedAt: true, expiresAt: true },
+    columns: { id: true, email: true, revokedAt: true, confirmedAt: true, expiresAt: true, creatorPageId: true, serviceId: true },
     with: { page: { columns: { userId: true } } },
   });
   if (!invite) return { ok: false, error: "not_found" };
@@ -380,7 +385,7 @@ export async function claimInvite(token: string, revisionId: string): Promise<Cl
   if ((session.user.email ?? "").toLowerCase() !== invite.email.toLowerCase()) {
     return { ok: false, error: "wrong_account" };
   }
-  if (invite.revokedAt || invite.confirmedAt) return { ok: false, error: "closed" };
+  if (!invite.serviceId || invite.revokedAt || invite.confirmedAt) return { ok: false, error: "closed" };
   if (invite.expiresAt && invite.expiresAt.getTime() <= Date.now()) {
     return { ok: false, error: "closed" };
   }
@@ -391,23 +396,24 @@ export async function claimInvite(token: string, revisionId: string): Promise<Cl
      * เงื่อนไขทั้งหมดอยู่ใน `where` ของคำสั่งเขียนเอง — ศูนย์แถวคือคำตอบว่า "ไม่ผ่าน"
      * ฉบับต้องยังเปิดอยู่ และใบต้องยังไม่ถูกเพิกถอน/ยืนยัน/หมดอายุ ณ วินาทีที่เขียน
      */
-    const rows = await db.execute(sql`
-      insert into order_invite_claim (id, invite_id, revision_id, user_id)
-      select ${claimId}, ${invite.id}, ${revisionId}, ${session.user.id}
-      where exists (
-        select 1 from order_invite_revision r
-        where r.id = ${revisionId} and r.invite_id = ${invite.id}
-          and r.superseded_at is null and r.accepted_at is null
-      )
-      and exists (
-        select 1 from order_invite i
-        where i.id = ${invite.id} and i.revoked_at is null and i.confirmed_at is null
-          and (i.expires_at is null or i.expires_at > now())
-      )
-      returning id
-    `);
-    const inserted = Array.isArray(rows) ? rows.length : (rows.rows?.length ?? 0);
-    if (inserted === 0) return { ok: false, error: "superseded" };
+    const admitted = admittedShopSql({
+      pageId: invite.creatorPageId, ownerId: invite.page.userId, buyerId: session.user.id, sessionId: session.session.id,
+      serviceId: invite.serviceId, invite: { id: invite.id, revisionId },
+    });
+    const [, result] = await db.batch([
+      db.execute(lockInviteSql(invite.id)),
+      db.execute<{ accepted: boolean; superseded: boolean }>(sql`
+        with added as (
+          insert into order_invite_claim (id, invite_id, revision_id, user_id)
+          select ${claimId}, ${invite.id}, ${revisionId}, ${session.user.id}
+          where ${admitted} is not null returning id
+        )
+        select exists(select 1 from added) as accepted,
+          exists(select 1 from order_invite_revision where id=${revisionId}
+            and invite_id=${invite.id} and superseded_at is not null) as superseded
+      `),
+    ]);
+    if (!result.rows[0].accepted) return { ok: false, error: result.rows[0].superseded ? "superseded" : "closed" };
   } catch (err) {
     // มีคนกดรับใบนี้ค้างอยู่แล้ว — index บังคับว่าเปิดค้างได้คำขอเดียวต่อใบ
     if (isUniqueViolation(err, "order_invite_claim_live_idx")) {
@@ -453,12 +459,10 @@ export type ConfirmResult =
  * ⚠️ ด่านทุกข้อถูกตรวจ **ที่นี่** ไม่ใช่ตอนออกใบ ระหว่างสองจังหวะนั้นเวลาผ่านไปเป็นวันได้
  * ร้านอาจถูกระงับ ปิดรับงาน โควตาเต็ม หรือบริการถูกลบไปแล้ว
  *
- * ⚠️ เขียน `confirmedAt` แบบ compare-and-set ก่อนทำอย่างอื่น — ศูนย์แถวคือ
- * "มีคนยืนยันไปแล้ว" หรือ "ใบตายไปแล้ว" ถ้าเช็คด้วยการอ่านเฉย ๆ สองแท็บกดพร้อมกัน
- * จะได้ออเดอร์สองใบจากใบเชิญเดียว
+ * `insertNewOrder` ล็อกใบและตรวจสิทธิ์ซ้ำก่อนบันทึกการยืนยันพร้อมออเดอร์ใน batch เดียว
  */
 export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult> {
-  const { user } = await requireCreator();
+  const { user, session } = await requireCreator();
   if (!claimId || claimId.length > 64) return { ok: false, error: "invalid" };
 
   const db = getDb();
@@ -466,12 +470,14 @@ export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult
     where: eq(schema.orderInviteClaim.id, claimId),
     with: {
       revision: true,
-      user: { columns: { id: true, email: true } },
+      user: { columns: { email: true, suspendedAt: true } },
       invite: { with: { page: { columns: { id: true, userId: true, isPublished: true, suspendedAt: true, status: true } } } },
     },
   });
   if (!claim || claim.invite.page.userId !== user.id) return { ok: false, error: "not_found" };
-  if (claim.rejectedAt || claim.withdrawnAt) return { ok: false, error: "closed" };
+  if (claim.rejectedAt || claim.withdrawnAt || claim.user.suspendedAt ||
+      claim.invite.confirmedAt || claim.invite.revokedAt ||
+      claim.user.email.toLowerCase() !== claim.invite.email.toLowerCase()) return { ok: false, error: "closed" };
   if (claim.revision.supersededAt || claim.revision.acceptedAt) {
     return { ok: false, error: "closed" };
   }
@@ -484,6 +490,7 @@ export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult
     ? await db.query.service.findFirst({
         where: and(
           eq(schema.service.id, claim.invite.serviceId),
+          eq(schema.service.creatorPageId, claim.invite.page.id),
           eq(schema.service.isActive, true),
           isNull(schema.service.deletedAt),
         ),
@@ -494,7 +501,7 @@ export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult
 
   const owner = await db.query.user.findFirst({
     columns: { id: true, plan: true },
-    where: eq(schema.user.id, user.id),
+    where: and(eq(schema.user.id, user.id), isNull(schema.user.suspendedAt)),
   });
   if (!owner) return { ok: false, error: "not_found" };
 
@@ -505,26 +512,10 @@ export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult
   });
   if (!shopGate.ok) return { ok: false, error: shopGate.error === "not_found" ? "shop_closed" : shopGate.error };
 
-  const now = new Date();
-
-  // ด่านยืนยันได้ครั้งเดียว — เขียนก่อน ค่อยสร้างออเดอร์
-  const claimed = await db
-    .update(schema.orderInvite)
-    .set({ confirmedAt: now })
-    .where(
-      and(
-        eq(schema.orderInvite.id, claim.inviteId),
-        isNull(schema.orderInvite.confirmedAt),
-        isNull(schema.orderInvite.revokedAt),
-        sql`(${schema.orderInvite.expiresAt} is null or ${schema.orderInvite.expiresAt} > now())`,
-      ),
-    )
-    .returning({ id: schema.orderInvite.id });
-  if (claimed.length === 0) return { ok: false, error: "closed" };
-
   const rev = claim.revision;
   const created = await insertNewOrder({
-    page: { id: claim.invite.page.id, tos: rev.tosSnapshot },
+    // Invitation revisions are quoted and accepted in THB, separately from the storefront.
+    page: { id: claim.invite.page.id, tos: rev.tosSnapshot, currency: "THB" },
     owner,
     service: {
       id: service.id,
@@ -532,7 +523,7 @@ export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult
       revisionsIncluded: rev.revisionsIncluded,
     },
     clientUserId: claim.userId,
-    actorUserId: user.id,
+    sessionId: session.id,
     quote: {
       subtotalCents: rev.subtotalCents,
       addonsCents: rev.addonsCents,
@@ -547,50 +538,12 @@ export async function confirmInviteClaim(claimId: string): Promise<ConfirmResult
       })),
     },
     isPublicInQueue: false,
-    eventType: "invite_confirmed",
-    /**
-     * เวลาที่ **ลูกค้า** กดรับ ไม่ใช่ตอนนี้ — หลักฐานการยินยอมชิ้นเดียวที่มี
-     * ต้องชี้ไปที่การกดของลูกค้า ไม่ใช่การกดของครีเอเตอร์ที่เกิดทีหลังเป็นวัน
-     */
-    acceptedTosAt: claim.claimedAt,
+    invite: { id: claim.inviteId, revisionId: rev.id, claimId },
   });
 
   if (!created.ok) {
-    // ปลดล็อกคืนให้ลองใหม่ได้ — ยืนยันไม่สำเร็จต้องไม่ทำให้ใบตายไปเฉย ๆ
-    await db
-      .update(schema.orderInvite)
-      .set({ confirmedAt: null })
-      .where(eq(schema.orderInvite.id, claim.inviteId));
-    return { ok: false, error: created.error === "creator_full" ? "creator_full" : "not_found" };
+    return { ok: false, error: created.error === "creator_full" ? "creator_full" : "closed" };
   }
-
-  await db.batch([
-    /**
-     * ครีเอเตอร์เป็นคนร่างราคาและเป็นคนกดยืนยัน — การกดนั้นคือการตอบรับ
-     * ปล่อยไว้ที่ `requested` จะบอกลูกค้าว่า "รอครีเอเตอร์ตอบรับ" ทั้งที่เพิ่งตอบรับไปแล้ว
-     * และบอร์ดจะเอาไปวางในคอลัมน์คำขอใหม่ให้กดรับสิ่งที่รับไปแล้ว
-     *
-     * เขียนแบบมีเงื่อนไข — ถ้าพลาด ออเดอร์ค้างที่ `requested` แล้วกดปุ่มปกติต่อได้
-     *
-     * ใบเชิญไม่มีมัดจำ = เริ่มนับกำหนดส่งตรงนี้ (`clockStartsOnAccept`) — ออเดอร์เพิ่งเกิดไม่กี่ ms ก่อน
-     * วันที่แทบไม่ขยับ แต่ตั้ง `deposit_met_at` ไว้ให้ทุกออเดอร์ไม่มีมัดจำที่ตอบรับแล้วมีจุดเริ่มนับเหมือนกัน
-     * (ประวัติร้านอ่านจุดเริ่มจากคอลัมน์นี้) `now` ถูกจับไว้ก่อนสร้างออเดอร์ — `greatest()` ในตัวช่วยกันไว้แล้ว
-     */
-    db
-      .update(schema.order)
-      .set({ status: "accepted", updatedAt: now, ...startClockOnAcceptSet(now) })
-      .where(and(eq(schema.order.id, created.orderId), eq(schema.order.status, "requested"))),
-    // กำหนดส่งใหม่ลงเธรด — มีแถวเฉพาะเมื่อ UPDATE ข้างบนเพิ่งเริ่มนาฬิกา (ใบเชิญไม่มีมัดจำ)
-    insertClockStartedEvent(created.orderId, now),
-    db
-      .update(schema.orderInviteRevision)
-      .set({ acceptedAt: now })
-      .where(eq(schema.orderInviteRevision.id, rev.id)),
-    db
-      .update(schema.orderInvite)
-      .set({ orderId: created.orderId })
-      .where(eq(schema.orderInvite.id, claim.inviteId)),
-  ]);
 
   /**
    * ⚠️ ชนิดของ **ลูกค้า** — `order_created` คือ "มีคำขอใหม่เข้าร้าน" ที่เขียนถึงครีเอเตอร์
@@ -635,7 +588,7 @@ export async function withdrawClaim(claimId: string): Promise<WithdrawClaimResul
   const db = getDb();
   const claim = await db.query.orderInviteClaim.findFirst({
     where: eq(schema.orderInviteClaim.id, claimId),
-    columns: { id: true, userId: true, rejectedAt: true, withdrawnAt: true },
+    columns: { id: true, userId: true, inviteId: true, rejectedAt: true, withdrawnAt: true },
     with: { invite: { columns: { token: true, confirmedAt: true } } },
   });
   // คำขอของคนอื่นถอนไม่ได้ และตอบเหมือนไม่มีอยู่จริง
@@ -644,17 +597,18 @@ export async function withdrawClaim(claimId: string): Promise<WithdrawClaimResul
   // กลายเป็นออเดอร์ไปแล้วถอนที่นี่ไม่ได้ — ต้องไปยกเลิกที่ออเดอร์ซึ่งมีกติกาของมันเอง
   if (claim.invite.confirmedAt) return { ok: false, error: "closed" };
 
-  const updated = await db
-    .update(schema.orderInviteClaim)
-    .set({ withdrawnAt: new Date() })
-    .where(
-      and(
+  const [, updated] = await db.batch([
+    db.execute(lockInviteSql(claim.inviteId)),
+    db.update(schema.orderInviteClaim)
+      .set({ withdrawnAt: new Date() })
+      .where(and(
         eq(schema.orderInviteClaim.id, claimId),
+        sql`exists(select 1 from order_invite where id=${claim.inviteId} and confirmed_at is null)`,
         isNull(schema.orderInviteClaim.withdrawnAt),
         isNull(schema.orderInviteClaim.rejectedAt),
-      ),
-    )
-    .returning({ id: schema.orderInviteClaim.id });
+      ))
+      .returning({ id: schema.orderInviteClaim.id }),
+  ]);
   if (updated.length === 0) return { ok: false, error: "closed" };
 
   revalidatePath(`/i/${claim.invite.token}`);

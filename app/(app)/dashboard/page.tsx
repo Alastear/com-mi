@@ -15,6 +15,8 @@ import { ensureShop } from "@/lib/shop/ensure";
 import { SetupChecklist } from "@/components/app/setup-checklist";
 import { ACTIVE_STATUSES, type OrderStatus } from "@/lib/types";
 import { dueState } from "@/lib/orders/lifecycle";
+import { receivedByCurrency } from "@/lib/payments/money";
+import { receiptLabel } from "@/lib/analytics/report";
 import { daysUntil, formatBytes, formatMoney, formatRelative } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { fill, getDictionary } from "@/lib/i18n/dictionaries";
@@ -36,7 +38,6 @@ export default async function DashboardPage() {
   ]);
 
   const shopPageHref = user.handle ? shopHref(user.handle) : "/onboarding";
-  const currency = "THB";
 
   const active = allOrders.filter((o) => ACTIVE_STATUSES.includes(o.status as OrderStatus));
   const newRequests = active.filter((o) => o.status === "requested");
@@ -56,7 +57,7 @@ export default async function DashboardPage() {
    * ออเดอร์ที่ยังไม่จ่ายไม่ใช่รายได้ และตัวเลขที่สูงเกินจริงบนแดชบอร์ด
    * ทำให้ครีเอเตอร์วางแผนผิด
    */
-  const revenue = allOrders.reduce((sum, o) => sum + o.amountPaidCents, 0);
+  const revenue = receivedByCurrency(allOrders);
 
   // งานที่ต้องจัดการ: คำขอใหม่ + เลยกำหนด
   const needsAttention = active
@@ -77,7 +78,7 @@ export default async function DashboardPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:py-8">
       {/* หัวหน้าเพจ */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
           <UserAvatar user={user} className="size-11" />
           <div>
             <h1 className="text-xl font-semibold tracking-tight">
@@ -87,7 +88,7 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {user.handle ? (
             <CopyLinkButton
               value={shopUrl(user.handle)}
@@ -109,9 +110,9 @@ export default async function DashboardPage() {
       {progress && <SetupChecklist progress={progress} locale={locale} />}
 
       {/* ตัวเลขสรุป */}
-      <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="bg-card p-4">
+          <div key={s.label} className="glass-panel rounded-xl border p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm text-muted-foreground">{s.label}</p>
               <s.icon className={`size-4 ${s.tone}`} />
@@ -120,11 +121,11 @@ export default async function DashboardPage() {
           </div>
         ))}
 
-        <div className="min-w-0 bg-card p-4">
+        <div className="glass-panel min-w-0 rounded-xl border p-4">
           <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{t.redesign.allTimeRevenue}</p><Wallet className="size-4 text-primary" /></div>
-          <p className="tabular break-words text-2xl font-semibold xl:text-3xl">
-            {/* TODO Phase 1: อ่านสกุลเงินจาก creator_page */}
-            {formatMoney(revenue, currency, locale)}
+          <p className={cn("tabular font-semibold [overflow-wrap:anywhere]", revenue.length > 1 ? "text-base" : "text-2xl xl:text-3xl")}>
+            {revenue.length ? revenue.map(([currency, cents]) =>
+              <span key={currency} className="block">{receiptLabel(cents, currency, locale)}</span>) : "0"}
           </p>
           <p className="text-xs text-muted-foreground">{t.redesign.revenueHint}</p>
         </div>
@@ -210,7 +211,7 @@ export default async function DashboardPage() {
 
         {/* ขวา: โควตา + ความเคลื่อนไหว */}
         <aside className="space-y-6">
-          <Disclosure className="rounded-lg border bg-card px-4" title={fill(t.dashboard.quotaTitle, { plan: t.plan[plan.shown] })}
+          <Disclosure className="glass-panel rounded-lg border px-4" title={fill(t.dashboard.quotaTitle, { plan: t.plan[plan.shown] })}
             open={usage.activeOrders > freeLimits.active_orders || usage.services > freeLimits.services || storageUsed > freeLimits.storage_bytes || undefined}>
             {/* ชื่อแพ็กเกจตามที่ใช้จริง — ช่วงเบต้าลิมิตข้างล่างเป็นของ Pro ถ้าหัวข้อยังเขียนว่า Free จะขัดกันเอง */}
             <div className="space-y-4">

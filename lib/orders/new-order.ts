@@ -1,10 +1,12 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { isUniqueViolation } from "@/lib/db/pg-error";
+import { isUniqueViolation, isNotNullViolation } from "@/lib/db/pg-error";
 import { newId } from "@/lib/db/id";
 import { effectivePlan, PLANS, type PlanId } from "@/lib/billing/plans";
 import { ACTIVE_STATUSES } from "@/lib/types";
 import { generateOrderCode } from "./code";
+import { admittedShopSql, claimedAtSql, lockInviteSql, type Invitation } from "./intake-sql";
+import { insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
 import type { PriceLine } from "./pricing";
 import type { OrderBrief } from "@/lib/briefs/server";
 import { insertBriefSnapshotSql } from "@/lib/briefs/sql";
@@ -74,8 +76,8 @@ export type NewOrderAnswer = { key: string; label: string; value: string | strin
  * ถ้าคำสั่งไหนพัง จะไม่มีออเดอร์ครึ่ง ๆ กลาง ๆ ค้างไว้
  */
 export async function insertNewOrder(input: {
-  page: { id: string; tos: string[] };
-  owner: { plan: string | null };
+  page: { id: string; tos: string[]; currency: string };
+  owner: { id: string; plan: string | null };
   service: { id: string; deliveryDays: number; revisionsIncluded: number };
   clientUserId: string;
   quote: {
@@ -97,22 +99,13 @@ export async function insertNewOrder(input: {
   brief?: OrderBrief;
   referenceClaim?: { ids: string[]; sessionId: string };
   isPublicInQueue: boolean;
-  /** ใครเป็นคนทำให้ออเดอร์นี้เกิด — ขึ้นบน timeline เป็น event แรก */
-  actorUserId: string;
-  eventType?: string;
-  /**
-   * เวลาที่ลูกค้ายอมรับข้อตกลงจริง ๆ — ไม่ใส่ = ตอนนี้
-   *
-   * มีไว้เพราะทางสร้างออเดอร์ที่ลูกค้ากดยอมรับคนละจังหวะกับที่ออเดอร์เกิด
-   * (ใบเชิญ: ลูกค้ากดรับวันนี้ ครีเอเตอร์ยืนยันอีกสามวัน) ถ้าประทับเวลาตอนเขียนแถว
-   * หลักฐานการยินยอมชิ้นเดียวที่แพลตฟอร์มมีจะชี้ไปที่การกดของครีเอเตอร์ ไม่ใช่ของลูกค้า
-   */
-  acceptedTosAt?: Date;
+  sessionId: string;
+  invite?: Invitation;
 }): Promise<
-  { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" }
+  { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" | "shop_closed" }
 > {
   const db = getDb();
-  const { page, service, quote } = input;
+  const { page, service, quote, invite } = input;
   const answers = input.answers ?? [];
 
   /**
@@ -142,17 +135,20 @@ export async function insertNewOrder(input: {
 
   const orderId = newId("ord");
   // An invitation has its own recipient and event. Old schemas continue to use notify().
-  const withOutbox = (input.eventType ?? "order_created") === "order_created" && await orderOutboxReady(page.id);
+  const withOutbox = !invite && await orderOutboxReady(page.id);
   const now = new Date();
   const dueAt = new Date(now.getTime() + service.deliveryDays * 86_400_000);
 
   const values = {
     id: orderId,
-    creatorPageId: page.id,
+    creatorPageId: admittedShopSql({
+      pageId: page.id, serviceId: service.id, ownerId: input.owner.id, buyerId: input.clientUserId,
+      sessionId: input.sessionId, ...(invite ? { invite } : { currency: page.currency }),
+    }),
     clientUserId: input.clientUserId,
     serviceId: service.id,
     status: "requested" as const,
-    currency: "THB",
+    currency: page.currency,
     subtotalCents: quote.subtotalCents,
     addonsCents: quote.addonsCents,
     totalCents: quote.totalCents,
@@ -160,7 +156,7 @@ export async function insertNewOrder(input: {
     revisionsAllowed: service.revisionsIncluded,
     // แช่ TOS ฉบับที่ลูกค้าเห็นตอนกดยอมรับ — ครีเอเตอร์แก้ทีหลังไม่ย้อนหลังมาที่ออเดอร์นี้
     tosSnapshot: page.tos,
-    acceptedTosAt: input.acceptedTosAt ?? now,
+    acceptedTosAt: invite ? claimedAtSql(invite) : now,
     dueAt,
     isPublicInQueue: input.isPublicInQueue,
     createdAt: now,
@@ -194,9 +190,9 @@ export async function insertNewOrder(input: {
     const insertEvent = db.insert(schema.message).values({
       id: newId("msg"),
       orderId,
-      senderUserId: input.actorUserId,
+      senderUserId: invite ? input.owner.id : input.clientUserId,
       isSystemEvent: true,
-      eventType: input.eventType ?? "order_created",
+      eventType: invite ? "invite_confirmed" : "order_created",
       createdAt: now,
     });
 
@@ -224,9 +220,25 @@ export async function insertNewOrder(input: {
         ]);
         return { ok: true, orderId, code, notice: result.rows[0] };
       }
-      await db.batch([insertOrder, ...details]);
+      if (invite) {
+        // Confirming a claim is also acceptance. Never consume the invitation without
+        // the matching order, frozen terms, deposit clock and timeline, or vice versa.
+        await db.batch([
+          db.execute(lockInviteSql(invite.id)),
+          insertOrder, ...details,
+          db.update(schema.order)
+            .set({ status: "accepted", updatedAt: now, ...startClockOnAcceptSet(now) })
+            .where(eq(schema.order.id, orderId)),
+          insertClockStartedEvent(orderId, now),
+          db.update(schema.orderInviteRevision).set({ acceptedAt: now }).where(eq(schema.orderInviteRevision.id, invite.revisionId)),
+          db.update(schema.orderInvite).set({ confirmedAt: now, orderId }).where(eq(schema.orderInvite.id, invite.id)),
+        ]);
+      } else {
+        await db.batch([insertOrder, ...details]);
+      }
       return { ok: true, orderId, code };
     } catch (err) {
+      if (isNotNullViolation(err, "order", "creator_page_id")) return { ok: false, error: "shop_closed" };
       if (attempt === 0 && isUniqueViolation(err, "order_code_unique")) continue;
       throw err;
     }

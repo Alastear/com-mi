@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CircleSlash } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CircleSlash, ClipboardList } from "lucide-react";
+import { OrderStatusPill } from "@/components/status-pill";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { requireSession } from "@/lib/auth-guard";
@@ -15,7 +15,7 @@ import { paymentMode } from "@/lib/orders/release";
 import { closedText, completionOf, dueHasDate, dueLabel } from "@/lib/orders/labels";
 import { withOpenQuoteDeposit } from "@/lib/orders/lifecycle";
 import { moneyMoved } from "@/lib/orders/cancel";
-import { dueNowCents } from "@/lib/payments/money";
+import { dueNowCents, payoutChannels } from "@/lib/payments/money";
 import { PaymentPanel } from "@/components/app/payment-panel";
 import { DeliveryPanel } from "@/components/app/delivery-panel";
 import { readDelivery } from "@/lib/delivery/read";
@@ -72,20 +72,14 @@ export default async function ClientRequestPage({ params }: Props) {
   const liveQuote = order.status === "quoted" ? await getLiveQuote(order.id) : null;
   // ยอดใน QR ต้องเป็นตัวเดียวกับที่แผงชำระเงินโชว์ — ใช้ฟังก์ชันเดียวกัน ไม่คำนวณซ้ำสองที่
   const amountDue = dueNowCents(order);
+  const payout = payoutChannels(order.currency, order.page);
   const status = order.status as OrderStatus;
   const mode = paymentMode(status);
   const closed = closedText(t, status, completionOf(order.messages));
   const payments = toPaymentRows(order.payments);
-  /**
-   * หัวการ์ดบอกว่าออเดอร์อยู่ตรงไหน ไม่ใช่ "ส่งคำขอแล้ว" ตลอดกาล
-   *
-   * เดิมออเดอร์ที่ยกเลิก/ปฏิเสธ/หมดอายุยังขึ้นติ๊กเขียว "ส่งคำขอแล้ว — ครีเอเตอร์จะติดต่อกลับ"
-   * ลูกค้าจึงนั่งรอคนที่ปฏิเสธไปแล้ว ออเดอร์ที่จบแล้วใช้หัวข้อเดียวกับแผงเงิน (`closedText`)
-   * ไอคอนเป็นกลาง ไม่ใช่เครื่องหมายถูก — เสร็จสมบูรณ์เท่านั้นที่ได้ติ๊กเขียว
-   */
-  const header = closed
-    ? { title: closed.title, hint: closed.body, done: status === "completed" }
-    : { title: t.order.sent, hint: t.order.sentHint, done: true };
+  // Only a newly submitted request is waiting for the first response.
+  const title = closed?.title ?? (status === "requested" ? t.order.sent : t.order.details);
+  const hint = closed?.body ?? (status === "requested" ? t.order.sentHint : null);
   /**
    * กำหนดส่งฝั่งลูกค้า — ตัวเดียวกับบอร์ดของครีเอเตอร์ (`dueLabel`) สองฝั่งจึงเห็นตรงกันเสมอ
    * ว่างานเลยกำหนดหรือยัง ถ้าฝั่งหนึ่งขึ้นแดงอีกฝั่งไม่ขึ้น จะเถียงกันจากหน้าจอคนละแบบ
@@ -109,7 +103,7 @@ export default async function ClientRequestPage({ params }: Props) {
   const canReview = reviewEligibility({ status, paidOnce: paidOnce(order.payments) }) === "ok";
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8">
+    <div className="mx-auto w-full max-w-2xl px-4 py-8 [overflow-wrap:anywhere]">
       {handle ? (
         <Link
           href={shopHref(handle)}
@@ -120,25 +114,27 @@ export default async function ClientRequestPage({ params }: Props) {
         </Link>
       ) : null}
 
-      <Card className="mt-4 gap-4 p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="flex items-center gap-2 text-lg font-semibold">
-              {header.done ? (
-                <CheckCircle2 className="size-5 text-success" />
+      <Card className="mt-4 gap-4 p-5 sm:p-6">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="flex items-center gap-2 text-lg font-semibold">
+              {status === "requested" || status === "completed" ? (
+                <CheckCircle2 className="size-5 shrink-0 text-success" />
+              ) : closed ? (
+                <CircleSlash className="size-5 shrink-0 text-muted-foreground" />
               ) : (
-                <CircleSlash className="size-5 text-muted-foreground" />
+                <ClipboardList className="size-5 shrink-0 text-primary" />
               )}
-              {header.title}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">{header.hint}</p>
+              {title}
+            </h1>
+            <OrderStatusPill status={status} />
           </div>
-          <Badge variant="secondary">{t.orderStatus[order.status as OrderStatus]}</Badge>
+          {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
         </div>
 
         <Separator />
 
-        <dl className="grid gap-2 text-sm sm:grid-cols-[140px_1fr]">
+        <dl className="grid grid-cols-[minmax(0,32%)_minmax(0,1fr)] gap-2 text-sm sm:grid-cols-[140px_1fr]">
           <dt className="text-muted-foreground">{t.order.code}</dt>
           <dd className="tabular font-mono font-medium">{order.code}</dd>
 
@@ -182,7 +178,7 @@ export default async function ClientRequestPage({ params }: Props) {
       ) : null}
 
       <Card className="mt-4 gap-3 p-6">
-        <p className="font-medium">{t.service.total}</p>
+        <h2 className="font-medium">{t.order.breakdown}</h2>
         <ul className="space-y-2 text-sm">
           {order.items.map((item) => (
             <li key={item.id} className="flex justify-between gap-3">
@@ -212,7 +208,7 @@ export default async function ClientRequestPage({ params }: Props) {
 
       {order.answers.length > 0 ? (
         <Card className="mt-4 gap-3 p-6">
-          <p className="font-medium">{t.order.brief}</p>
+          <h2 className="font-medium">{t.order.brief}</h2>
           <dl className="space-y-2 text-sm">
             {order.answers.map((a) => (
               <div key={a.id} className="grid gap-1 sm:grid-cols-[140px_1fr] sm:gap-2">
@@ -231,9 +227,9 @@ export default async function ClientRequestPage({ params }: Props) {
         ปุ่มที่ลูกค้าเห็นจึงมาจาก state machine ชุดเดียวกัน — ไม่มีทางหลุดว่า
         ฝั่งหนึ่งกดได้อีกฝั่งกดไม่ได้เพราะเขียนรายการปุ่มไว้คนละที่
       */}
-      <div className="mt-4">
+      <div className="mt-4 space-y-4">
         <WorkPreviewPanel code={order.code} viewer="client" status={order.status as OrderStatus} />
-          <OrderThread
+        <OrderThread
           code={order.code}
           entries={toThreadEntries(order.messages)}
           currentUserId={session.user.id}
@@ -287,7 +283,7 @@ export default async function ClientRequestPage({ params }: Props) {
             <>
               <Separator />
               <PaymentPanel
-              finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
+                finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
                 code={order.code}
                 viewer="client"
                 totalCents={order.totalCents}
@@ -295,7 +291,7 @@ export default async function ClientRequestPage({ params }: Props) {
                 depositCents={order.depositCents}
                 currency={order.currency}
                 payments={payments}
-                hasPayout={Boolean(order.page.promptpayId || order.page.bankAccountNumber || order.page.trueWalletPhone)}
+                hasPayout={payout.available}
                 closed
               />
             </>
@@ -303,9 +299,9 @@ export default async function ClientRequestPage({ params }: Props) {
         </Card>
       ) : (
       <Card className="mt-4 gap-3 p-6">
-        <p className="font-medium">{t.payment.title}</p>
+        <h2 className="font-medium">{t.payment.title}</h2>
         <PaymentPanel
-              finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
+          finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
           code={order.code}
           viewer="client"
           totalCents={order.totalCents}
@@ -313,22 +309,22 @@ export default async function ClientRequestPage({ params }: Props) {
           depositCents={order.depositCents}
           currency={order.currency}
           payments={payments}
-          hasPayout={Boolean(order.page.promptpayId || order.page.bankAccountNumber || order.page.trueWalletPhone)}
+          hasPayout={payout.available}
           /*
             QR สร้างฝั่ง server แล้วส่งเป็น element ลงมา
             หมายเลข PromptPay จึงไม่เคยถูก serialize ไปอยู่ใน payload ของหน้า
             และ payload ที่ลูกค้าสแกนก็ไม่มีทางถูกแก้จากฝั่ง client
           */
           channels={[
-            ...(order.page.promptpayId ? [{ method: "promptpay" as const, label: "PromptPay", details: null }] : []),
+            ...(payout.promptpay ? [{ method: "promptpay" as const, label: "PromptPay", details: null }] : []),
             ...(order.page.bankAccountNumber ? [{ method: "bank_transfer" as const, label: locale === "th" ? "บัญชีธนาคาร" : "Bank transfer", details: <div className="rounded-lg border p-4"><p className="font-medium">{order.page.bankName}</p><p className="mt-1 select-all text-lg font-semibold tabular-nums">{order.page.bankAccountNumber}</p><p className="text-sm">{order.page.bankAccountName}</p></div> }] : []),
-            ...(order.page.trueWalletPhone ? [{ method: "true_wallet" as const, label: "TrueMoney Wallet", details: <div className="rounded-lg border p-4"><p className="font-medium">TrueMoney Wallet</p><p className="mt-1 select-all text-lg font-semibold tabular-nums">{order.page.trueWalletPhone}</p><p className="text-sm">{order.page.trueWalletName}</p></div> }] : []),
+            ...(payout.wallet ? [{ method: "true_wallet" as const, label: "TrueMoney Wallet", details: <div className="rounded-lg border p-4"><p className="font-medium">TrueMoney Wallet</p><p className="mt-1 select-all text-lg font-semibold tabular-nums">{payout.wallet}</p><p className="text-sm">{order.page.trueWalletName}</p></div> }] : []),
           ]}
           qr={
-            order.page.promptpayId ? (
+            payout.promptpay ? (
               <PromptPayQR
                 type={(order.page.promptpayType ?? "phone") as PromptPayType}
-                id={order.page.promptpayId}
+                id={payout.promptpay}
                 payeeName={order.page.promptpayName}
                 amountSatang={amountDue}
                 locale={locale}

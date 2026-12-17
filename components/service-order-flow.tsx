@@ -239,6 +239,7 @@ export function ServiceOrderFlow({
         isPublicInQueue: !hideFromQueue,
         // ตัวเลขที่ลูกค้าเห็นอยู่ตอนกด — server เทียบกับที่คิดได้ ไม่ตรง = `changed` ไม่สร้างออเดอร์
         expectedTotalCents: total,
+        expectedCurrency: shop.currency,
         expectedDepositCents: deposit.kind === "none" ? 0 : deposit.cents,
       }).catch(() => null);
       if (!res) { toast.error(t.orderError.generic); return; }
