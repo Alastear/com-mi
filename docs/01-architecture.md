@@ -173,13 +173,13 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30,      // 30 วัน
     updateAge: 60 * 60 * 24,           // ต่ออายุวันละครั้ง (ลด write ลง DB)
-    cookieCache: { enabled: true, maxAge: 5 * 60 },  // ⭐ สำคัญมาก — ดูด้านล่าง
+    cookieCache: { enabled: false },   // ตรวจ session ปัจจุบันทุก request
   },
   user: {
     additionalFields: {
-      handle:    { type: 'string', required: false },
-      plan:      { type: 'string', defaultValue: 'free' },
-      planUntil: { type: 'date',   required: false },
+      handle:    { type: 'string', required: false, input: false },
+      plan:      { type: 'string', defaultValue: 'free', input: false },
+      planUntil: { type: 'date',   required: false, input: false },
     },
   },
 })
@@ -218,48 +218,17 @@ Next วิเคราะห์ค่านี้ตอน compile จึงร
 
 ---
 
-### ⚠️ กับดัก: แก้ฟิลด์ของ `user` ตรง ๆ แล้วต้อง refresh `cookieCache` เสมอ
+### Session และการเพิกถอนสิทธิ์
 
-**เจอจริงตอนทำ `/onboarding` — ผู้ใช้ติดลูป**
+ปิด `cookieCache` ใน [lib/auth.ts](../lib/auth.ts) เพราะสำเนาที่เซ็นแล้วเคยให้เข้าหน้าส่วนตัวต่อได้แม้เพิกถอน session ใน DB แล้ว คุกกี้ยังใช้ระบุ session แต่ [getSession](../lib/auth-guard.ts) ตรวจข้อมูลปัจจุบันและไม่รับบัญชีที่ถูกระงับ เมื่อเปลี่ยน `handle` ระหว่าง onboarding ให้ redirect ไปหน้าถัดไปได้เลย
 
-`cookieCache` เก็บ session ที่เซ็นแล้วไว้ในคุกกี้ 5 นาที และ **ไม่รู้เลย**ว่าเราไป `UPDATE` แถวใน DB
-พอ Server Action ตั้ง `handle` เสร็จแล้ว `redirect("/dashboard")` →
-`requireCreator()` อ่านจากคุกกี้ที่ยังบอกว่า `handle = null` → เด้งกลับ `/onboarding` →
-**วนแบบนี้จนกว่าคุกกี้จะหมดอายุใน 5 นาที**
+React `cache()` รวมการอ่านซ้ำของ layout และ page ภายในการ render เดียวเท่านั้น Server Action และ Route Handler ต้องตรวจสิทธิ์เองทุกครั้ง `requireAdmin` ตรวจ role บัญชีและ session ที่ยังไม่หมดอายุใน query เดียว การเขียนออเดอร์และตั้งค่าช่องทางตรวจซ้ำใน SQL ใกล้จุดบันทึก
 
-> ตัวเลือก `cookieCache.version` **ใช้แก้เคสนี้ไม่ได้** — โค้ดของ Better Auth คำนวณ version
-> จากข้อมูลที่อยู่ใน cache เองแล้วเทียบกับตัวมันเอง จึงไว้สำหรับ bust cache ตอนเปลี่ยนโครง session
-> ไม่ใช่ตอนข้อมูลใน DB เปลี่ยน
+ทดสอบด้วยคุกกี้ที่เซ็นจากรุ่นเดิมในระบบจำลอง: หลังลบ session แล้ว `/dashboard` ส่งกลับไป `/sign-in` และ `/api/notifications` ตอบ 401 ตั้งแต่ request ถัดไป
 
-วิธีแก้ — บังคับอ่านจาก DB แล้วเขียน cache ใหม่ ก่อน `redirect()`:
+### ช่องทางเข้าสู่ระบบ
 
-```ts
-await db.update(schema.user).set({ handle }).where(eq(schema.user.id, user.id))
-
-// อ่านข้าม cache → เขียน cache ชุดใหม่ (คุกกี้ apply ผ่าน plugin nextCookies())
-await getAuth().api.getSession({
-  headers: await headers(),
-  query: { disableCookieCache: true },
-})
-
-redirect("/dashboard")
-```
-
-**ใช้กฎเดียวกันกับทุกฟิลด์ที่อยู่ใน session** — `handle`, `plan`, `planUntil`, `role`
-โดยเฉพาะตอน Stripe webhook อัปเกรดเป็น Pro: webhook แก้ DB จากนอก request ของผู้ใช้
-จึง refresh คุกกี้ให้ไม่ได้ → หน้า success ต้องเรียก refresh เองฝั่ง client
-ไม่งั้นผู้ใช้จ่ายเงินแล้วแต่ยังเห็นฟีเจอร์ล็อกอยู่นานถึง 5 นาที
-
----
-
-**`cookieCache` คือฟีเจอร์ที่ประหยัดที่สุดในไฟล์นี้** — เก็บ session ที่เซ็นแล้วไว้ในคุกกี้ 5 นาที
-ทำให้ทุก request ไม่ต้องยิง `SELECT * FROM session` เข้า Neon
-สำหรับแอปที่มี navigation ถี่ ๆ อันนี้ลด DB read ได้ระดับ 80–90%
-
-### แผนการล็อกอิน
-- **Phase 1:** Google เท่านั้น (ตามที่ระบุ) — ลด support burden เรื่อง password reset ได้ทั้งหมด
-- **Phase 3:** เพิ่ม Discord และ Twitter/X — ชุมชนอาร์ตอยู่บนสองแพลตฟอร์มนี้ และ Discord login เปิดทางให้ส่งแจ้งเตือนเข้า DM ได้ด้วย
-- ไม่ทำ email + password
+รองรับ Google และอีเมล/รหัสผ่านพร้อม OTP เมื่อตั้งค่าระบบอีเมล ดูเงื่อนไขใน [lib/auth.ts](../lib/auth.ts) ส่วน [Discord](ROLLOUT-IMPLEMENTATION.md#dsc) ใช้ webhook ของร้าน ไม่ผูกกับบัญชีเข้าสู่ระบบ
 
 ### Route protection ด้วย `proxy.ts` (Next 16 เปลี่ยนชื่อจาก `middleware.ts`)
 
@@ -490,15 +459,13 @@ Vercel Fluid Compute คิดเงินตาม **active CPU + provisioned m
 const delay = Math.min(60_000, 5_000 * 2 ** consecutiveEmptyPolls)
 if (document.visibilityState !== 'visible') return  // ไม่ยิงเลย
 ```
-endpoint `/api/notifications/poll` ตอบด้วย `304 Not Modified` เมื่อไม่มีของใหม่
-→ ไม่แตะ DB (เทียบ `If-None-Match` กับ `lastNotificationAt` ที่อยู่ใน session cookie cache)
+[`/api/notifications`](../app/api/notifications/route.ts) ตรวจ session และอ่านยอดที่ยังไม่อ่านกับรายการล่าสุดจาก DB ก่อนเทียบ `If-None-Match` ตอบ `304 Not Modified` เมื่อข้อมูลตรงกัน ทั้ง 200 และ 304 ใช้ `private, no-store`
 
-**Web Push คือฟีเจอร์ Pro** — ตรงกับที่ผู้ใช้ระบุว่า paid tier "อาจจะมีระบบแจ้งเตือน"
-free tier ได้ in-app badge + email digest วันละครั้ง, Pro ได้ push ทันที + Discord webhook + LINE
+**สถานะปัจจุบัน:** ดู[ตารางช่องทางและกลุ่มทดลอง](ROLLOUT-IMPLEMENTATION.md#rel) รายการด้านล่างเป็นแนวทางพัฒนา ไม่ใช่สิ่งที่ขายแล้ว
 
 ### ช่องทางแจ้งเตือนของ Pro
 1. **Web Push** — `web-push` + VAPID, service worker ที่ `public/sw.js`
-2. **Discord webhook** — ครีเอเตอร์วาง webhook URL ของเซิร์ฟเวอร์ตัวเอง (implement 20 บรรทัด, ชุมชนอาร์ตชอบมาก)
+2. **Discord webhook** — ร้านทดลองเชื่อมหนึ่งปลายทาง ทดสอบและเปิดใช้เองสำหรับคำขอใหม่ผ่าน REL
 3. **LINE Messaging API** — สำคัญสำหรับตลาดไทย แต่ต้องสมัคร LINE Official Account → ยกไป Phase 3
 4. **Email ทันที** ผ่าน Resend
 

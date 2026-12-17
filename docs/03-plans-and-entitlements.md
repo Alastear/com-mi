@@ -214,14 +214,11 @@ export async function requireFeature(user: SessionUser, feature: Feature) {
 
 > **ห้ามเช็คแค่ที่ UI เด็ดขาด** — ใครก็เรียก Server Action ตรงได้
 
-### 4.4 อ่าน plan โดยไม่แตะ DB
+### 4.4 อ่านสิทธิ์ปัจจุบัน
 
-`user.plan` และ `user.planUntil` เป็น additionalFields ของ Better Auth และอยู่ใน session cookie cache (5 นาที ดู `01-architecture §3`)
-→ `can()` / `limitOf()` เป็นฟังก์ชัน **synchronous ล้วน ไม่มี I/O**
-→ เรียกได้ทุกที่ทั้งใน RSC และ Server Action โดยไม่มีต้นทุน
+`user.plan` และ `user.planUntil` เป็น additionalFields ของ Better Auth ที่ฝั่ง client เขียนไม่ได้ ปิด `cookieCache` แล้ว (ดู [สถาปัตยกรรม](01-architecture.md)) การแสดงสถานะใช้ข้อมูลของ request นี้ การให้สิทธิ์ฟีเจอร์ทดลองตรวจเจ้าของ วันหมดอายุ สถานะร้านและกลุ่มทดลองจาก DB ผ่าน [server guard](../lib/capabilities/server.ts) ทุกครั้งที่เขียน ส่วนฟังก์ชันคำนวณสิทธิ์รับค่าที่ตรวจแล้วโดยไม่ทำ I/O เอง
 
-หลังจ่ายเงินสำเร็จ Stripe webhook อัปเดต DB แล้ว invalidate session ของ user คนนั้น → รอบถัดไปได้ plan ใหม่ภายใน ≤5 นาที
-ระหว่างนั้นหน้า success จะ `refreshSession()` ให้ทันที ผู้ใช้จึงไม่รู้สึกว่ารอ
+Billing ด้านล่างเป็นแผน เมื่อเพิ่ม webhook ต้องใช้ผลบันทึกฝั่งเซิร์ฟเวอร์เป็นหลัก ห้ามให้สิทธิ์จากการเข้าหน้า success
 
 ---
 

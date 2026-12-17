@@ -15,7 +15,7 @@ export const user = pgTable("user", {
   image: text("image"),
 
   // ── additionalFields (ดู lib/auth.ts) ────────────────────────
-  // อยู่บน user ไม่ใช่ตารางแยก เพื่อให้อ่านได้จาก session cookie cache โดยไม่ต้อง join
+  // อยู่บน user เพื่อให้อ่านได้พร้อมกับ session
   /** ชื่อใน URL `/@handle` — null จนกว่าจะทำ onboarding เสร็จ */
   handle: text("handle").unique(),
   plan: text("plan").notNull().default("free"),
@@ -28,9 +28,6 @@ export const user = pgTable("user", {
    * บังคับที่ `databaseHooks.session.create.before` ใน lib/auth.ts ซึ่งทำงานตอน
    * "สร้าง session ใหม่" เท่านั้น จึงต้องลบ session เดิมทิ้งพร้อมกันตอนระงับ
    * ไม่งั้นคนที่ล็อกอินค้างอยู่จะใช้ต่อได้จนกว่าคุกกี้จะหมดอายุ (30 วัน)
-   *
-   * เลือกวิธีนี้แทนการเช็คทุก request เพราะ `cookieCache` มีไว้เพื่อไม่ต้องยิง DB
-   * ทุกครั้ง — การเช็คทุก request จะล้มเหตุผลของ cache ทั้งหมด
    */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspensionReason: text("suspension_reason").notNull().default(""),

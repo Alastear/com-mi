@@ -168,12 +168,8 @@ function createAuth() {
     expiresIn: 60 * 60 * 24 * 30, // 30 วัน
     updateAge: 60 * 60 * 24, // ต่ออายุวันละครั้ง ไม่ใช่ทุก request → ลด write ลง Neon
 
-    /**
-     * ⭐ บรรทัดที่ประหยัดที่สุดในไฟล์นี้
-     * เก็บ session ที่เซ็นแล้วไว้ในคุกกี้ 5 นาที → ทุก request ไม่ต้องยิง SELECT เข้า Neon
-     * สำหรับแอปที่มี navigation ถี่ ลด DB read ได้ระดับ 80–90% (docs/01-architecture.md §3)
-     */
-    cookieCache: { enabled: true, maxAge: 5 * 60 },
+    // A signed snapshot can outlive logout or suspension. Deduplicate only inside one request.
+    cookieCache: { enabled: false },
   },
 
   user: {
@@ -192,9 +188,6 @@ function createAuth() {
 
   /**
    * บัญชีที่ถูกระงับสร้าง session ใหม่ไม่ได้
-   *
-   * ทำที่นี่ไม่ใช่เช็คทุก request เพราะ `cookieCache` ข้างบนมีไว้เพื่อไม่ต้องยิง DB
-   * ทุกครั้ง — ถ้าเช็คทุก request ก็ไม่เหลือเหตุผลของ cache เลย
    *
    * ⚠️ hook นี้ทำงานตอน "สร้าง" เท่านั้น session ที่ล็อกอินค้างอยู่ไม่ถูกแตะ
    * ตอนกดระงับจึงต้องลบ session เดิมทิ้งด้วย (ดู lib/admin/actions.ts)

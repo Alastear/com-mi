@@ -12,10 +12,11 @@ import { getDb, schema } from "@/lib/db";
  * (Server Function ไม่ใช่ route แยก + เคยมี CVE เรื่อง middleware auth bypass มาแล้ว)
  *
  * ห่อด้วย React `cache()` เพื่อ dedupe ภายใน request เดียว — layout กับ page
- * เรียกได้ทั้งคู่โดยไม่โดน DB สองรอบ (และส่วนใหญ่ไม่โดนเลยเพราะมี cookieCache 5 นาที)
+ * เรียกได้ทั้งคู่โดยไม่โดน DB สองรอบ และการถอน session มีผลตั้งแต่ request ถัดไป
  */
 export const getSession = cache(async () => {
-  return getAuth().api.getSession({ headers: await headers() });
+  const session = await getAuth().api.getSession({ headers: await headers() });
+  return session?.user.suspendedAt ? null : session;
 });
 
 export async function requireSession() {
@@ -44,10 +45,7 @@ export async function requireCreator() {
 /**
  * ด่านของผู้ดูแลแพลตฟอร์ม
  *
- * ⚠️ **อ่าน `role` จากฐานข้อมูลสด ไม่ใช่จาก session** — `cookieCache` เก็บ snapshot
- * ที่เซ็นไว้ 5 นาที และไม่รู้เลยว่าแถวใน DB เปลี่ยนไปแล้ว ถ้าเชื่อค่าในคุกกี้
- * คนที่เพิ่งถูกถอดสิทธิ์จะยังใช้สิทธิ์ผู้ดูแลได้อีกถึงห้านาที — นานพอจะทำเรื่องที่
- * เป็นเหตุให้ถูกถอดสิทธิ์ตั้งแต่แรก แลกด้วยหนึ่งคิวรีต่อการเปิดหน้าหลังบ้าน
+ * ตรวจ role และ session ที่ยังใช้งานได้พร้อมกันก่อนเปิดข้อมูลของผู้ดูแล
  * ซึ่งเป็นหน้าที่มีคนเปิดวันละไม่กี่ครั้ง
  *
  * ไม่ redirect ไปหน้าอื่นแต่โยน 404 — หน้าที่ตอบ 403 คือการยืนยันให้คนนอกรู้ว่า

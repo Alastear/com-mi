@@ -1,11 +1,9 @@
 "use server";
 
 import { and, eq, isNull } from "drizzle-orm";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/pg-error";
-import { getAuth } from "@/lib/auth";
 import { requireSession } from "@/lib/auth-guard";
 import { checkHandle } from "@/lib/handles";
 import { ensureShop } from "@/lib/shop/ensure";
@@ -49,21 +47,6 @@ export async function claimHandle(
     if (isUniqueViolation(err, "user_handle_unique")) return { error: "taken", attempted };
     throw err;
   }
-
-  /**
-   * ⚠️ ต้อง refresh cookie cache ทุกครั้งที่แก้ฟิลด์ของ user ตรง ๆ ผ่าน Drizzle
-   *
-   * `session.cookieCache` เก็บ session ที่เซ็นแล้วไว้ในคุกกี้ 5 นาที และ **ไม่รู้เลย**
-   * ว่าเราไปแก้แถวใน DB (ตัวเลือก `cookieCache.version` เทียบกับข้อมูลใน cache เอง
-   * จึงใช้ตรวจการเปลี่ยนแปลงใน DB ไม่ได้)
-   *
-   * ถ้าไม่ refresh: คุกกี้ยังบอกว่า handle = null → requireCreator() ใน (app)/layout
-   * เด้งกลับมา /onboarding อีกรอบ → ผู้ใช้ติดลูปจนกว่า cache จะหมดอายุใน 5 นาที
-   */
-  await getAuth().api.getSession({
-    headers: await headers(),
-    query: { disableCookieCache: true },
-  });
 
   redirect("/dashboard");
 }

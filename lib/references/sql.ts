@@ -6,7 +6,7 @@ export const storeReadySql = sql`select to_regclass('public.order_reference') is
   and to_regprocedure('public.require_reference_count(integer,integer)') is not null
   and exists(select 1 from pg_trigger where tgname = 'reference_terminal_retention' and tgrelid = to_regclass('public."order"')) as ready`;
 
-// The auth cookie is cached. Check the live account and session before revealing private files.
+// Recheck the live account and session at the private-file boundary.
 function liveViewer(v: Viewer) {
   return sql`exists(select 1 from session ss join "user" u on u.id = ss.user_id
     where ss.id = ${v.sessionId} and ss.user_id = ${v.userId} and ss.expires_at > statement_timestamp() and u.suspended_at is null)`;

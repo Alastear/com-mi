@@ -66,7 +66,7 @@ export const getShopByHandle = cache(async function getShopByHandle(handle: stri
      * ในเว็บนี้ไม่ได้ด้วย เป็นรูปแบบเดียวกับที่เลขพร้อมเพย์เคยหลุดมาแล้ว
      */
     columns: { id: true, image: true, handle: true },
-    where: eq(schema.user.handle, normalizeHandle(handle)),
+    where: and(eq(schema.user.handle, normalizeHandle(handle)), isNull(schema.user.suspendedAt)),
   });
   if (!owner) return null;
 
@@ -75,50 +75,50 @@ export const getShopByHandle = cache(async function getShopByHandle(handle: stri
     /**
      * ⚠️ **ตัดข้อมูลรับเงินออกตั้งแต่ในคิวรี ไม่ใช่ตอนแสดงผล**
      *
-     * ผลของฟังก์ชันนี้ถูกส่งทั้งก้อนเข้า `<ServiceOrderFlow>` ซึ่งเป็น `"use client"`
-     * ทุกฟิลด์จึงถูก serialize ลงไปใน payload ของหน้าและใครก็อ่านได้จาก view-source
+     * บริการและบางฟิลด์ของร้านถูกส่งเข้า `<ServiceOrderFlow>` ซึ่งเป็น `"use client"`
+     * ฟิลด์ที่ส่งไปจึงถูก serialize ลงไปใน payload ของหน้าและใครก็อ่านได้จาก view-source
      * เคยหลุดจริงบน production — `curl /@handle/s/<slug>` แล้วเจอเลข PromptPay
      * ของครีเอเตอร์ ซึ่งส่วนใหญ่คือเบอร์มือถือส่วนตัว
      *
      * หน้าที่ต้องใช้เลขจริงคือหน้าจ่ายเงินของออเดอร์ ซึ่งใช้ `getOrderForClient`
      * ที่จำกัดคอลัมน์ไว้แล้วและต้องเป็นคู่กรณีของออเดอร์นั้นถึงจะเรียกได้
      *
-     * เขียนเป็น "ตัดออก" ไม่ใช่ "เลือกเข้า" โดยตั้งใจ — คอลัมน์ใหม่ที่เพิ่มทีหลัง
-     * จะได้ไหลไปหน้าร้านเองตามปกติ ส่วนของที่ต้องปิดถูกระบุชื่อไว้ตรงนี้ชัด ๆ
+     * เลือกเฉพาะข้อมูลที่หน้าร้านใช้ รวมถึง relation ของบริการและไฟล์
+     * คอลัมน์ใหม่ ชื่อไฟล์ต้นฉบับ และข้อมูลภายในของ storage จึงไม่ติดไปกับหน้าเว็บ
      */
     columns: {
-      promptpayId: false,
-      promptpayType: false,
-      promptpayName: false,
-      bankName: false,
-      bankAccountNumber: false,
-      bankAccountName: false,
-      trueWalletPhone: false,
-      trueWalletName: false,
-      contactPhone: false,
-      // `suspendedAt` ยังต้องอ่านได้ หน้าร้านต้องรู้ว่าถูกระงับเพื่อปิดปุ่มสั่งงาน
-      // แต่ "ใครสั่ง" กับ "เพราะอะไร" เป็นเรื่องภายใน ไม่ใช่ของที่ลูกค้าต้องเห็น
-      suspendedBy: false,
-      suspensionReason: false,
+      id: true, userId: true, displayName: true, tagline: true, about: true, socials: true, tos: true,
+      status: true, statusNote: true, suspendedAt: true, isDemo: true, isPublished: true,
+      currency: true, theme: true, slotsTotal: true, showQueuePublicly: true,
     },
     with: {
-      banner: true,
-      avatar: true,
+      banner: { columns: { url: true } },
+      avatar: { columns: { url: true, access: true, contentType: true } },
       services: {
+        columns: {
+          id: true, slug: true, title: true, description: true, kind: true, mode: true, basePriceCents: true,
+          deliveryDays: true, revisionsIncluded: true, depositPercent: true, includes: true,
+        },
         where: and(eq(schema.service.isActive, true), isNull(schema.service.deletedAt)),
         orderBy: [asc(schema.service.sortOrder)],
         with: {
-          cover: true,
+          cover: { columns: { url: true, access: true, contentType: true } },
           tiers: {
+            columns: { id: true, label: true, priceDeltaCents: true },
             orderBy: [asc(schema.serviceTier.sortOrder)],
-            with: { preview: true },
+            with: { preview: { columns: { url: true } } },
           },
-          options: { orderBy: [asc(schema.serviceOption.sortOrder)] },
+          options: {
+            columns: { id: true, groupLabel: true, label: true, priceDeltaCents: true, priceMultiplierBp: true,
+              inputType: true, maxQuantity: true },
+            orderBy: [asc(schema.serviceOption.sortOrder)],
+          },
         },
       },
       portfolio: {
+        columns: { id: true, title: true, linkedServiceId: true, embedRef: true },
         orderBy: portfolioOrder,
-        with: { media: true },
+        with: { media: { columns: { url: true, posterUrl: true, contentType: true, width: true, height: true, durationSeconds: true } } },
       },
     },
   });
@@ -149,7 +149,7 @@ const directoryVisibility = and(
 export function publicShopHandles(limit: number) {
   return getDb().select({ handle: schema.user.handle }).from(schema.creatorPage)
     .innerJoin(schema.user, eq(schema.user.id, schema.creatorPage.userId))
-    .where(directoryVisibility)
+    .where(and(directoryVisibility, isNull(schema.user.suspendedAt)))
     .orderBy(desc(schema.creatorPage.updatedAt), asc(schema.creatorPage.id))
     .limit(limit);
 }
@@ -190,7 +190,8 @@ export async function listPublicShops(
    *       USING gin ((display_name || ' ' || tagline) gin_trgm_ops)
    *       WHERE is_published AND NOT is_demo;
    */
-  const conditions = [directoryVisibility];
+  const conditions = [directoryVisibility, inArray(schema.creatorPage.userId,
+    db.select({ id: schema.user.id }).from(schema.user).where(isNull(schema.user.suspendedAt)))];
   const contains = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
   if (filter?.open) conditions.push(eq(schema.creatorPage.status, "open"));
   if (q) {
@@ -270,7 +271,7 @@ export async function shopExists(handle: string): Promise<boolean> {
   const db = getDb();
   const row = await db.query.user.findFirst({
     columns: { id: true },
-    where: eq(schema.user.handle, normalizeHandle(handle)),
+    where: and(eq(schema.user.handle, normalizeHandle(handle)), isNull(schema.user.suspendedAt)),
   });
   return Boolean(row);
 }

@@ -51,7 +51,7 @@ system: media · notification · notification_pref · push_subscription
 
 `session`, `account`, `verification` — ตามที่ Better Auth กำหนด ไม่แก้
 
-> `plan` อยู่บน `user` ไม่ใช่ตารางแยก เพื่อให้อ่านได้จาก session cookie cache โดยไม่ต้อง join
+> `plan` และ `planUntil` อยู่บน `user` ตรวจจากข้อมูลปัจจุบันเมื่อประเมินสิทธิ์ ไม่ใช้สำเนาในคุกกี้
 
 ### `profile`
 ข้อมูลที่ผู้ใช้แก้เองได้ แยกจาก `user` ที่ Better Auth เขียนทับ
