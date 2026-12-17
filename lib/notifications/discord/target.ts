@@ -1,5 +1,6 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { newId } from "@/lib/db/id";
+import { seal, unseal } from "../secret";
 import { outboxMode } from "../outbox/policy";
 
 export type DiscordConfig = { mode: "discord" | "sandbox"; key: Buffer; origin: string };
@@ -34,19 +35,13 @@ export function sealWebhook(config: DiscordConfig, owner: string, shop: string, 
   const match = webhook.exec(url);
   if (!match) return null;
   const identity = { id: newId("dsc"), owner_user_id: owner, creator_page_id: shop, mode: config.mode, key_version: 1 };
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", config.key, iv).setAAD(aad(identity));
-  const data = Buffer.concat([iv, cipher.update(url, "utf8"), cipher.final(), cipher.getAuthTag()]);
-  return { ...identity, encrypted_target: data.toString("base64"), suffix: match[1].slice(-4), bucket: fingerprint(config.mode, match[1]) };
+  return { ...identity, encrypted_target: seal(config.key, aad(identity), url), suffix: match[1].slice(-4), bucket: fingerprint(config.mode, match[1]) };
 }
 
 export function webhookPath(config: DiscordConfig, c: Target): string | null {
   if (config.mode !== c.mode || c.key_version !== 1) return null;
   try {
-    const data = Buffer.from(c.encrypted_target, "base64");
-    const decipher = createDecipheriv("aes-256-gcm", config.key, data.subarray(0, 12))
-      .setAAD(aad(c)).setAuthTag(data.subarray(-16));
-    const url = Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString("utf8");
+    const url = unseal(config.key, aad(c), c.encrypted_target);
     const parts = webhook.exec(url);
     if (!parts || parts[1].slice(-4) !== c.suffix || fingerprint(config.mode, parts[1]) !== c.bucket) return null;
     return `/api/v10/webhooks/${parts[1]}/${parts[2]}?wait=true`;

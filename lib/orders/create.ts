@@ -199,6 +199,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   if (created.notice?.managed) {
     if (created.notice.queued) wakeDelivery(created.notice.queued);
     if (created.notice.discord) wakeDelivery(created.notice.discord);
+    for (const id of created.notice.push ?? []) wakeDelivery(id);
   } else {
     await notify({
       userId: owner.id,

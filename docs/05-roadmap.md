@@ -173,8 +173,9 @@ sign-out ล้าง session ใน DB แล้วคุกกี้เดิ�
 - [ ] Stripe Checkout (card + promptpay, locale th) + Customer Portal
 - [ ] Webhook handler แบบ idempotent + logic downgrade/grace period
 - [ ] `/pricing` + `/settings/billing` + `<LockedFeature>`
-- [ ] **Web Push**: `manifest.ts`, service worker, VAPID, `push_subscription`, หน้าตั้งค่า
-- [ ] **Discord webhook** + เข้ารหัส `notification_channel.target`
+- [x] **[Web Push](ROLLOUT-IMPLEMENTATION.md#push)**: manifest, service worker, VAPID, `push_subscription`, หน้าตั้งค่ารายอุปกรณ์สำหรับกลุ่มทดลอง
+- [x] **[Discord webhook](ROLLOUT-IMPLEMENTATION.md#dsc)**: เข้ารหัส `discord_connection.encrypted_target` สำหรับกลุ่มทดลอง
+- [ ] ยืนยันการส่งจริงและเวลาส่งกับกลุ่มที่ยินยอม รวม Web Push บนอุปกรณ์จริง ก่อนเปิดทั่วไป
 - [ ] อีเมลทันที (Pro) vs digest รายวัน (Free) + `notification_pref`
 - [ ] Milestone + ใบเสนอราคา/ใบเสร็จ PDF
 - [ ] Cron ทั้ง 4 ตัว + `CRON_SECRET`

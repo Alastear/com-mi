@@ -25,6 +25,8 @@ import { ShopThemeEditor } from "./shop-theme-editor";
 import { ShopCreditControl } from "./shop-credit-control";
 import { RequestAlerts } from "./request-alerts";
 import { DiscordAlerts } from "./discord-alerts";
+import { PushAlerts } from "./push-alerts";
+import { pushSettings } from "@/lib/notifications/push/server";
 import { discordSettings } from "@/lib/notifications/discord/server";
 import { intlLocale } from "@/lib/format";
 import { requestPreferences } from "@/lib/notifications/outbox/server";
@@ -41,7 +43,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   const { user, session } = await requireCreator();
   await ensureShop(user.id, user.handle);
-  const [shop, accounts, appearance, alerts, discord] = await Promise.all([
+  const [shop, accounts, appearance, alerts, discord, push] = await Promise.all([
     getOwnShop(user.id),
     /**
      * ป้ายวิธีเข้าสู่ระบบต้องมาจากบัญชีที่ผูกไว้จริง
@@ -55,6 +57,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     loadShopAppearanceAccess(user.id).catch(() => null),
     requestPreferences({ userId: user.id, sessionId: session.id }),
     discordSettings({ userId: user.id, sessionId: session.id }),
+    pushSettings({ userId: user.id, sessionId: session.id }),
   ]);
   const hiddenCredit = await readCreditSetting(appearance).catch(() => null);
   const previewWork = shop?.portfolio.find(item => item.media?.contentType.startsWith("image/") || item.media?.posterUrl);
@@ -67,6 +70,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   ].filter((x): x is string => x !== null);
 
   const plan = planDisplay((user.plan ?? "free") as PlanId);
+  // Format PostgreSQL timestamps once, so the browser needn't parse database-specific
+  // timestamps or reproduce the server's localized calendar during hydration.
+  const notificationDate = (time: string) => new Date(time).toLocaleString(intlLocale(locale),
+    { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 lg:py-8">
@@ -264,9 +271,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                 <p className="text-sm">{t.settings.notifyInApp}: {alerts.value.in_app ? t.common.on : t.outbox.off}</p>
                 <p className="text-sm text-muted-foreground">{t.outbox.paused}</p>
               </Card>)}
+          {push && <PushAlerts key={push.session} value={{
+            ...push, devices: push.devices.map(device => ({
+              ...device, created: notificationDate(device.created),
+              lastSuccess: device.lastSuccess && notificationDate(device.lastSuccess),
+            })),
+          }} />}
           {discord && <DiscordAlerts key={discord.shop} owner={user.id} value={{
-            ...discord, last_success: discord.last_success && new Date(discord.last_success).toLocaleString(intlLocale(locale),
-              { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }),
+            ...discord, last_success: discord.last_success && notificationDate(discord.last_success),
           }} />}
           {[
             {
@@ -283,7 +295,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             },
             {
               icon: Bell,
-              title: "Web Push",
+              title: t.push.title,
               body: t.settings.notifyPushBody,
               capabilities: CAPABILITY_SURFACES.settings.push,
             },
@@ -293,7 +305,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               body: t.settings.notifyDiscordBody,
               capabilities: CAPABILITY_SURFACES.settings.discord,
             },
-          ].filter(n => (!alerts || n.capabilities) && (!discord || n.capabilities !== CAPABILITY_SURFACES.settings.discord)).map((n) => (
+          ].filter(n => (!alerts || n.capabilities) && (!discord || n.capabilities !== CAPABILITY_SURFACES.settings.discord)
+            && (!push || n.capabilities !== CAPABILITY_SURFACES.settings.push)).map((n) => (
             <Card key={n.title} className="flex-row items-center gap-4 p-4">
               <div className="grid size-9 shrink-0 place-items-center rounded-lg border bg-muted/50">
                 <n.icon className="size-4" />

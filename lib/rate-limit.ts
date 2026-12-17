@@ -69,6 +69,8 @@ export const LIMITS = {
   createOrder: { limit: 5, windowSeconds: 3600 },
   /** Owner-initiated tests only, independent of Discord's own limits. */
   discordTest: { limit: 5, windowSeconds: 600 },
+  pushTest: { limit: 5, windowSeconds: 600 },
+  pushSubscribe: { limit: 12, windowSeconds: 600 },
   /**
    * ออกใบเสนอราคา: 20 ครั้งต่อชั่วโมง
    *

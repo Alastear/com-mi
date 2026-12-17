@@ -7,6 +7,9 @@ import { claimDeliverySql, dispatchSql, enqueueOrderSql, requeueSql, settleSql, 
 import { completeSql, connectSql, deferSql, disconnectSql, dispatchDiscordSql, reserveTestSql, toggleSql,
   type Dispatch, type Reserved } from "../lib/notifications/discord/sql";
 import { sealWebhook } from "../lib/notifications/discord/target";
+import { deviceId } from "../lib/notifications/push/device";
+import { completePushSql, dispatchPushSql, subscribeSql } from "../lib/notifications/push/sql";
+import { sealPush, type Target } from "../lib/notifications/push/target";
 import { admittedShopSql, claimedAtSql, lockInviteSql } from "../lib/orders/intake-sql";
 import { isNotNullViolation } from "../lib/db/pg-error";
 
@@ -75,7 +78,7 @@ try {
   // Separate leases may be claimed concurrently, but only one can cross the POST boundary.
   const deliveries = await Promise.all(["two", "three"].map(async (id, i) => {
     await pg`insert into "order"(id,code,creator_page_id,client_user_id) values(${id},${i ? "ABCDEFGK" : "ABCDEFGJ"},'p','b')`;
-    const [row] = await db.execute(enqueueOrderSql(id, "sandbox", true));
+    const [row] = await db.execute(enqueueOrderSql(id, "sandbox", { discord: true }));
     const [lease] = await db.execute<Lease>(claimDeliverySql("sandbox", String(row.discord)));
     assert.equal(lease.channel, "discord");
     const [target] = await db.execute<Dispatch>(dispatchDiscordSql("sandbox", lease));
@@ -97,6 +100,34 @@ try {
   assert.equal(fresh.verified_at, null);
   assert.equal(fresh.last_error_code, null);
   console.log("Passed: concurrent Discord tests and sends, cooldown across reconnect and stale response isolation.");
+
+  await pg`insert into capability_rollout(capability,status) values('web_push','beta')`;
+  await pg`insert into capability_cohort(capability,creator_page_id,cohort) values('web_push','p','beta')`;
+  const sessions = await pg`insert into session(id,user_id,token,expires_at)
+    select 'device-'||n,'a','fixture-'||n,now()+interval '1 hour' from generate_series(1,10) n returning id`;
+  const subscriptions = await Promise.all(sessions.map(({ id }, i) => db.transaction(async tx => {
+    const viewer = { userId: "a", sessionId: id };
+    const target = sealPush({ mode: "sandbox", key: Buffer.alloc(32) }, viewer, "p", deviceId(String(i).repeat(64))!, null)!;
+    const [lock, clean, insert] = subscribeSql(viewer, "sandbox", target);
+    await tx.execute(lock);
+    await tx.execute(clean);
+    return tx.execute(insert);
+  })));
+  assert.equal(subscriptions.flat().length, 5);
+  await pg`insert into "order"(id,code,creator_page_id,client_user_id) values('four','ABCDEFGM','p','b')`;
+  const enqueues = await together(() => db.execute(enqueueOrderSql("four", "sandbox", { push: true })).execute());
+  const pushIds = enqueues.flatMap(([r]) => r.push as string[]);
+  assert.equal(new Set(pushIds).size, 5);
+  assert.equal(pushIds.length, 5);
+  const [lease] = await db.execute<Lease>(claimDeliverySql("sandbox", pushIds[0]));
+  const destinations = await together(() => db.execute<Target>(dispatchPushSql("sandbox", lease)).execute());
+  assert.equal(destinations.flat().length, 1);
+  const [pushed] = destinations.flat();
+  const acknowledgements = await together(() => db.execute(completePushSql(pushed, { status: "simulated" }, lease)).execute());
+  assert.equal(acknowledgements.flat().length, 1);
+  await pg`delete from session where id like 'device-%'`;
+  assert.equal((await pg`select * from push_subscription`).length, 0);
+  console.log("Passed: ten concurrent opt-ins respect five slots, one fan-out, fenced push dispatch and session revocation.");
 
   await pg`update creator_page set is_published=true where id='p'`;
   await pg`insert into service(id,creator_page_id,slug,title) values ('s','p','art','Art')`;

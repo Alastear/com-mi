@@ -35,6 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = getDictionary(await getLocale());
   return {
     metadataBase: new URL(siteUrl()),
+    icons: { icon: { url: "/icon.svg", type: "image/svg+xml", sizes: "any" }, apple: "/icon-192.png" },
     title: { default: `${SITE_NAME} — ${t.brand.tagline}`, template: `%s · ${SITE_NAME}` },
     description: t.index.intro,
     openGraph: {

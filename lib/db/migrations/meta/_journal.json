@@ -246,6 +246,13 @@
       "when": 1797309590976,
       "tag": "0034_discord_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797480734254,
+      "tag": "0035_web_push",
+      "breakpoints": true
     }
   ]
 }

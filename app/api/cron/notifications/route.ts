@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db";
 import { BACKLOG_SECONDS, outboxMode } from "@/lib/notifications/outbox/policy";
 import { outboxReady, processDeliveries } from "@/lib/notifications/outbox/server";
 import { healthSql, type Health } from "@/lib/notifications/outbox/sql";
+import { pushReady } from "@/lib/notifications/push/server";
+import { purgeExpiredPushSql } from "@/lib/notifications/push/sql";
 
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
@@ -19,6 +21,7 @@ export async function GET(request: Request) {
     if (!await outboxReady()) return Response.json({ error: "store_unavailable" }, { status: 503, headers });
     const dry = params.has("dry");
     const report = dry ? null : await processDeliveries(mode);
+    if (!dry && await pushReady()) await getDb().execute(purgeExpiredPushSql(mode));
     const [health] = (await getDb().execute<Health>(healthSql(mode))).rows;
     const alert = health.stale || health.oldest_seconds > BACKLOG_SECONDS || health.dead > 0 || !!report?.lostLease;
     if (alert) console.warn("[notification-outbox] review required", health);

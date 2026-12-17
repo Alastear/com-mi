@@ -16,7 +16,9 @@ import { RetryEmail } from "./retry";
 export default async function NotificationQueue({ searchParams }: PageProps<"/admin/notifications">) {
   await requireAdmin();
   const locale = await getLocale();
-  const { outbox: t, discord, settings } = getDictionary(locale);
+  const { outbox: t, discord, push, settings } = getDictionary(locale);
+  const channelNames = { email: settings.notifyEmail, discord: discord.title, web_push: push.title };
+  const review = { email: t.blocked, discord: discord.review, web_push: push.review };
   const mode = outboxMode();
   const header = <div className="space-y-4">
     <Link href="/admin" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:underline">
@@ -31,6 +33,7 @@ export default async function NotificationQueue({ searchParams }: PageProps<"/ad
     <p className="text-sm text-muted-foreground">{t.summary}{" "}
       <Link href="/admin/rollouts?capability=notification_outbox" className="underline">{t.name}</Link>
       {" · "}<Link href="/admin/rollouts?capability=discord" className="underline">{discord.title}</Link>
+      {" · "}<Link href="/admin/rollouts?capability=web_push" className="underline">{push.title}</Link>
     </p>
   </div>;
   const layout = "mx-auto w-full max-w-4xl space-y-6 px-4 py-6 lg:py-8";
@@ -76,12 +79,12 @@ export default async function NotificationQueue({ searchParams }: PageProps<"/ad
         <ul className="glass-panel divide-y rounded-xl border">
           {rows.slice(0, PAGE_SIZE).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
             <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-              <p className="font-medium">{row.channel === "discord" ? discord.title : settings.notifyEmail} · {row.last_error_code} · {fill(t.attempts, { n: row.attempts })}</p>
+              <p className="font-medium">{channelNames[row.channel]} · {row.last_error_code} · {fill(t.attempts, { n: row.attempts })}</p>
               <p className="text-xs text-muted-foreground">{row.id} · {display(row.created_at)}</p>
               {row.uncertain && <p>{t.uncertain}</p>}
             </div>
             {row.retryable ? <RetryEmail id={row.id} generation={row.requeues} /> :
-              <p className="text-xs text-muted-foreground">{row.channel === "discord" ? discord.review : t.blocked}</p>}
+              <p className="text-xs text-muted-foreground">{review[row.channel]}</p>}
           </li>)}
         </ul>}
       {rows.length > PAGE_SIZE && <Link className="underline" href={`/admin/notifications?before=${rows[PAGE_SIZE - 1].id}`}>{t.next}</Link>}

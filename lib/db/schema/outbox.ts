@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { order } from "./order";
 
@@ -43,8 +43,9 @@ export const notificationDelivery = pgTable("notification_delivery", {
   acceptedAt: time("accepted_at"),
   createdAt: time("created_at").notNull().defaultNow(),
 }, t => [
-  unique("delivery_once").on(t.eventId, t.recipientId, t.channel),
-  check("delivery_channel", sql`${t.channel} in ('in_app','email','discord')`),
+  uniqueIndex("delivery_single_once").on(t.eventId, t.recipientId, t.channel).where(sql`${t.channel} <> 'web_push'`),
+  uniqueIndex("delivery_push_once").on(t.eventId, t.recipientId, t.audienceHash).where(sql`${t.channel} = 'web_push'`),
+  check("delivery_channel", sql`${t.channel} in ('in_app','email','discord') or (${t.channel} = 'web_push' and ${t.audienceHash} is not null)`),
   check("delivery_state", sql`${t.status} in ('pending','sending','sent','retry','dead','suppressed','simulated')`),
   check("delivery_lease", sql`(${t.status} = 'sending' and ${t.leaseToken} is not null and ${t.leaseUntil} is not null)
     or (${t.status} <> 'sending' and ${t.leaseToken} is null and ${t.leaseUntil} is null)`),

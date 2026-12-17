@@ -16,7 +16,7 @@ export const CAPABILITIES = {
   custom_brief: { roadmap: "BRF", implemented: true, status: "planned", entitlement: "custom_form" },
   reference_uploads: { roadmap: "REF", implemented: true, status: "planned", entitlement: null },
   milestones: { roadmap: "MIL", implemented: false, status: "planned", entitlement: "milestones" },
-  web_push: { roadmap: "PUSH", implemented: false, status: "planned", entitlement: "push_notifications" },
+  web_push: { roadmap: "PUSH", implemented: true, status: "planned", entitlement: "push_notifications" },
   discord: { roadmap: "DSC", implemented: true, status: "planned", entitlement: "discord_webhook" },
   listings: { roadmap: "LST", implemented: false, status: "planned", entitlement: null },
   auctions: { roadmap: "AUC", implemented: false, status: "planned", entitlement: "auctions" },

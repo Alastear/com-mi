@@ -54,7 +54,7 @@ export async function loadFixtureEnvironment(
         ["http:", "https:"].includes(app.protocol) && ["postgres:", "postgresql:"].includes(database.protocol);
     } catch { /* Fail closed; do not expose URL values. */ }
     if (!valid) throw new FixturePreflightError(["target:confirmed-local-test-only"]);
-    return { env: Object.freeze({ ...target, EMAIL_FROM: "", RESEND_API_KEY: "" }), args };
+    return { env: Object.freeze({ ...target, EMAIL_FROM: "", RESEND_API_KEY: "", VAPID_PRIVATE_KEY: "" }), args };
   }
   const failed = checkBetaEnvironment(target, production).filter(check => !check.passed);
   if (failed.length) throw new FixturePreflightError(failed.map(check => check.check));

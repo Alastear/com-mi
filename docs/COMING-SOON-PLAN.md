@@ -1,7 +1,7 @@
 # แผนพัฒนาฟีเจอร์ “เร็ว ๆ นี้” ของ com-mi
 
 จัดทำครั้งแรก: 4 ตุลาคม 2026 · ทบทวนคิวล่าสุด: 17 ธันวาคม 2026
-สถานะใน [registry](../lib/capabilities/registry.ts): **13 รายการยังไม่เปิดทั่วไป; 8 รายการมีโค้ดให้ทดลองรายร้าน (CRM, ANL, EXP, THM, BDG, BRF, REF, DSC) อีก 5 รายการยังต้องพัฒนา**
+สถานะใน [registry](../lib/capabilities/registry.ts): **13 รายการยังไม่เปิดทั่วไป; 9 รายการมีโค้ดให้ทดลองรายร้าน (CRM, ANL, EXP, THM, BDG, BRF, REF, DSC, PUSH) อีก 4 รายการยังต้องพัฒนา**
 
 <a id="feature-queue"></a>
 
@@ -19,8 +19,8 @@
 | 6 | **REF-01 · มีโค้ดพร้อมทดลองรายร้าน** | ลูกค้าแนบรูปส่วนตัวในบรีฟได้ ศิลปินเห็นเมื่อส่งคำขอ มีโควตาและอายุเก็บรูปแยกจากไฟล์ส่งมอบ |
 | 7 | **REL-01/02/03 · มีโค้ดให้ทดลองรายร้าน** | คำขอใหม่บันทึกพร้อมการแจ้งเตือน ศิลปินตั้งค่ากระดิ่ง/อีเมลได้ ผู้ดูแลตรวจงานค้างและลองส่งอีเมลซ้ำทีละรายการได้ |
 | 8 | **DSC-01 · มีโค้ดให้ทดลองรายร้าน** | [เชื่อม Discord](ROLLOUT-IMPLEMENTATION.md#dsc) ดูตัวอย่าง ทดสอบ เปิด/ปิด และตัดการเชื่อมต่อได้ โดยใช้ REL |
-| 9 | **PUSH-01 · ถัดไป: Web Push** | เปิด/ปิดเป็นรายอุปกรณ์ การเปลี่ยนบัญชีหยุดการส่งให้บัญชีเดิม |
-| 10 | CAP-01 → WTL-01 · รายชื่อรอ | จัดสรรช่องแบบไม่เกินจำนวน แล้วให้ลูกค้าลงชื่อ ยกเลิก และรับคำเชิญเมื่อเปิดรอบได้ |
+| 9 | **PUSH-01 · มีโค้ดให้ทดลองรายร้าน** | [Web Push](ROLLOUT-IMPLEMENTATION.md#push) เปิด ปิด และทดสอบรายอุปกรณ์ การเปลี่ยนบัญชีหยุดการส่งให้บัญชีเดิม |
+| 10 | **CAP-01 → WTL-01 · ถัดไป: จัดสรรช่องและรายชื่อรอ** | จัดสรรช่องแบบไม่เกินจำนวน แล้วให้ลูกค้าลงชื่อ ยกเลิก และรับคำเชิญเมื่อเปิดรอบได้ |
 | 11 | LST-01/02 · Adopts/YCH ราคาคงที่ | เผยแพร่รายการ จอง และสร้างออเดอร์จากราคา/เงื่อนไขที่ตกลง ผู้ซื้อพร้อมกันไม่ชนะซ้ำ |
 | 12 | AUC-01/02 · ประมูล | ต่อจาก listing และ REL: เสนอราคา ต่อเวลา ปิดประมูล และติดตามการชำระของผู้ชนะหนึ่งคน |
 | 13 | MIL-01/02/03 · หลายงวด | ตกลงยอด อนุมัติ และปล่อยไฟล์ตามงวด โดยงานเดิมที่ใช้มัดจำยังทำต่อได้ |
@@ -111,7 +111,7 @@ DB ที่ผู้ใช้เพิ่มให้เชื่อมต่�
 | BRF | ฟอร์มบรีฟ: Services / Pricing / For creators | พรีเซ็ต 3 ชุด คำถาม 5 รูปแบบ ร่าง/ตัวอย่าง/เผยแพร่ ตรวจเวอร์ชันตอนรับคำขอ เก็บคำตอบตามฉบับที่ส่ง | migration ในสภาพแวดล้อมทดลองและผลจากร้านทดลอง | R2 |
 | REF | แนบไฟล์อ้างอิง: หน้าบรีฟ / For creators | แนบรูปจากร่างเข้าคำขอ ตรวจสิทธิ์ทุกครั้งที่ดาวน์โหลด และเก็บกวาดเมื่อหมดอายุ | ทดสอบกับถัง R2 ของ staging ก่อนเพิ่มร้านทดลอง | R2 หลัง BRF |
 | MIL | แบ่งงานหลายงวด: Pricing | deposit + ยอดคงเหลือและ payment records | milestone agreement, allocation, approval/revision/release ต่อช่วง | R4 |
-| PUSH | Web Push: Settings / Pricing / For creators | มี manifest และ in-app notification | service worker, subscription, permission UI, sender | R2 หลัง REL |
+| PUSH | Web Push: Settings / Pricing / For creators | ตั้งค่ารายเครื่อง, service worker, VAPID, คิว REL | ตรวจ staging, ผู้ให้บริการ และอุปกรณ์จริง | R2 หลัง REL |
 | DSC | Discord: Settings / Pricing / For creators | `order_created` ผ่าน REL, webhook เข้ารหัส, ทดสอบและเปิดเอง | ยืนยัน staging, ตรวจปลายทางที่ยินยอมและเวลาส่งจริง | R1 หลัง REL |
 | LST | ลงขาย Adopts/YCH: `/listings`, Pricing | หน้าแจ้งสถานะและลิงก์ไปจัดการบริการ; `active_listings` ในแผน | schema, editor, public listing, reservation, order integration | R3a |
 | AUC | ประมูล: `/listings`, Pricing / For creators | capability/ข้อความแพ็กเกจ ยังไม่มีเส้นทาง bid | atomic bid, close/extend, winner, payment expiry | R3b หลัง LST |
@@ -170,8 +170,8 @@ DB ที่ผู้ใช้เพิ่มให้เชื่อมต่�
 
 **ขอบเขตที่ทำแล้ว:** `order_created` จากการส่งบรีฟถึงเจ้าของร้านทดลองเท่านั้น ใช้ `notification_outbox` แยกจาก registry สาธารณะ ดู[ตารางช่องทางและขั้นตอนเปิด/พัก/กู้คิว](ROLLOUT-IMPLEMENTATION.md#rel)
 
-- [x] REL-01: [migration 0033](../lib/db/migrations/0033_notification_outbox.sql) และ [SQL](../lib/notifications/outbox/sql.ts) บันทึก event เดียวต่อออเดอร์/ชนิด/เวอร์ชัน และหนึ่งรายการต่อผู้รับ/ช่องทางใน [`db.batch()`](../lib/orders/new-order.ts) เดียวกับออเดอร์ กระดิ่ง บรีฟ และรูป การยกเลิกธุรกรรมไม่ทิ้งการแจ้งเตือน
-- [x] REL-02: [worker](../lib/notifications/outbox/worker.ts) รับงานทีละแถวด้วย lease และ token ตรวจผู้รับ สถานะคำขอ สิทธิ์และค่าที่บันทึกก่อนส่ง อีเมลลองซ้ำแบบจำกัดเมื่อ timeout/429/5xx โดยใช้ [Resend key เดิม](../lib/notifications/outbox/provider.ts) ภายในช่วงป้องกันซ้ำ ส่วน Discord ลองส่งซ้ำเฉพาะเมื่อถูกปฏิเสธด้วย `429` ถ้าผลไม่ชัดเจนให้หยุดตรวจสอบ
+- [x] REL-01: [migration 0033](../lib/db/migrations/0033_notification_outbox.sql) และ [SQL](../lib/notifications/outbox/sql.ts) บันทึก event เดียวต่อออเดอร์/ชนิด/เวอร์ชัน และหนึ่งรายการต่อผู้รับ/ช่องทาง (Web Push แยกต่ออุปกรณ์ตั้งแต่ 0035) ใน [`db.batch()`](../lib/orders/new-order.ts) เดียวกับออเดอร์ กระดิ่ง บรีฟ และรูป การยกเลิกธุรกรรมไม่ทิ้งการแจ้งเตือน
+- [x] REL-02: [worker](../lib/notifications/outbox/worker.ts) รับงานทีละแถวด้วย lease และ token ตรวจผู้รับ สถานะคำขอ สิทธิ์และค่าที่บันทึกก่อนส่ง อีเมลลองซ้ำแบบจำกัดเมื่อ timeout/429/5xx โดยใช้ [Resend key เดิม](../lib/notifications/outbox/provider.ts) ภายในช่วงป้องกันซ้ำ ส่วน Discord และ Web Push ลองส่งซ้ำเฉพาะเมื่อถูกปฏิเสธด้วย `429` ถ้าผลไม่ชัดเจนให้หยุดตรวจสอบ
 - [x] สำเร็จทางอีเมลหมายถึงผู้ให้บริการตอบรับเท่านั้น การอ่านกระดิ่งแยกต่างหาก [action](../lib/orders/create.ts) ใช้ผู้ส่งเส้นทางเดียวต่อคำขอ ส่วนเหตุการณ์อื่นรวมถึงใบเชิญและรายการเงินยังใช้ `notify()`
 - [x] REL-03: ตั้งค่าคำขอใหม่รายช่องทางที่ `/settings?tab=notifications` แยกจากอีเมลบัญชีและการเงิน ปิดทุกช่องทางแล้วยังอ่านออเดอร์ได้ ผู้ดูแลดูรอบทำงาน อายุคิว และรายการที่หยุดส่งที่ `/admin/notifications` ลองส่งซ้ำได้เฉพาะอีเมลที่ผ่านเงื่อนไข พร้อมประวัติผู้ดำเนินการ
 - [x] [ชุดทดสอบในหน่วยความจำ](../lib/notifications/outbox.test.ts) และ [การทดสอบ PostgreSQL หลาย session](../scripts/check-outbox-concurrency.mts) ครอบคลุม rollback, event ซ้ำ, แย่งรับงานค้าง, การยืนยันจาก worker เก่า และการกด retry พร้อมกัน
@@ -297,7 +297,7 @@ CI ใช้ [ฐาน PostgreSQL ชั่วคราว](../scripts/check-re
 
 ### PUSH — แจ้งเตือนบนอุปกรณ์
 
-**รุ่นแรก:** เปิด/ปิดการแจ้งเตือนต่ออุปกรณ์ กดทดสอบ ดูคำแนะนำเมื่อไม่ได้รับสิทธิ์ และเปิดงานจากข้อความแจ้งเตือนได้
+**PUSH-01:** คำขอใหม่จากบรีฟถึงเจ้าของร้านเท่านั้น ที่ **ตั้งค่า → การแจ้งเตือน** เปิดได้สูงสุด 5 เครื่อง กดทดสอบ ดูคำแนะนำเมื่อไม่ได้รับสิทธิ์ ปิดจากเครื่องอื่น และแตะเปิดงานได้ ดู[ขั้นตอนทดลองและหยุดส่ง](ROLLOUT-IMPLEMENTATION.md#push) และ [migration 0035](../lib/db/migrations/0035_web_push.sql)
 
 - Service worker ใช้เพื่อ notification ก่อน ไม่ cache หน้า auth/order/payment/file แบบ offline ในรอบนี้
 - `push_subscription` ผูก owner + device + unique endpoint hash; endpoint/key ถือเป็นข้อมูลลับ มีการเข้ารหัส/จำกัดผู้เข้าถึงและไม่ใส่ log
@@ -306,7 +306,8 @@ CI ใช้ [ฐาน PostgreSQL ชั่วคราว](../scripts/check-re
 - สลับบัญชีและ logout ต้อง revoke หรือยกเลิก subscription ฝั่ง server; อุปกรณ์ร่วมกันต้องไม่รับข้อมูลบัญชีก่อนหน้า
 - ปลายทางส่งมาจาก client: validate endpoint/HTTPS, ป้องกัน private-network target/redirect และกำหนด outbound policy ก่อน worker ส่ง
 - sender อยู่บน REL; 404/410 ของ subscription ทำให้ inactive; ส่งสำเร็จแล้วไม่ตีความว่า user อ่านแล้ว
-- **ตรวจรับ:** desktop Chromium/Firefox และอุปกรณ์ Safari/iOS/Android จริงตามรุ่นที่ประกาศรองรับ; รวม denied, permission เปลี่ยน, reinstall, sign out, switch account, click ตอน session หมด
+- **ตรวจในเครื่องแล้ว:** [PGlite และผู้ให้บริการจำลอง](../lib/notifications/push.test.ts), [PostgreSQL หลาย session](../scripts/check-outbox-concurrency.mts), Chromium ใช้ service worker ของแอปกับ PushManager และผู้ให้บริการจำลอง รวมปฏิเสธสิทธิ์ เครื่องหมดอายุ ออกจากระบบ สลับบัญชี และเปิดแจ้งเตือนเก่า
+- **ยังต้องตรวจรับ:** desktop Chromium/Firefox และอุปกรณ์ Safari/iOS/Android จริงตามรุ่นที่ประกาศรองรับ; รวม denied, permission เปลี่ยน, reinstall, sign out, switch account, click ตอน session หมด
 - Push ต้องมี active service worker และ subscription; endpoint ต้องเก็บเป็นความลับ ตาม [MDN Push API](https://developer.mozilla.org/en-US/docs/Web/API/Push_API) การมี manifest เพียงอย่างเดียวยังไม่ครบ
 
 ### WTL — คิวรอและแจ้งเปิดรับงาน
@@ -521,7 +522,7 @@ CI ใช้ [ฐาน PostgreSQL ชั่วคราว](../scripts/check-re
 | ทีม/เวลาต่อสัปดาห์ | 1 developer; ประมาณการเป็น person-days | แปลงเป็นวันส่งจริง |
 | กลุ่มทดลอง | 3–5 ร้านแรก พร้อมช่องทาง feedback | เปิด capability บน production |
 | Worker cadence / งบ provider | เลือกจาก event volume และ SLO ทดสอบ; ไม่ถือ cron รายวันว่าพอ | เปิดแจ้งเตือนภายนอก |
-| ความเป็นส่วนตัวของ notification | ข้อความทั่วไป+รหัสงาน ค่าเริ่มต้นไม่มีชื่อ/ยอด/brief | DSC/PUSH preview |
+| ความเป็นส่วนตัวของ notification | Discord มีรหัสงาน ส่วน Web Push แสดงข้อความทั่วไป ตรวจสิทธิ์ใหม่ก่อนเปิดงาน ทั้งคู่ไม่มีชื่อ/ยอด/brief | DSC/PUSH preview |
 | Revenue report date | verified non-void ตาม paidAt, timezone Bangkok, แสดง coverage | ANL query contract |
 | Free/Pro และ downgrade | ยึดโครงปัจจุบัน; งานค้างต้องเดินต่อได้ | BDG/custom form และปิด beta |
 | ไฟล์อ้างอิง | ยืนยันแล้ว: 5 ภาพ × 10 MiB ต้นทาง; พื้นที่ผู้แนบ 100 MiB หลังย่อ; ร่าง 24 ชม. / หลังปิดงาน 30 วัน | REF-01 |

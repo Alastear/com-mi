@@ -25,7 +25,8 @@ import { getDb, schema } from "@/lib/db";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { LIMITS, rateLimit as pgRateLimit } from "@/lib/rate-limit";
 import { sendOtpEmail, sendPasswordChangedEmail } from "@/lib/email/auth-mails";
-import { and, eq, isNull, ne, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { DEVICE_COOKIE, deviceId } from "@/lib/notifications/push/device";
 import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
@@ -201,6 +202,15 @@ function createAuth() {
           const u = await ctx.context.internalAdapter.findUserById(session.userId);
           if ((u as { suspendedAt?: Date | null } | null)?.suspendedAt) {
             throw APIError.from("FORBIDDEN", { message: "account_suspended", code: "ACCOUNT_SUSPENDED" });
+          }
+          // Signing in can replace the browser's cookie without a sign-out. Revoke
+          // only this browser's previous binding, including on the OAuth callback.
+          const previous = deviceId(ctx.getCookie(DEVICE_COOKIE));
+          if (previous) {
+            const db = getDb();
+            if ((await db.execute(sql`select 1 where to_regclass('public.push_subscription') is not null`)).rows.length) {
+              await db.delete(schema.pushSubscription).where(eq(schema.pushSubscription.id, previous));
+            }
           }
         },
         /**

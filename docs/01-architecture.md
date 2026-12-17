@@ -18,7 +18,7 @@
 | Storage | **Cloudflare R2** ผ่าน `@aws-sdk/client-s3` | `3.x` | ไม่คิดค่า egress — รูปหน้าร้านโดนเปิดซ้ำมากที่สุด (ย้ายจาก Vercel Blob 2026-09) |
 | Billing | **stripe** | `22.4.0` | Stripe เปิดให้ธุรกิจไทยแล้ว + PromptPay + subscription |
 | Email | **resend** | `6.18.1` | free 3,000 ฉบับ/เดือน, React Email |
-| Web Push | **web-push** | `3.6.7` | VAPID, ไม่ต้องพึ่ง vendor |
+| Web Push | **web-push** | `4.0.0` | สร้างข้อความเข้ารหัสและลงนาม VAPID ส่งผ่าน push service ของเบราว์เซอร์ |
 | Validation | **zod** | `4.4.3` | |
 | URL state | **nuqs** | `2.9.4` | filter/tab state ใน URL → ลด client state, แชร์ลิงก์ได้ |
 | Charts | **Recharts** หรือ SVG เอง | — | เฉพาะหน้า analytics (lazy load) |
@@ -464,7 +464,7 @@ if (document.visibilityState !== 'visible') return  // ไม่ยิงเล�
 **สถานะปัจจุบัน:** ดู[ตารางช่องทางและกลุ่มทดลอง](ROLLOUT-IMPLEMENTATION.md#rel) รายการด้านล่างเป็นแนวทางพัฒนา ไม่ใช่สิ่งที่ขายแล้ว
 
 ### ช่องทางแจ้งเตือนของ Pro
-1. **Web Push** — `web-push` + VAPID, service worker ที่ `public/sw.js`
+1. **[Web Push](ROLLOUT-IMPLEMENTATION.md#push)** — เฉพาะคำขอใหม่ผ่าน REL แยกรายเครื่อง [service worker](../public/sw.js) ใช้รหัสอ้างอิงตรวจสิทธิ์กับ [API](../app/api/notifications/push/route.ts) ก่อนแสดงและก่อนเปิดงาน ไม่มี offline cache
 2. **Discord webhook** — ร้านทดลองเชื่อมหนึ่งปลายทาง ทดสอบและเปิดใช้เองสำหรับคำขอใหม่ผ่าน REL
 3. **LINE Messaging API** — สำคัญสำหรับตลาดไทย แต่ต้องสมัคร LINE Official Account → ยกไป Phase 3
 4. **Email ทันที** ผ่าน Resend

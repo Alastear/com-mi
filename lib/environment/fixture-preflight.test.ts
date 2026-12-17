@@ -21,7 +21,8 @@ const reader = (stage = config("stage")) => async (path: string) => encode(path 
 test("explicit local-test attestation uses only loopback target and disables outbound email", async () => {
   const localArgs = ["--target-env", "local", "--confirmed-local-test"];
   const local = { ...config("stage"), APP_ENV: "development", NEXT_PUBLIC_APP_URL: "http://localhost:3450", EMAIL_FROM: "sender@example.test", RESEND_API_KEY: "mock" };
-  const loaded = await loadFixtureEnvironment(localArgs, async () => encode(local));
+  const loaded = await loadFixtureEnvironment(localArgs, async () => encode({ ...local, VAPID_PRIVATE_KEY: "mock" }));
+  assert.equal(loaded.env.VAPID_PRIVATE_KEY, "");
   assert.equal(loaded.env.EMAIL_FROM, "");
   assert.equal(loaded.env.RESEND_API_KEY, "");
   assert.equal(loaded.env.DATABASE_URL, local.DATABASE_URL);
@@ -61,6 +62,8 @@ test("blocks production, pooled production host, shared buckets and outbound ema
     { R2_PUBLIC_BUCKET: config("prod").R2_PRIVATE_BUCKET },
     { EMAIL_FROM: "someone@example.test" },
     { RESEND_API_KEY: "mock", NOTIFICATION_OUTBOX: "sandbox" },
+    { VAPID_PRIVATE_KEY: "mock" },
+    { WEB_PUSH_DELIVERY: "vapid" },
   ]) {
     let connected = false;
     await assert.rejects(async () => {

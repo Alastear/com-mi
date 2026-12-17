@@ -7,6 +7,9 @@ import { claimDeliverySql, dispatchSql, settleSql, type Dispatch, type Lease } f
 import { completeSql, deferSql, dispatchDiscordSql, type Dispatch as DiscordDispatch } from "../discord/sql";
 import { sendDiscord, type Post } from "../discord/provider";
 import type { DiscordConfig } from "../discord/target";
+import { completePushSql, dispatchPushSql } from "../push/sql";
+import { sendPush, type PushPost } from "../push/provider";
+import type { PushConfig, Target } from "../push/target";
 
 type Worker = {
   mode: Mode;
@@ -15,6 +18,8 @@ type Worker = {
   send: (mail: Mail) => Promise<Outcome>;
   discord?: DiscordConfig | null;
   post?: Post;
+  push?: PushConfig | null;
+  pushPost?: PushPost;
 };
 
 async function deliverMail(worker: Worker, job: Lease): Promise<Outcome | null> {
@@ -34,8 +39,15 @@ async function deliver(worker: Worker, job: Lease): Promise<Outcome["status"] | 
   if (job.channel === "email") {
     outcome = await deliverMail(worker, job);
   } else if (job.uncertain) {
-    // Unlike email, Discord cannot safely replay even a recent unacknowledged POST.
+    // Neither push nor Discord can safely replay an unacknowledged POST.
     outcome = { status: "dead", code: "lease_expired", uncertain: true };
+  } else if (job.channel === "web_push") {
+    const [target] = worker.push ? await query<Target>(dispatchPushSql(mode, job)) : [];
+    if (target && worker.push) {
+      outcome = await sendPush(worker.push, target, job.id, job.attempts, worker.pushPost);
+      return (await query(completePushSql(target, outcome, job))).length ? outcome.status : "lostLease";
+    }
+    outcome = { status: "suppressed", code: "no_access" };
   } else if (!discord) {
     outcome = { status: "suppressed", code: "no_access" };
   } else {

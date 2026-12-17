@@ -375,7 +375,7 @@ export function buildZodFromFormSchema(s: FormSchema): z.ZodType { ... }
 
 ## 9. Notifications
 
-**อัปเดต 15 ธันวาคม 2026:** ตารางด้านล่างเป็นแบบร่างเดิม โค้ดจริงเก็บ `notification.type` + `data` แล้วแปลตอนอ่าน สำหรับคำขอใหม่ของร้านทดลอง [0033](../lib/db/schema/outbox.ts) เพิ่ม `domain_event` (order, kind, version), `notification_delivery` (event, recipient, channel), `notification_preference` (user, kind), `notification_worker` และ `notification_retry_audit` ดู[ตารางช่องทางและการกู้คิว](ROLLOUT-IMPLEMENTATION.md#rel)
+**อัปเดต 17 ธันวาคม 2026:** `notification` และ `notification_pref` ด้านล่างเป็นแบบร่างเดิม โค้ดจริงเก็บ `notification.type` + `data` แล้วแปลตอนอ่าน สำหรับคำขอใหม่ของร้านทดลอง [0033](../lib/db/schema/outbox.ts) เพิ่ม `domain_event` (order, kind, version), `notification_delivery`, `notification_preference` (user, kind), `notification_worker` และ `notification_retry_audit` ดู[ตารางช่องทางและการกู้คิว](ROLLOUT-IMPLEMENTATION.md#rel)
 
 ### `notification`
 | id | userId | type | title | body | url | entityType | entityId | readAt nullable | createdAt |
@@ -388,10 +388,12 @@ Index: `(userId, readAt, createdAt DESC)` — partial index `WHERE read_at IS NU
 `eventType`: `order.created` `order.accepted` `order.message` `order.revision` `order.paid` `order.completed` `auction.outbid` `auction.ending` `auction.won` `deadline.soon` `waitlist.opened` `system.billing`
 `channels`: `inapp` `email` `push` `discord` `line`
 
-### `push_subscription`
-| id | userId | endpoint unique | p256dh | auth | userAgent | createdAt | lastSuccessAt | failCount |
+### [`push_subscription`](../lib/db/schema/push.ts) — 0035
 
-`failCount >= 5` → ลบทิ้ง (endpoint ตายแล้ว)
+- `id` ใหม่ทุกครั้งที่เปิด, `session_id` และ `endpoint_hash` ไม่ซ้ำ ผูก `owner_user_id` และ `creator_page_id` ทั้งสาม FK ลบตามแถวต้นทาง `slot` 1–5 ไม่ซ้ำต่อเจ้าของ
+- `mode` แยก `sandbox` จาก `web_push` เก็บเฉพาะ SHA-256 ของ endpoint สำหรับตรวจซ้ำ ส่วน endpoint, `p256dh`, `auth` เก็บรวมใน `encrypted_target` ด้วย AES-256-GCM และ `key_version` มี `created_at`, `last_success_at`, `last_error_code` เป็นข้อมูลสถานะ
+- [0035](../lib/db/migrations/0035_web_push.sql) แยก unique index ของ `notification_delivery` ช่องทางอื่นใช้ `(event_id, recipient_id, channel)` ตามเดิม ส่วน `web_push` ใช้ `(event_id, recipient_id, audience_hash)` โดย hash ผูกเจ้าของ ร้าน อุปกรณ์ session และรุ่นของทั้งสองกลุ่มทดลอง
+- ลบเมื่อปิด ออกจากระบบ เปลี่ยนบัญชี หรือผู้ให้บริการตอบ 404/410 หยุดส่งทันทีเมื่อ session หมดอายุ และเก็บกวาดแถวที่หมดอายุในรอบ worker ดู[การจัดการอุปกรณ์](ROLLOUT-IMPLEMENTATION.md#push)
 
 ### `notification_channel` — ปลายทางภายนอก
 | id | userId | channel (`discord`\|`line`\|`email_alt`) | target (webhook URL / token) | isEnabled | verifiedAt |

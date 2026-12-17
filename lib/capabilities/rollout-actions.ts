@@ -10,6 +10,7 @@ import { briefStorageReadySql } from "@/lib/briefs/sql";
 import { referenceStoreReady } from "@/lib/references/server";
 import { canEnroll } from "@/lib/notifications/outbox/server";
 import { canEnrollDiscord } from "@/lib/notifications/discord/server";
+import { canEnrollPush } from "@/lib/notifications/push/server";
 
 export async function updateRollout(input: unknown) {
   const session = await requireAdmin();
@@ -17,6 +18,8 @@ export async function updateRollout(input: unknown) {
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const v = parsed.data;
   const db = getDb();
+  if (v.capability === "web_push" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
+    && !await canEnrollPush(v.kind === "cohort" ? v.creatorPageId : undefined)) return { ok: false, error: "push_store" } as const;
   if (v.capability === "discord" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
     && !await canEnrollDiscord(v.kind === "cohort" ? v.creatorPageId : undefined)) return { ok: false, error: "discord_store" } as const;
   if (v.capability === "notification_outbox" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
@@ -33,7 +36,7 @@ export async function updateRollout(input: unknown) {
   const rows = await db.execute<{ version: number }>(rolloutMutationSql(v, session.user.id, newId("audit")));
   if (!rows.rows.length) return { ok: false, error: "conflict" } as const;
   revalidatePath("/admin/rollouts");
-  if (v.capability === "notification_outbox" || v.capability === "discord") {
+  if (v.capability === "notification_outbox" || v.capability === "discord" || v.capability === "web_push") {
     revalidatePath("/settings");
     revalidatePath("/admin/notifications");
   } else if (v.capability === "themes" || v.capability === "hide_badge") {

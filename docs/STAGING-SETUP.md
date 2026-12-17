@@ -18,7 +18,7 @@ pnpm db:fixtures clean qa-run-01 --target-env .env.local --confirmed-local-test
 ```
 
 โหมดนี้ต้องมี app URL แบบ loopback และ APP_ENV ว่างหรือ development; อ่านเฉพาะไฟล์ที่ระบุ
-และล้างค่า EMAIL_FROM/RESEND_API_KEY ใน config ของสคริปต์ ไม่แก้ไฟล์ env
+และล้างค่า EMAIL_FROM/RESEND_API_KEY/VAPID_PRIVATE_KEY ใน config ของสคริปต์ ไม่แก้ไฟล์ env
 เป็นการยืนยันจากผู้ดูแลว่า DB ใช้ทดสอบ ไม่ใช่หลักฐานว่า resource แยกจาก production
 เมื่อมี production แล้วให้ใช้ขั้นตอน target/baseline ด้านล่าง
 
@@ -60,11 +60,18 @@ RESEND_API_KEY=
 NOTIFICATION_OUTBOX=
 DISCORD_DELIVERY=
 DISCORD_WEBHOOK_KEY_V1=
+WEB_PUSH_DELIVERY=
+WEB_PUSH_KEY_V1=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=
 ```
 
 เว้น `EMAIL_FROM` และ `RESEND_API_KEY` ว่างทั้งในไฟล์และ process ที่รันเว็บ เพราะอีเมลเดิมใช้ผู้ส่งสำรองได้หากมีคีย์ แม้คิว REL จะอยู่ในโหมดจำลอง ตรวจว่าไม่มีค่าจาก `.env.local` หรือ shell แทรกเข้ามาตอนรัน Next.js
 
 สำหรับ[การทดลอง Discord](ROLLOUT-IMPLEMENTATION.md#dsc) ให้ตั้งทั้ง `NOTIFICATION_OUTBOX` และ `DISCORD_DELIVERY` เป็น `sandbox` และสร้าง `DISCORD_WEBHOOK_KEY_V1` แบบสุ่ม 32 ไบต์เข้ารหัส base64 แยกต่อสภาพแวดล้อม หาก production กำหนดกุญแจแล้ว ต้องรวมไว้ใน baseline เพื่อเทียบด้วย `beta:check` ไม่ยอมรับโหมดส่งจริงบน staging
+
+สำหรับ[การทดลอง Web Push](ROLLOUT-IMPLEMENTATION.md#push) ลง migration ถึง 0035 แล้วตั้ง `NOTIFICATION_OUTBOX=sandbox`, `WEB_PUSH_DELIVERY=sandbox` ใช้ `WEB_PUSH_KEY_V1` สุ่ม 32 ไบต์แบบ base64 แยกจากกุญแจ Discord, auth, cron และ production เว้น `VAPID_*` ว่าง `beta:check` ปฏิเสธ private VAPID key แม้ปิดช่องทางอยู่ ให้รวมกุญแจเข้ารหัส Web Push และ Discord ของ production ใน baseline ถ้าตั้งค่าแล้ว
 
 production baseline ต้องมี `APP_ENV=production` และค่าจริงของ DB, app origin,
 auth/cron secrets, R2 account/buckets/credentials/public origin เพื่อพิสูจน์ว่าไม่ซ้ำ

@@ -3,6 +3,7 @@ import { newId } from "@/lib/db/id";
 import { MAX_ATTEMPTS, MAX_REQUEUES, type Mode, type Outcome } from "./policy";
 import { active, live, recipients, type Viewer } from "./access";
 import { discordMode, discordReceipt, discordStore } from "../discord/access";
+import { pushMode, pushReceipts, pushStore } from "../push/access";
 export type { Viewer } from "./access";
 
 const orderStore = sql`to_regclass('public.domain_event') is not null
@@ -12,9 +13,12 @@ export const outboxReadySql = sql`select ${orderStore}
 
 // An old schema is safe for a never-enrolled shop only. Missing monitoring tables
 // must not disable transactional writes or route an opted-out artist to notify().
-export function orderStoreSql(shopId: string, discord = false) {
+export type Channels = { discord?: boolean; push?: boolean };
+export function orderStoreSql(shopId: string, { discord, push }: Channels = {}) {
   return sql`select ${orderStore} as ready, ${discord ? sql`${discordStore} as discord,
     exists(select 1 from capability_cohort where capability='discord' and creator_page_id=${shopId}) as discord_member,` : sql``}
+    ${push ? sql`${pushStore} as push,
+      exists(select 1 from capability_cohort where capability='web_push' and creator_page_id=${shopId}) as push_member,` : sql``}
     exists(select 1 from capability_cohort
     where capability='notification_outbox' and creator_page_id=${shopId}) as enrolled`;
 }
@@ -44,10 +48,10 @@ export function savePreferenceSql(v: Viewer, mode: Mode, value: Preferences) {
     where prev.version=${value.version} returning in_app,email,version`;
 }
 
-export type Receipt = { managed: boolean; queued: string | null; discord?: string | null };
+export type Receipt = { managed: boolean; queued: string | null; discord?: string | null; push?: string[] };
 /** Runs after the order insert. Only the winning event can insert the bell and channel receipts.
  * Previously enrolled shops keep their bell preference during a pause; never bypass an opt-out via notify(). */
-export function enqueueOrderSql(orderId: string, mode: Mode | null, discord = false) {
+export function enqueueOrderSql(orderId: string, mode: Mode | null, { discord, push }: Channels = {}) {
   const event = newId("evt"), bell = newId("ntf"), mail = newId("dlv");
   return sql`with target as (
     select o.id,o.code,o.client_user_id,p.id as shop,u.id as recipient,case when u.locale='en' then 'en' else 'th' end as locale,
@@ -74,16 +78,19 @@ export function enqueueOrderSql(orderId: string, mode: Mode | null, discord = fa
       case when t.email then 'pending' else 'suppressed' end,t.locale,t.audience,null
     from recorded e cross join target t
     ${mode && discord ? discordReceipt(mode) : sql``}
+    ${mode && push ? pushReceipts(mode) : sql``}
     returning id,status,channel
   ) select exists(select 1 from target) as managed,
     (select id from deliveries where channel='email' and status='pending') as queued
-    ${discord ? sql`,(select id from deliveries where channel='discord') as discord` : sql``}`;
+    ${discord ? sql`,(select id from deliveries where channel='discord') as discord` : sql``}
+    ${push ? sql`,(select coalesce(json_agg(id),'[]'::json) from deliveries where channel='web_push') as push` : sql``}`;
 }
 
 function channels(mode: Mode) {
-  return sql`((channel='email' and mode=${mode}) or (channel='discord' and mode=${discordMode(mode)}))`;
+  return sql`((channel='email' and mode=${mode}) or (channel='discord' and mode=${discordMode(mode)})
+    or (channel='web_push' and mode=${pushMode(mode)}))`;
 }
-export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean; channel: "email" | "discord" };
+export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean; channel: "email" | "discord" | "web_push" };
 export function claimDeliverySql(mode: Mode, only?: string) {
   // A crashed final attempt goes to review. Claim one row at a time, never lease a whole
   // batch that could expire while the first provider call is still waiting for a response.
@@ -179,7 +186,7 @@ export function healthSql(mode: Mode) {
 }
 
 export type DeadLetter = {
-  id: string; channel: "email" | "discord"; attempts: number; requeues: number; last_error_code: string;
+  id: string; channel: Lease["channel"]; attempts: number; requeues: number; last_error_code: string;
   uncertain: boolean; retryable: boolean; created_at: string;
 };
 export const PAGE_SIZE = 20;

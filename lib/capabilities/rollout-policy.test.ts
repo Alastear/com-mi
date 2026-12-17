@@ -42,6 +42,7 @@ test("admin inputs require a reason, bounded version and supported state", () =>
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "reference_uploads" }).success);
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "notification_outbox" }).success);
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "discord" }).success);
+  assert.ok(RolloutInput.safeParse({ ...valid, capability: "web_push" }).success);
   assert.equal("notification_outbox" in CAPABILITIES, false);
   for (const change of [{ status: "live" }, { status: "planned" }, { capability: "auctions" }, { reason: " " }, { version: -1 }, { version: 1.5 }]) assert.equal(RolloutInput.safeParse({ ...valid, ...change }).success, false);
 });

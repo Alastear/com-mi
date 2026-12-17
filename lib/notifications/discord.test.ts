@@ -82,7 +82,7 @@ test("DSC: pilot settings, transactional fan-out, revalidation, throttling and c
   const query = async <T extends Record<string, unknown>>(s: SQL) => (await db.execute(s)).rows as T[];
   const dir = new URL("../db/migrations/", import.meta.url);
   for (const name of (await readdir(dir)).filter(f => f.endsWith(".sql")).sort()) {
-    if (name.startsWith("0034")) assert.equal((await query(orderStoreSql("shop", true)))[0].discord, false);
+    if (name.startsWith("0034")) assert.equal((await query(orderStoreSql("shop", { discord: true })))[0].discord, false);
     await pg.exec(await readFile(new URL(name, dir), "utf8"));
   }
   await pg.exec(`insert into "user"(id,name,email,role) values ('artist','A','a@example.invalid','user'),
@@ -97,7 +97,7 @@ test("DSC: pilot settings, transactional fan-out, revalidation, throttling and c
   const request = (code: string) => sql`insert into "order"(id,code,creator_page_id,client_user_id) values(${code},${code},'shop','buyer')`;
   const create = async (code: string) => {
     await query(request(code));
-    const [receipt] = await query<Receipt>(enqueueOrderSql(code, "resend", true));
+    const [receipt] = await query<Receipt>(enqueueOrderSql(code, "resend", { discord: true }));
     assert.equal(receipt.queued, null); // Discord is independent of email verification and consent.
     return receipt.discord!;
   };
@@ -136,12 +136,12 @@ test("DSC: pilot settings, transactional fan-out, revalidation, throttling and c
   await t.test("one channel receipt per committed request, no historic replay or sandbox promotion", async () => {
     await assert.rejects(db.transaction(async tx => {
       await tx.execute(request("ABCDEFGK"));
-      await tx.execute(enqueueOrderSql("ABCDEFGK", "resend", true));
+      await tx.execute(enqueueOrderSql("ABCDEFGK", "resend", { discord: true }));
       throw new Error("abort");
     }), /abort/);
     assert.deepEqual(await query(sql`select * from notification_delivery where channel='discord'`), []);
     const id = await create("ABCDEFGK");
-    assert.equal((await query(enqueueOrderSql("ABCDEFGK", "resend", true)))[0].discord, null);
+    assert.equal((await query(enqueueOrderSql("ABCDEFGK", "resend", { discord: true })))[0].discord, null);
     assert.equal((await runOutbox({ ...worker, mode: "sandbox", discord: sandbox }, id)).simulated, 0);
     assert.equal((await runOutbox(worker, id)).sent, 1);
     assert.equal((await runOutbox(worker, id)).sent, 0);

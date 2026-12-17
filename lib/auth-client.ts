@@ -3,6 +3,7 @@
 import { createAuthClient } from "better-auth/react";
 import { emailOTPClient, inferAdditionalFields } from "better-auth/client/plugins";
 import type { Auth } from "@/lib/auth";
+import { clearBrowserPush } from "@/lib/notifications/push/browser";
 
 /**
  * `inferAdditionalFields` ทำให้ฝั่ง client รู้จัก handle / plan / planUntil / role
@@ -17,4 +18,10 @@ export const authClient = createAuthClient({
   plugins: [inferAdditionalFields<Auth>(), emailOTPClient()],
 });
 
-export const { signIn, signUp, signOut, useSession, emailOtp } = authClient;
+export const { signIn, signUp, useSession, emailOtp } = authClient;
+
+export async function signOut() {
+  const result = await authClient.signOut();
+  if (!result.error) void clearBrowserPush();
+  return result;
+}

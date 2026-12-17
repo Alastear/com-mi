@@ -53,6 +53,19 @@ describe("offline staging preflight", () => {
     assert.ok(failed({ ...pilot, DISCORD_DELIVERY: "webhook" }).includes("target:discord-sandbox-or-off"));
     assert.ok(failed({ ...pilot, DISCORD_WEBHOOK_KEY_V1: "" }).includes("configured:DISCORD_WEBHOOK_KEY_V1"));
   });
+  it("allows simulated push only with REL, an isolated encryption key and no private VAPID key", () => {
+    const key = Buffer.alloc(32, 13).toString("base64");
+    const pilot = { ...target, NOTIFICATION_OUTBOX: "sandbox", WEB_PUSH_DELIVERY: "sandbox", WEB_PUSH_KEY_V1: key };
+    assert.deepEqual(failed(pilot), []);
+    const blocked: Record<string, string>[] = [{ NOTIFICATION_OUTBOX: "" }, { WEB_PUSH_DELIVERY: "vapid" }, { VAPID_PRIVATE_KEY: "no" }];
+    for (const change of blocked) {
+      assert.ok(failed({ ...pilot, ...change }).includes("target:push-sandbox-or-off"));
+    }
+    assert.ok(failed({ ...pilot, WEB_PUSH_KEY_V1: "invalid" }).includes("configured:WEB_PUSH_KEY_V1"));
+    assert.ok(failed(pilot, { ...production, WEB_PUSH_KEY_V1: key }).includes("isolated:WEB_PUSH_KEY_V1"));
+    assert.ok(failed({ ...pilot, DISCORD_WEBHOOK_KEY_V1: key }).includes("isolated:WEB_PUSH_KEY_V1"));
+    assert.ok(!JSON.stringify(checkBetaEnvironment(pilot, production)).includes(key));
+  });
   it("never returns secret values or connection strings", () => {
     const result = JSON.stringify(checkBetaEnvironment(target, production));
     for (const value of Object.values(target).filter((value) => value.length > 12)) assert.equal(result.includes(value), false);

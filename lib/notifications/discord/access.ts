@@ -1,27 +1,13 @@
 import { sql } from "drizzle-orm";
-import { can, effectivePlan } from "@/lib/billing/plans";
-import { CAPABILITIES } from "@/lib/capabilities/registry";
 import { newId } from "@/lib/db/id";
-import { active, recipients } from "../outbox/access";
+import { externalAccess, externalRecipients } from "../outbox/access";
 import type { Mode } from "../outbox/policy";
 
 export const discordStore = sql`to_regclass('public.discord_connection') is not null
   and to_regclass('public.discord_bucket') is not null`;
 
-export const discordRecipients = sql`${recipients}
-  left join capability_rollout dr on dr.capability='discord'
-  left join capability_cohort dc on dc.capability='discord' and dc.creator_page_id=p.id`;
-
-// Re-evaluate the entitlement at the SQL write and send boundaries, even for a background worker.
-export function discordAccess(mode: Mode | null) {
-  const allowed = (plan: "free" | "pro" | "studio") => can(effectivePlan(plan), CAPABILITIES.discord.entitlement);
-  return sql`(${CAPABILITIES.discord.implemented} and ${active(mode)}
-    and ((dr.status='beta' and dc.cohort='beta')
-      or (${mode === "sandbox"} and dr.status in ('internal','beta') and dc.cohort='internal'))
-    and case when u.plan_until<=statement_timestamp() then ${allowed("free")}::boolean
-      when u.plan='studio' then ${allowed("studio")}::boolean when u.plan='pro' then ${allowed("pro")}::boolean
-      else ${allowed("free")}::boolean end)`;
-}
+export const discordRecipients = externalRecipients("discord");
+export const discordAccess = (mode: Mode | null) => externalAccess("discord", mode);
 
 export const discordMode = (mode: Mode) => mode === "sandbox" ? "sandbox" : "discord";
 

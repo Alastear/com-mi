@@ -58,7 +58,14 @@ const nextConfig: NextConfig = {
       headers.push({ key: "X-Robots-Tag", value: "noindex, nofollow" });
     }
 
-    return [{ source: "/:path*", headers }];
+    return [
+      { source: "/:path*", headers },
+      { source: "/sw.js", headers: [
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        { key: "Cache-Control", value: "no-store, must-revalidate" },
+        { key: "Content-Security-Policy", value: "default-src 'self'; frame-ancestors 'none'" },
+      ] },
+    ];
   },
 
   images: {

@@ -1,4 +1,6 @@
 import { sql } from "drizzle-orm";
+import { can, effectivePlan } from "@/lib/billing/plans";
+import { CAPABILITIES } from "@/lib/capabilities/registry";
 import type { Mode } from "./policy";
 
 export type Viewer = { userId: string; sessionId: string };
@@ -16,4 +18,25 @@ export const recipients = sql`
 export function active(mode: Mode | null) {
   return sql`(${mode !== null} and not p.is_demo and p.suspended_at is null and u.suspended_at is null
     and ((r.status='beta' and c.cohort='beta') or (${mode === "sandbox"} and r.status in ('internal','beta') and c.cohort='internal')))`;
+}
+
+type ExternalChannel = "discord" | "web_push";
+
+export function externalRecipients(channel: ExternalChannel) {
+  return sql`${recipients}
+    left join capability_rollout dr on dr.capability=${channel}
+    left join capability_cohort dc on dc.capability=${channel} and dc.creator_page_id=p.id`;
+}
+
+// Both the outbox and the specific channel have to be active. Recheck plan expiry in
+// the statement making the write or handing a single destination to the worker.
+export function externalAccess(channel: ExternalChannel, mode: Mode | null) {
+  const capability = CAPABILITIES[channel];
+  const allowed = (plan: "free" | "pro" | "studio") => can(effectivePlan(plan), capability.entitlement);
+  return sql`(${capability.implemented} and ${active(mode)}
+    and ((dr.status='beta' and dc.cohort='beta')
+      or (${mode === "sandbox"} and dr.status in ('internal','beta') and dc.cohort='internal'))
+    and case when u.plan_until<=statement_timestamp() then ${allowed("free")}::boolean
+      when u.plan='studio' then ${allowed("studio")}::boolean when u.plan='pro' then ${allowed("pro")}::boolean
+      else ${allowed("free")}::boolean end)`;
 }

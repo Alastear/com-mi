@@ -3,6 +3,7 @@ import { briefFormsEn, briefFormsTh } from "./brief-forms";
 import { referencesEn, referencesTh } from "./references";
 import { outboxEn, outboxTh } from "./outbox";
 import { discordEn, discordTh } from "./discord";
+import { pushEn, pushTh } from "./push";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -921,6 +922,7 @@ const th = {
   references: referencesTh,
   outbox: outboxTh,
   discord: discordTh,
+  push: pushTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -1321,7 +1323,7 @@ const th = {
     notifyInAppBody: "เปิดใช้งานอยู่",
     notifyEmail: "อีเมล",
     notifyEmailBody: "รับข่าวสารสำคัญเกี่ยวกับงานและการชำระเงิน",
-    notifyPushBody: "เด้งบนเบราว์เซอร์ทันทีที่มีงานเข้า แม้ปิดแท็บอยู่",
+    notifyPushBody: "รับแจ้งเตือนคำขอใหม่ในเบราว์เซอร์ที่รองรับ แม้ปิดแท็บอยู่",
     notifyDiscordBody: "ส่งเข้าเซิร์ฟเวอร์ Discord ของคุณเองผ่าน webhook",
     account: "บัญชีที่ใช้เข้าสู่ระบบ",
     handleLocked: "เปลี่ยนไม่ได้หลังตั้งแล้ว",
@@ -2228,6 +2230,7 @@ const en: Dictionary = {
   references: referencesEn,
   outbox: outboxEn,
   discord: discordEn,
+  push: pushEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",
@@ -2616,7 +2619,7 @@ const en: Dictionary = {
     notifyInAppBody: "Enabled",
     notifyEmail: "Email",
     notifyEmailBody: "Important updates about orders and payments",
-    notifyPushBody: "Fires the moment work arrives, even with the tab closed",
+    notifyPushBody: "New request alerts in supported browsers, even with the tab closed",
     notifyDiscordBody: "Posts into your own Discord server via webhook",
     account: "Signed-in account",
     handleLocked: "Cannot be changed once set",

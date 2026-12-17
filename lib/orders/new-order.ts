@@ -216,7 +216,7 @@ export async function insertNewOrder(input: {
       if (withOutbox) {
         // A stale form or lost attachment later in this batch rolls back every channel too.
         const [, result] = await db.batch([
-          insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, outboxMode(), withOutbox.discord)), ...details,
+          insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, outboxMode(), withOutbox)), ...details,
         ]);
         return { ok: true, orderId, code, notice: result.rows[0] };
       }
