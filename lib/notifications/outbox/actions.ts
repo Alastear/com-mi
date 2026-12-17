@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireAdmin, requireCreator } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
 import { DELIVERY_ID, MAX_REQUEUES, outboxMode } from "./policy";
-import { outboxReady, wakeMail } from "./server";
+import { outboxReady, wakeDelivery } from "./server";
 import { requeueSql, savePreferenceSql, type Preferences } from "./sql";
 
 const input = z.object({
@@ -31,7 +31,7 @@ export async function retryRequestEmail(id: string, generation: number) {
     || !z.int().min(0).max(MAX_REQUEUES - 1).safeParse(generation).success || !await outboxReady()) return false;
   const result = await getDb().execute(requeueSql({ userId: user.id, sessionId: session.id }, mode, id, generation));
   if (!result.rows.length) return false;
-  wakeMail(id);
+  wakeDelivery(id);
   revalidatePath("/admin/notifications");
   return true;
 }

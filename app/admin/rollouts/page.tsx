@@ -16,7 +16,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
   const { shop: search, capability: selected } = await searchParams;
   const capability = PILOT_CAPABILITIES.find(c => c === selected) ?? "crm";
   const t = getDictionary(locale);
-  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export", themes: t.settings.themeTitle, hide_badge: t.compare.rows.badge, custom_brief: t.forms.title, reference_uploads:t.references.title, notification_outbox: t.outbox.name };
+  const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export", themes: t.settings.themeTitle, hide_badge: t.compare.rows.badge, custom_brief: t.forms.title, reference_uploads:t.references.title, notification_outbox: t.outbox.name, discord: "Discord" };
   const shopFilter = typeof search === "string" ? search.trim().slice(0, 150) : "";
   const [release] = await db.select().from(schema.capabilityRollout).where(eq(schema.capabilityRollout.capability, capability)).limit(1);
   const members = await db.select({ shopId: schema.capabilityCohort.creatorPageId, cohort: schema.capabilityCohort.cohort, version: schema.capabilityCohort.version })
@@ -29,6 +29,8 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
     <h1 className="text-xl font-semibold">{th ? `กลุ่มทดลอง: ${names[capability]}` : `${names[capability]} rollout`}</h1>
     {capability === "notification_outbox" && <p className="text-sm">{t.outbox.pilotHint}{" "}
       <Link className="underline" href="/admin/notifications">{t.outbox.adminTitle}</Link></p>}
+    {capability === "discord" && <p className="text-sm">{t.discord.pilotHint}{" "}
+      <Link className="underline" href="/admin/rollouts?capability=notification_outbox">{t.outbox.name}</Link></p>}
     <p className="text-sm text-muted-foreground">{th ? "internal ใช้เฉพาะ staging/development ส่วน beta ต้องเปิดให้ร้านนั้นด้วย การพักมีผลเฉพาะฟีเจอร์ที่เลือก" : "Internal access is for staging/development. Beta also requires shop membership. Pausing affects only the selected feature."}</p>
     <p>{th ? "สถานะปัจจุบัน" : "Current status"}: {release?.status ?? "planned"}</p>
     <RolloutControls key={`release-${release?.version ?? 0}`} capability={capability} kind="release" current={release?.status} version={release?.version ?? 0} />

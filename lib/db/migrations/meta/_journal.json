@@ -239,6 +239,13 @@
       "when": 1797306203830,
       "tag": "0033_notification_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797309590976,
+      "tag": "0034_discord_notifications",
+      "breakpoints": true
     }
   ]
 }

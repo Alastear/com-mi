@@ -17,7 +17,7 @@ export type Failure = "rate_limited" | "network" | "timeout" | "provider_unavail
   | "rejected" | "configuration" | "payload_conflict" | "invalid_response";
 export type Outcome =
   | { status: "sent" | "simulated" }
-  | { status: "suppressed"; code: "no_access" | "invalid_recipient" }
+  | { status: "suppressed"; code: "no_access" | "invalid_recipient" | "disconnected" }
   | { status: "retry" | "dead"; code: Failure | "window_closed" | "lease_expired"; uncertain?: boolean; delay?: number };
 
 export function failure(code: Failure, attempt: number, retryAfter?: string | null): Outcome {

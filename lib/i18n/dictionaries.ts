@@ -2,6 +2,7 @@ import type { Locale } from "./config";
 import { briefFormsEn, briefFormsTh } from "./brief-forms";
 import { referencesEn, referencesTh } from "./references";
 import { outboxEn, outboxTh } from "./outbox";
+import { discordEn, discordTh } from "./discord";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -917,6 +918,7 @@ const th = {
   forms: briefFormsTh,
   references: referencesTh,
   outbox: outboxTh,
+  discord: discordTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -2220,6 +2222,7 @@ const en: Dictionary = {
   forms: briefFormsEn,
   references: referencesEn,
   outbox: outboxEn,
+  discord: discordEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",

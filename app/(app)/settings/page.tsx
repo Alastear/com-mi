@@ -24,6 +24,9 @@ import { PayoutForm } from "./payout-form";
 import { ShopThemeEditor } from "./shop-theme-editor";
 import { ShopCreditControl } from "./shop-credit-control";
 import { RequestAlerts } from "./request-alerts";
+import { DiscordAlerts } from "./discord-alerts";
+import { discordSettings } from "@/lib/notifications/discord/server";
+import { intlLocale } from "@/lib/format";
 import { requestPreferences } from "@/lib/notifications/outbox/server";
 import { readShopTheme } from "@/lib/shop/theme-schema";
 import { visibleShopTheme } from "@/lib/shop/theme-policy";
@@ -38,7 +41,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   const { user, session } = await requireCreator();
   await ensureShop(user.id, user.handle);
-  const [shop, accounts, appearance, alerts] = await Promise.all([
+  const [shop, accounts, appearance, alerts, discord] = await Promise.all([
     getOwnShop(user.id),
     /**
      * ป้ายวิธีเข้าสู่ระบบต้องมาจากบัญชีที่ผูกไว้จริง
@@ -51,6 +54,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       .where(eq(schema.account.userId, user.id)),
     loadShopAppearanceAccess(user.id).catch(() => null),
     requestPreferences({ userId: user.id, sessionId: session.id }),
+    discordSettings({ userId: user.id, sessionId: session.id }),
   ]);
   const hiddenCredit = await readCreditSetting(appearance).catch(() => null);
   const previewWork = shop?.portfolio.find(item => item.media?.contentType.startsWith("image/") || item.media?.posterUrl);
@@ -69,7 +73,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <h1 className="text-xl font-semibold tracking-tight">{t.nav.settings}</h1>
 
       <Tabs key={selectedTab} defaultValue={selectedTab} className="mt-5">
-        <TabsList className="w-full justify-start overflow-x-auto">
+        <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4 max-sm:[&>button]:px-1">
           <TabsTrigger value="profile">
             <User className="size-3.5" />
             {t.settings.profile}
@@ -252,11 +256,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </TabsContent>
 
         {/* การแจ้งเตือน */}
-        {/*
-          ⚠️ `soon` = ยังไม่มีโค้ดส่งเลย (ไม่มี service worker / VAPID / webhook ในโปรเจกต์)
-          เดิมสองแถวนี้ติดป้าย Pro พร้อมปุ่ม "อัปเกรด" — ช่วงเบต้าทุกคนเป็น Pro อยู่แล้ว
-          และต่อให้จ่ายจริงก็ไม่ได้อะไร จึงเป็นป้าย "เร็ว ๆ นี้" ไม่มีปุ่มให้กด
-        */}
         <TabsContent value="notifications" className="mt-5 space-y-4">
           {alerts && (alerts.editable
             ? <RequestAlerts key={user.id} owner={user.id} value={alerts.value} sandbox={alerts.sandbox} />
@@ -265,6 +264,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                 <p className="text-sm">{t.settings.notifyInApp}: {alerts.value.in_app ? t.common.on : t.outbox.off}</p>
                 <p className="text-sm text-muted-foreground">{t.outbox.paused}</p>
               </Card>)}
+          {discord && <DiscordAlerts key={discord.shop} owner={user.id} value={{
+            ...discord, last_success: discord.last_success && new Date(discord.last_success).toLocaleString(intlLocale(locale),
+              { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }),
+          }} />}
           {[
             {
               icon: Bell,
@@ -290,7 +293,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               body: t.settings.notifyDiscordBody,
               capabilities: CAPABILITY_SURFACES.settings.discord,
             },
-          ].filter(n => !alerts || n.capabilities).map((n) => (
+          ].filter(n => (!alerts || n.capabilities) && (!discord || n.capabilities !== CAPABILITY_SURFACES.settings.discord)).map((n) => (
             <Card key={n.title} className="flex-row items-center gap-4 p-4">
               <div className="grid size-9 shrink-0 place-items-center rounded-lg border bg-muted/50">
                 <n.icon className="size-4" />

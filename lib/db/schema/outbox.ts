@@ -44,7 +44,7 @@ export const notificationDelivery = pgTable("notification_delivery", {
   createdAt: time("created_at").notNull().defaultNow(),
 }, t => [
   unique("delivery_once").on(t.eventId, t.recipientId, t.channel),
-  check("delivery_channel", sql`${t.channel} in ('in_app','email')`),
+  check("delivery_channel", sql`${t.channel} in ('in_app','email','discord')`),
   check("delivery_state", sql`${t.status} in ('pending','sending','sent','retry','dead','suppressed','simulated')`),
   check("delivery_lease", sql`(${t.status} = 'sending' and ${t.leaseToken} is not null and ${t.leaseUntil} is not null)
     or (${t.status} <> 'sending' and ${t.leaseToken} is null and ${t.leaseUntil} is null)`),

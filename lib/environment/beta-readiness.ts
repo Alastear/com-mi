@@ -33,8 +33,18 @@ export function checkBetaEnvironment(target: Environment, production?: Environme
   add("target:valid-database-url", !!databaseHost(target));
   add("target:separate-public-private-buckets", !!target.R2_PUBLIC_BUCKET && !!target.R2_PRIVATE_BUCKET && target.R2_PUBLIC_BUCKET !== target.R2_PRIVATE_BUCKET);
   add("target:separate-public-private-keys", !!target.R2_PUBLIC_ACCESS_KEY_ID && !!target.R2_PRIVATE_ACCESS_KEY_ID && target.R2_PUBLIC_ACCESS_KEY_ID !== target.R2_PRIVATE_ACCESS_KEY_ID);
-  // No recipient sink exists yet. Keep outbound email disabled until REL supplies one.
-  add("target:outbound-email-disabled", !target.EMAIL_FROM?.trim());
+  // Legacy notify() can use Resend's default sender with just the API key.
+  // Account emails and legacy sends are independent of the outbox sandbox.
+  add("target:outbound-email-disabled", !target.EMAIL_FROM && !target.RESEND_API_KEY);
+  add("target:outbox-sandbox-or-off", !target.NOTIFICATION_OUTBOX || target.NOTIFICATION_OUTBOX === "sandbox");
+  add("target:discord-sandbox-or-off", !target.DISCORD_DELIVERY ||
+    (target.DISCORD_DELIVERY === "sandbox" && target.NOTIFICATION_OUTBOX === "sandbox"));
+  if (target.DISCORD_DELIVERY || target.DISCORD_WEBHOOK_KEY_V1) {
+    const key = target.DISCORD_WEBHOOK_KEY_V1?.trim() ?? "";
+    const bytes = Buffer.from(key, "base64");
+    add("configured:DISCORD_WEBHOOK_KEY_V1", bytes.length === 32 && bytes.toString("base64") === key);
+    add("isolated:DISCORD_WEBHOOK_KEY_V1", !!key && key !== production?.DISCORD_WEBHOOK_KEY_V1?.trim());
+  }
   add("baseline:explicit-production-file", production?.APP_ENV === "production");
   const targetHost = databaseHost(target), productionHost = production && databaseHost(production);
   add("isolated:database-host", !!targetHost && !!productionHost && targetHost !== productionHost);

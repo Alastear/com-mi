@@ -3,16 +3,21 @@ import { isUndeliverableAddress } from "@/lib/email/address";
 import { isOrderCode } from "@/lib/orders/code";
 import type { Mail } from "./provider";
 import type { Mode, Outcome } from "./policy";
-import { claimMailSql, dispatchSql, settleSql, type Dispatch, type Lease } from "./sql";
+import { claimDeliverySql, dispatchSql, settleSql, type Dispatch, type Lease } from "./sql";
+import { completeSql, deferSql, dispatchDiscordSql, type Dispatch as DiscordDispatch } from "../discord/sql";
+import { sendDiscord, type Post } from "../discord/provider";
+import type { DiscordConfig } from "../discord/target";
 
 type Worker = {
   mode: Mode;
   query: <T extends Record<string, unknown>>(statement: SQL) => Promise<T[]>;
   wait: () => Promise<void>;
   send: (mail: Mail) => Promise<Outcome>;
+  discord?: DiscordConfig | null;
+  post?: Post;
 };
 
-async function deliver(worker: Worker, job: Lease): Promise<Outcome | null> {
+async function deliverMail(worker: Worker, job: Lease): Promise<Outcome | null> {
   if (worker.mode === "resend") await worker.wait();
   const [target] = await worker.query<Dispatch>(dispatchSql(worker.mode, job));
   if (!target) return null; // lease expired or changed hands
@@ -21,6 +26,28 @@ async function deliver(worker: Worker, job: Lease): Promise<Outcome | null> {
   if (worker.mode === "sandbox") return { status: "simulated" };
   if (isUndeliverableAddress(target.email)) return { status: "suppressed", code: "invalid_recipient" };
   return worker.send({ id: job.id, attempt: job.attempts, email: target.email, code: target.code, locale: target.locale });
+}
+
+async function deliver(worker: Worker, job: Lease): Promise<Outcome["status"] | "lostLease"> {
+  const { query, mode, discord } = worker;
+  let outcome: Outcome | null;
+  if (job.channel === "email") {
+    outcome = await deliverMail(worker, job);
+  } else if (job.uncertain) {
+    // Unlike email, Discord cannot safely replay even a recent unacknowledged POST.
+    outcome = { status: "dead", code: "lease_expired", uncertain: true };
+  } else if (!discord) {
+    outcome = { status: "suppressed", code: "no_access" };
+  } else {
+    const [target] = await query<DiscordDispatch>(dispatchDiscordSql(mode, job));
+    if (target?.blocked) return (await query(deferSql(job, target))).length ? "retry" : "lostLease";
+    if (target) {
+      const result = await sendDiscord(discord, target, target.locale, target.code, job.attempts, worker.post);
+      return (await query(completeSql(target, result, job))).length ? result.outcome.status : "lostLease";
+    }
+    outcome = { status: "suppressed", code: "no_access" };
+  }
+  return outcome && (await query(settleSql(job, outcome))).length ? outcome.status : "lostLease";
 }
 
 /** Targeted wakes never count as scheduler heartbeats and cannot drain somebody else's queue. */
@@ -32,12 +59,10 @@ export async function runOutbox(worker: Worker, only?: string) {
     on conflict(mode) do update set started_at=excluded.started_at`);
   try {
     for (let i = 0; i < (only ? 1 : 30) && Date.now() < deadline; i++) {
-      const [job] = await query<Lease>(claimMailSql(mode, only));
+      const [job] = await query<Lease>(claimDeliverySql(mode, only));
       if (!job) break;
       if (!job.lease_token) { report.dead++; continue; }
-      const outcome = await deliver(worker, job);
-      if (outcome && (await query(settleSql(job, outcome))).length) report[outcome.status]++;
-      else report.lostLease++;
+      report[await deliver(worker, job)]++;
     }
     if (!only) await query(sql`update notification_worker set succeeded_at=statement_timestamp() where mode=${mode}`);
     return report;

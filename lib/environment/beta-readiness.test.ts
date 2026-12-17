@@ -15,7 +15,7 @@ function environment(name: string) {
   };
 }
 const target = environment("stage"), production = environment("prod");
-const failed = (env = target, baseline: Record<string, string> | undefined = production) => checkBetaEnvironment(env, baseline).filter((check) => !check.passed).map((check) => check.check);
+const failed = (env: Record<string, string> = target, baseline: Record<string, string> | undefined = production) => checkBetaEnvironment(env, baseline).filter((check) => !check.passed).map((check) => check.check);
 
 describe("offline staging preflight", () => {
   it("accepts a complete separated configuration without probing resources", () => assert.deepEqual(failed(), []));
@@ -35,11 +35,23 @@ describe("offline staging preflight", () => {
   it("requires noindex, matching auth origin and outbound email disabled", () => {
     const checks = checkBetaEnvironment({ ...target, SITE_NOINDEX: "0", BETTER_AUTH_URL: production.BETTER_AUTH_URL, EMAIL_FROM: "test@example.test" }, production);
     for (const key of ["noindex", "app-and-auth-origin", "outbound-email-disabled"]) assert.ok(checks.some((check) => !check.passed && check.check === `target:${key}`));
+    for (const NOTIFICATION_OUTBOX of ["", "sandbox"]) {
+      assert.deepEqual(failed({ ...target, NOTIFICATION_OUTBOX, RESEND_API_KEY: "mock" }), ["target:outbound-email-disabled"]);
+    }
   });
   it("allows localhost development but requires HTTPS on staging", () => {
     const local = { ...target, APP_ENV: "development", NEXT_PUBLIC_APP_URL: "http://localhost:3450", BETTER_AUTH_URL: "http://localhost:3450" };
     assert.deepEqual(failed(local), []);
     assert.ok(failed({ ...local, APP_ENV: "staging" }).includes("target:app-and-auth-origin"));
+  });
+  it("only allows simulated Discord paired with REL and a separate encryption key", () => {
+    const pilot = { ...target, NOTIFICATION_OUTBOX: "sandbox", DISCORD_DELIVERY: "sandbox",
+      DISCORD_WEBHOOK_KEY_V1: Buffer.alloc(32, 42).toString("base64") };
+    assert.deepEqual(failed(pilot), []);
+    assert.ok(failed(pilot, { ...production, DISCORD_WEBHOOK_KEY_V1: pilot.DISCORD_WEBHOOK_KEY_V1 }).includes("isolated:DISCORD_WEBHOOK_KEY_V1"));
+    assert.ok(failed({ ...pilot, NOTIFICATION_OUTBOX: "resend" }).includes("target:outbox-sandbox-or-off"));
+    assert.ok(failed({ ...pilot, DISCORD_DELIVERY: "webhook" }).includes("target:discord-sandbox-or-off"));
+    assert.ok(failed({ ...pilot, DISCORD_WEBHOOK_KEY_V1: "" }).includes("configured:DISCORD_WEBHOOK_KEY_V1"));
   });
   it("never returns secret values or connection strings", () => {
     const result = JSON.stringify(checkBetaEnvironment(target, production));

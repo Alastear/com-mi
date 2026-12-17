@@ -4,7 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { sql, type SQL } from "drizzle-orm";
-import { claimMailSql, deadLettersSql, dispatchSql, enqueueOrderSql, healthSql, orderStoreSql, outboxReadySql, preferenceSql, requeueSql,
+import { claimDeliverySql, deadLettersSql, dispatchSql, enqueueOrderSql, healthSql, orderStoreSql, outboxReadySql, preferenceSql, requeueSql,
   savePreferenceSql, settleSql, type Lease, type Receipt } from "./outbox/sql";
 import { failure, outboxMode, type Outcome } from "./outbox/policy";
 import { sendRequestMail, type Mail } from "./outbox/provider";
@@ -60,9 +60,9 @@ test("REL: atomic order → bell + mail, private delivery, lease recovery and co
     assert.equal((await query(sql`select * from notification_delivery`)).length, 2);
     assert.deepEqual(await query(sql`select user_id,url,data,read_at from notification`),
       [{ user_id: "artist", url: "/orders/ABCDEFGH", data: { code: "ABCDEFGH" }, read_at: null }]);
-    const [job] = await query<Lease>(claimMailSql("resend"));
+    const [job] = await query<Lease>(claimDeliverySql("resend"));
     assert.equal(job.id, id);
-    assert.equal((await query(claimMailSql("resend"))).length, 0);
+    assert.equal((await query(claimDeliverySql("resend"))).length, 0);
     await query(dispatchSql("resend", job));
     await expire(id);
     assert.equal((await runOutbox(worker)).sent, 1);
@@ -131,7 +131,7 @@ test("REL: atomic order → bell + mail, private delivery, lease recovery and co
       assert.equal((await mail(id)).uncertain_since, null);
       await query(sql`update notification_delivery set next_attempt_at=now() where id=${id}`);
     }
-    await query(claimMailSql("resend", id));
+    await query(claimDeliverySql("resend", id));
     await expire(id);
     assert.equal((await runOutbox(worker, id)).dead, 1);
     assert.equal((await query(requeueSql(owner, "resend", id, 0))).length, 0);

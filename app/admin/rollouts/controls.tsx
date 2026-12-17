@@ -16,7 +16,7 @@ export function RolloutControls({ capability, kind, version, current, shopId }: 
   const router = useRouter();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState("");
-  return <form className="space-y-3 rounded-xl border p-4" onSubmit={event => {
+  return <form className="glass-panel space-y-3 rounded-xl border p-4" onSubmit={event => {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
     start(async () => {
       try {
@@ -26,6 +26,7 @@ export function RolloutControls({ capability, kind, version, current, shopId }: 
         if (!res.ok && res.error === "brief_store") { setMessage(t.admin.briefStoreNeeded); return; }
         if (!res.ok && res.error === "reference_store") { setMessage(t.references.storeNeeded); return; }
         if (!res.ok && res.error === "outbox_store") { setMessage(t.outbox.setup); return; }
+        if (!res.ok && res.error === "discord_store") { setMessage(t.discord.setup); return; }
         setMessage(res.ok ? (th ? "บันทึกพร้อมประวัติแล้ว" : "Saved with audit record") : (th ? "บันทึกไม่ได้ ข้อมูลอาจเปลี่ยนหรือเหตุผลไม่ครบ กรุณาโหลดล่าสุด" : "Could not save. Check input or reload the latest version."));
         if (res.ok) { form.reset(); router.refresh(); }
       } catch { setMessage(th ? "ยังยืนยันผลไม่ได้ กรุณาโหลดล่าสุดก่อนลองอีกครั้ง" : "Result unconfirmed. Reload before retrying."); }

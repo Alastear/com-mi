@@ -56,7 +56,15 @@ R2_PUBLIC_SECRET_ACCESS_KEY=<staging-public-secret>
 R2_PRIVATE_ACCESS_KEY_ID=<staging-private-key-id>
 R2_PRIVATE_SECRET_ACCESS_KEY=<staging-private-secret>
 EMAIL_FROM=
+RESEND_API_KEY=
+NOTIFICATION_OUTBOX=
+DISCORD_DELIVERY=
+DISCORD_WEBHOOK_KEY_V1=
 ```
+
+เว้น `EMAIL_FROM` และ `RESEND_API_KEY` ว่างทั้งในไฟล์และ process ที่รันเว็บ เพราะอีเมลเดิมใช้ผู้ส่งสำรองได้หากมีคีย์ แม้คิว REL จะอยู่ในโหมดจำลอง ตรวจว่าไม่มีค่าจาก `.env.local` หรือ shell แทรกเข้ามาตอนรัน Next.js
+
+สำหรับ[การทดลอง Discord](ROLLOUT-IMPLEMENTATION.md#dsc) ให้ตั้งทั้ง `NOTIFICATION_OUTBOX` และ `DISCORD_DELIVERY` เป็น `sandbox` และสร้าง `DISCORD_WEBHOOK_KEY_V1` แบบสุ่ม 32 ไบต์เข้ารหัส base64 แยกต่อสภาพแวดล้อม หาก production กำหนดกุญแจแล้ว ต้องรวมไว้ใน baseline เพื่อเทียบด้วย `beta:check` ไม่ยอมรับโหมดส่งจริงบน staging
 
 production baseline ต้องมี `APP_ENV=production` และค่าจริงของ DB, app origin,
 auth/cron secrets, R2 account/buckets/credentials/public origin เพื่อพิสูจน์ว่าไม่ซ้ำ

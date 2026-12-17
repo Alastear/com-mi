@@ -20,9 +20,10 @@ const reader = (stage = config("stage")) => async (path: string) => encode(path 
 
 test("explicit local-test attestation uses only loopback target and disables outbound email", async () => {
   const localArgs = ["--target-env", "local", "--confirmed-local-test"];
-  const local = { ...config("stage"), APP_ENV: "development", NEXT_PUBLIC_APP_URL: "http://localhost:3450", EMAIL_FROM: "sender@example.test" };
+  const local = { ...config("stage"), APP_ENV: "development", NEXT_PUBLIC_APP_URL: "http://localhost:3450", EMAIL_FROM: "sender@example.test", RESEND_API_KEY: "mock" };
   const loaded = await loadFixtureEnvironment(localArgs, async () => encode(local));
   assert.equal(loaded.env.EMAIL_FROM, "");
+  assert.equal(loaded.env.RESEND_API_KEY, "");
   assert.equal(loaded.env.DATABASE_URL, local.DATABASE_URL);
   for (const override of [{ APP_ENV: "production" }, { NEXT_PUBLIC_APP_URL: "https://real.example.test" }, { DATABASE_URL: "https://wrong.example.test" }]) {
     await assert.rejects(loadFixtureEnvironment(localArgs, async () => encode({ ...local, ...override })), FixturePreflightError);
@@ -59,6 +60,7 @@ test("blocks production, pooled production host, shared buckets and outbound ema
     { DATABASE_URL: "postgres://other:fake@ep-prod-pooler.example.test/other" },
     { R2_PUBLIC_BUCKET: config("prod").R2_PRIVATE_BUCKET },
     { EMAIL_FROM: "someone@example.test" },
+    { RESEND_API_KEY: "mock", NOTIFICATION_OUTBOX: "sandbox" },
   ]) {
     let connected = false;
     await assert.rejects(async () => {

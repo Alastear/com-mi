@@ -67,6 +67,8 @@ export async function rateLimit(
 export const LIMITS = {
   /** ส่งคำขอสั่งงาน: 5 ครั้งต่อชั่วโมงต่อผู้ใช้ */
   createOrder: { limit: 5, windowSeconds: 3600 },
+  /** Owner-initiated tests only, independent of Discord's own limits. */
+  discordTest: { limit: 5, windowSeconds: 600 },
   /**
    * ออกใบเสนอราคา: 20 ครั้งต่อชั่วโมง
    *

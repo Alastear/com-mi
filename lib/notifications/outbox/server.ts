@@ -7,15 +7,19 @@ import { outboxMode, type Mode } from "./policy";
 import { sendRequestMail } from "./provider";
 import { orderStoreSql, outboxReadySql, preferenceSql, type PreferenceView, type Viewer } from "./sql";
 import { runOutbox } from "./worker";
+import { discordConfig } from "../discord/target";
 
 export async function outboxReady() {
   return (await getDb().execute<{ ready: boolean }>(outboxReadySql)).rows[0]?.ready === true;
 }
 
 export async function orderOutboxReady(shopId: string) {
-  const [store] = (await getDb().execute<{ ready: boolean; enrolled: boolean }>(orderStoreSql(shopId))).rows;
+  const [store] = (await getDb().execute<{ ready: boolean; enrolled: boolean; discord?: boolean; discord_member?: boolean }>(
+    orderStoreSql(shopId, !!discordConfig()),
+  )).rows;
   if (!store.ready && store.enrolled) throw new Error("Notification store unavailable for enrolled shop");
-  return store.ready;
+  if (store.enrolled && store.discord_member && !store.discord) throw new Error("Discord store unavailable for enrolled shop");
+  return store.ready ? { discord: !!store.discord } : null;
 }
 
 export async function canEnroll() {
@@ -34,18 +38,18 @@ export async function requestPreferences(v: Viewer) {
   return { editable, value, sandbox: mode === "sandbox" };
 }
 
-export function processMail(mode: Mode, only?: string) {
+export function processDeliveries(mode: Mode, only?: string) {
   return runOutbox({
-    mode, wait: waitForEmailSlot, send: sendRequestMail,
+    mode, wait: waitForEmailSlot, send: sendRequestMail, discord: discordConfig(),
     query: async <T extends Record<string, unknown>>(statement: SQL) => (await getDb().execute(statement)).rows as T[],
   }, only);
 }
 
-export function wakeMail(id: string) {
+export function wakeDelivery(id: string) {
   const mode = outboxMode();
   if (!mode) return;
   after(async () => {
-    try { await processMail(mode, id); }
+    try { await processDeliveries(mode, id); }
     catch { console.error("[notification-outbox] wake interrupted; scheduled recovery required"); }
   });
 }

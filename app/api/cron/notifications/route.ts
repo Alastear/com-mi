@@ -1,7 +1,7 @@
 import { authorizedCron } from "@/lib/cron/auth";
 import { getDb } from "@/lib/db";
 import { BACKLOG_SECONDS, outboxMode } from "@/lib/notifications/outbox/policy";
-import { outboxReady, processMail } from "@/lib/notifications/outbox/server";
+import { outboxReady, processDeliveries } from "@/lib/notifications/outbox/server";
 import { healthSql, type Health } from "@/lib/notifications/outbox/sql";
 
 export const maxDuration = 60;
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   try {
     if (!await outboxReady()) return Response.json({ error: "store_unavailable" }, { status: 503, headers });
     const dry = params.has("dry");
-    const report = dry ? null : await processMail(mode);
+    const report = dry ? null : await processDeliveries(mode);
     const [health] = (await getDb().execute<Health>(healthSql(mode))).rows;
     const alert = health.stale || health.oldest_seconds > BACKLOG_SECONDS || health.dead > 0 || !!report?.lostLease;
     if (alert) console.warn("[notification-outbox] review required", health);

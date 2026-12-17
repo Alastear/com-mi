@@ -214,9 +214,9 @@ export async function insertNewOrder(input: {
         db.execute(claimReferencesSql(orderId, service.id, claim.ids, {userId:input.clientUserId, sessionId:claim.sessionId}))] : [];
       const details = [insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent] as const;
       if (withOutbox) {
-        // A stale form or lost attachment later in this batch rolls back the bell and mail too.
+        // A stale form or lost attachment later in this batch rolls back every channel too.
         const [, result] = await db.batch([
-          insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, outboxMode())), ...details,
+          insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, outboxMode(), withOutbox.discord)), ...details,
         ]);
         return { ok: true, orderId, code, notice: result.rows[0] };
       }

@@ -3,7 +3,12 @@ import { readFile, readdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import postgres from "postgres";
-import { claimMailSql, dispatchSql, enqueueOrderSql, requeueSql, settleSql, type Lease } from "../lib/notifications/outbox/sql";
+import { claimDeliverySql, dispatchSql, enqueueOrderSql, requeueSql, settleSql, type Lease } from "../lib/notifications/outbox/sql";
+import { completeSql, connectSql, deferSql, disconnectSql, dispatchDiscordSql, reserveTestSql, toggleSql,
+  type Dispatch, type Reserved } from "../lib/notifications/discord/sql";
+import { sealWebhook } from "../lib/notifications/discord/target";
+import { admittedShopSql, claimedAtSql, lockInviteSql } from "../lib/orders/intake-sql";
+import { isNotNullViolation } from "../lib/db/pg-error";
 
 // Run only against the disposable pg_virtualenv cluster, never DATABASE_URL.
 const host = process.env.PGHOST ?? "";
@@ -37,10 +42,10 @@ try {
   assert.equal(results.filter(([r]) => r.managed && r.queued).length, 1);
   assert.equal((await pg`select * from notification where read_at is null`).length, 1);
   assert.equal((await pg`select * from notification_delivery`).length, 2);
-  const [first] = await db.execute<Lease>(claimMailSql("sandbox"));
+  const [first] = await db.execute<Lease>(claimDeliverySql("sandbox"));
   await db.execute(dispatchSql("sandbox", first));
   await pg`update notification_delivery set lease_until=now()-interval '1 second' where id=${first.id}`;
-  const claims = await together(() => db.execute<Lease>(claimMailSql("sandbox")).execute());
+  const claims = await together(() => db.execute<Lease>(claimDeliverySql("sandbox")).execute());
   const jobs = claims.flat();
   assert.equal(jobs.length, 1);
   assert.equal(jobs[0].uncertain, true);
@@ -50,6 +55,75 @@ try {
   assert.equal(retries.flat().length, 1);
   assert.equal((await pg`select * from notification_retry_audit`).length, 1);
   console.log("Passed: transaction rollback, concurrent deduplication, expired lease takeover, fenced acknowledgement and audited retry.");
+
+  const owner = { userId: "a", sessionId: "sa" };
+  const connect = async () => {
+    const target = sealWebhook({ mode: "sandbox", key: Buffer.alloc(32), origin: "https://example.invalid" },
+      "a", "p", `https://discord.com/api/webhooks/123456789012345678/${"x".repeat(64)}`)!;
+    assert.equal((await db.execute(connectSql(owner, "sandbox", target))).length, 1);
+    return { id: target.id, version: 1 };
+  };
+  await pg`insert into capability_rollout(capability,status) values('discord','beta')`;
+  await pg`insert into capability_cohort(capability,creator_page_id,cohort) values('discord','p','beta')`;
+  const connection = await connect();
+  const tests = await together(() => db.execute<Reserved>(reserveTestSql(owner, connection, "sandbox", "test")).execute());
+  assert.equal(tests.flat().length, 1);
+  const [tested] = tests.flat();
+  assert.equal((await db.execute(completeSql(tested, { outcome: { status: "simulated" } }))).length, 1);
+  assert.equal((await db.execute(toggleSql(owner, tested, true, "sandbox"))).length, 1);
+
+  // Separate leases may be claimed concurrently, but only one can cross the POST boundary.
+  const deliveries = await Promise.all(["two", "three"].map(async (id, i) => {
+    await pg`insert into "order"(id,code,creator_page_id,client_user_id) values(${id},${i ? "ABCDEFGK" : "ABCDEFGJ"},'p','b')`;
+    const [row] = await db.execute(enqueueOrderSql(id, "sandbox", true));
+    const [lease] = await db.execute<Lease>(claimDeliverySql("sandbox", String(row.discord)));
+    assert.equal(lease.channel, "discord");
+    const [target] = await db.execute<Dispatch>(dispatchDiscordSql("sandbox", lease));
+    return { target, lease };
+  }));
+  assert.equal(deliveries.filter(d => !d.target.blocked).length, 1);
+  const won = deliveries.find(d => !d.target.blocked)!;
+  const other = deliveries.find(d => d.target.blocked)!;
+  await db.execute(deferSql(other.lease, other.target));
+  const [waiting] = await pg`select attempts, uncertain_since from notification_delivery where id=${other.lease.id}`;
+  assert.equal(waiting.attempts, 0);
+  assert.equal(waiting.uncertain_since, null);
+  assert.equal((await db.execute(disconnectSql(owner, won.target))).length, 1);
+  const replacement = await connect();
+  assert.equal((await db.execute(reserveTestSql(owner, replacement, "sandbox", "during"))).length, 0);
+  await db.execute(completeSql(won.target, { outcome: { status: "retry", code: "rate_limited", delay: 60 }, cooldown: 60 }, won.lease));
+  assert.equal((await db.execute(reserveTestSql(owner, replacement, "sandbox", "after"))).length, 0);
+  const [fresh] = await pg`select verified_at, last_error_code from discord_connection`;
+  assert.equal(fresh.verified_at, null);
+  assert.equal(fresh.last_error_code, null);
+  console.log("Passed: concurrent Discord tests and sends, cooldown across reconnect and stale response isolation.");
+
+  await pg`update creator_page set is_published=true where id='p'`;
+  await pg`insert into service(id,creator_page_id,slug,title) values ('s','p','art','Art')`;
+  await pg`insert into order_invite(id,token,creator_page_id,service_id,created_by_user_id,email)
+    values ('i','token','p','s','a','b@example.invalid')`;
+  await pg`insert into order_invite_revision(id,invite_id,created_by_user_id,lines,subtotal_cents,total_cents,delivery_days,revisions_included)
+    values ('rev','i','a','[]',5000,5000,7,1)`;
+  await pg`insert into order_invite_claim(id,invite_id,revision_id,user_id,claimed_at)
+    values ('c','i','rev','b','2026-12-16T05:07:31.654321Z')`;
+  const invite = { id: "i", revisionId: "rev", claimId: "c" };
+  const admitted = admittedShopSql({ ownerId: "a", buyerId: "b", sessionId: "sa", serviceId: "s", pageId: "p", invite });
+  const confirmations = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => db.transaction(async tx => {
+    await tx.execute(lockInviteSql("i"));
+    const id = `invited-${i}`;
+    await tx.execute(sql`insert into "order"(id,code,creator_page_id,client_user_id,accepted_tos_at)
+      values(${id},${id},${admitted},'b',${claimedAtSql(invite)})`);
+    await tx.execute(sql`update order_invite set confirmed_at=now(),order_id=${id} where id='i'`);
+  })));
+  assert.equal(confirmations.filter(r => r.status === "fulfilled").length, 1);
+  for (const result of confirmations) {
+    if (result.status === "rejected") assert.ok(isNotNullViolation(result.reason, "order", "creator_page_id"));
+  }
+  assert.equal((await pg`select id from "order" where id like 'invited-%'`).length, 1);
+  const [consent] = await pg`select o.accepted_tos_at=c.claimed_at as preserved from order_invite i
+    join "order" o on o.id=i.order_id join order_invite_claim c on c.invite_id=i.id where i.id='i'`;
+  assert.equal(consent.preserved, true);
+  console.log("Passed: ten concurrent confirmations create one order with the original consent timestamp.");
 } finally {
   await pg.end();
 }

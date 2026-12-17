@@ -9,7 +9,7 @@ import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { depositFor, quoteOrder } from "./pricing";
 import { assertCanAcceptNewOrder, insertNewOrder } from "./new-order";
 import { notify } from "@/lib/notifications/create";
-import { wakeMail } from "@/lib/notifications/outbox/server";
+import { wakeDelivery } from "@/lib/notifications/outbox/server";
 import { checkSubmission, LEGACY_VERSION, WireAnswers, type FieldIssue, type PublicBrief } from "@/lib/briefs/form";
 import { readOrderBrief } from "@/lib/briefs/server";
 import { isStaleBriefSnapshot } from "@/lib/briefs/sql";
@@ -197,7 +197,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 
   // The transaction chooses the only sender. A muted or paused channel is still managed.
   if (created.notice?.managed) {
-    if (created.notice.queued) wakeMail(created.notice.queued);
+    if (created.notice.queued) wakeDelivery(created.notice.queued);
+    if (created.notice.discord) wakeDelivery(created.notice.discord);
   } else {
     await notify({
       userId: owner.id,

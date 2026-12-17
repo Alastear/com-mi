@@ -1,6 +1,9 @@
 import { sql } from "drizzle-orm";
 import { newId } from "@/lib/db/id";
 import { MAX_ATTEMPTS, MAX_REQUEUES, type Mode, type Outcome } from "./policy";
+import { active, live, recipients, type Viewer } from "./access";
+import { discordMode, discordReceipt, discordStore } from "../discord/access";
+export type { Viewer } from "./access";
 
 const orderStore = sql`to_regclass('public.domain_event') is not null
   and to_regclass('public.notification_delivery') is not null and to_regclass('public.notification_preference') is not null`;
@@ -9,30 +12,19 @@ export const outboxReadySql = sql`select ${orderStore}
 
 // An old schema is safe for a never-enrolled shop only. Missing monitoring tables
 // must not disable transactional writes or route an opted-out artist to notify().
-export function orderStoreSql(shopId: string) {
-  return sql`select ${orderStore} as ready, exists(select 1 from capability_cohort
+export function orderStoreSql(shopId: string, discord = false) {
+  return sql`select ${orderStore} as ready, ${discord ? sql`${discordStore} as discord,
+    exists(select 1 from capability_cohort where capability='discord' and creator_page_id=${shopId}) as discord_member,` : sql``}
+    exists(select 1 from capability_cohort
     where capability='notification_outbox' and creator_page_id=${shopId}) as enrolled`;
 }
 
-export type Viewer = { userId: string; sessionId: string };
 export type Preferences = { in_app: boolean; email: boolean; version: number };
 export type PreferenceView = Preferences & { editable: boolean };
-function live(v: Viewer, admin = false) {
-  return sql`exists(select 1 from session ss join "user" a on a.id=ss.user_id
-    where ss.id=${v.sessionId} and a.id=${v.userId} and ss.expires_at > statement_timestamp() and a.suspended_at is null
-      ${admin ? sql`and a.role='admin'` : sql``})`;
-}
 
-const routing = sql`
-  join "user" u on u.id=p.user_id
-  left join capability_rollout r on r.capability='notification_outbox'
-  left join capability_cohort c on c.capability='notification_outbox' and c.creator_page_id=p.id
+const routing = sql`${recipients}
   left join notification_preference pref on pref.user_id=u.id and pref.kind='order_created'`;
 const managed = sql`(c.creator_page_id is not null or pref.user_id is not null)`;
-function active(mode: Mode | null) {
-  return sql`(${mode !== null} and not p.is_demo and p.suspended_at is null and u.suspended_at is null
-    and ((r.status='beta' and c.cohort='beta') or (${mode === "sandbox"} and r.status in ('internal','beta') and c.cohort='internal')))`;
-}
 // Re-read the same identity at dispatch. A changed address, consent or pilot generation never inherits old mail.
 const audience = sql`encode(sha256(convert_to(jsonb_build_array(u.id,u.email,coalesce(pref.email_version,0),
   p.id,r.version,c.version)::text,'UTF8')),'hex')`;
@@ -52,13 +44,13 @@ export function savePreferenceSql(v: Viewer, mode: Mode, value: Preferences) {
     where prev.version=${value.version} returning in_app,email,version`;
 }
 
-export type Receipt = { managed: boolean; queued: string | null };
+export type Receipt = { managed: boolean; queued: string | null; discord?: string | null };
 /** Runs after the order insert. Only the winning event can insert the bell and channel receipts.
  * Previously enrolled shops keep their bell preference during a pause; never bypass an opt-out via notify(). */
-export function enqueueOrderSql(orderId: string, mode: Mode | null) {
+export function enqueueOrderSql(orderId: string, mode: Mode | null, discord = false) {
   const event = newId("evt"), bell = newId("ntf"), mail = newId("dlv");
   return sql`with target as (
-    select o.id,o.code,o.client_user_id,u.id as recipient,case when u.locale='en' then 'en' else 'th' end as locale,
+    select o.id,o.code,o.client_user_id,p.id as shop,u.id as recipient,case when u.locale='en' then 'en' else 'th' end as locale,
       coalesce(pref.in_app,true) and u.suspended_at is null and p.suspended_at is null as in_app,
       coalesce(pref.email,true) and u.email_verified and ${active(mode)} as email,${audience} as audience
     from "order" o join creator_page p on p.id=o.creator_page_id ${routing}
@@ -80,18 +72,25 @@ export function enqueueOrderSql(orderId: string, mode: Mode | null) {
     union all
     select ${mail}::text,e.id,t.recipient,'email',${mode ?? "off"}::text,
       case when t.email then 'pending' else 'suppressed' end,t.locale,t.audience,null
-    from recorded e cross join target t returning id,status
-  ) select exists(select 1 from target) as managed,(select id from deliveries where status='pending') as queued`;
+    from recorded e cross join target t
+    ${mode && discord ? discordReceipt(mode) : sql``}
+    returning id,status,channel
+  ) select exists(select 1 from target) as managed,
+    (select id from deliveries where channel='email' and status='pending') as queued
+    ${discord ? sql`,(select id from deliveries where channel='discord') as discord` : sql``}`;
 }
 
-export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean };
-export function claimMailSql(mode: Mode, only?: string) {
+function channels(mode: Mode) {
+  return sql`((channel='email' and mode=${mode}) or (channel='discord' and mode=${discordMode(mode)}))`;
+}
+export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean; channel: "email" | "discord" };
+export function claimDeliverySql(mode: Mode, only?: string) {
   // A crashed final attempt goes to review. Claim one row at a time, never lease a whole
   // batch that could expire while the first provider call is still waiting for a response.
   const exhausted = sql`d.attempts >= ${MAX_ATTEMPTS} + d.requeues`;
   return sql`with candidate as (
     select id from notification_delivery
-    where channel='email' and mode=${mode} ${only ? sql`and id=${only}` : sql``}
+    where ${channels(mode)} ${only ? sql`and id=${only}` : sql``}
       and ((status in ('pending','retry') and next_attempt_at<=statement_timestamp())
         or (status='sending' and lease_until<=statement_timestamp()))
     order by next_attempt_at,id limit 1 for update skip locked
@@ -103,10 +102,10 @@ export function claimMailSql(mode: Mode, only?: string) {
     lease_until=case when not (${exhausted}) then statement_timestamp()+interval '90 seconds' end,
     attempts=d.attempts+(not (${exhausted}))::int
   from candidate where d.id=candidate.id
-  returning d.id,d.lease_token,d.attempts,d.uncertain_since is not null as uncertain`;
+  returning d.id,d.channel,d.lease_token,d.attempts,d.uncertain_since is not null as uncertain`;
 }
 
-function holder(job: Lease) {
+export function holder(job: Lease) {
   return sql`d.id=${job.id} and d.status='sending' and d.lease_token=${job.lease_token} and d.lease_until>statement_timestamp()`;
 }
 
@@ -172,7 +171,7 @@ export function healthSql(mode: Mode) {
       count(*) filter(where status='retry')::int as retries,
       count(*) filter(where status='dead')::int as dead,
       coalesce(extract(epoch from statement_timestamp()-min(created_at) filter(where status<>'dead'))::int,0) as oldest_seconds
-    from notification_delivery where channel='email' and mode=${mode} and status in ('pending','sending','retry','dead')
+    from notification_delivery where ${channels(mode)} and status in ('pending','sending','retry','dead')
   ) select s.*,w.started_at,w.succeeded_at,w.failed_at,
     (w.succeeded_at is null or w.succeeded_at < statement_timestamp()-interval '26 hours' or
       coalesce(w.failed_at>w.succeeded_at,false)) as stale
@@ -180,13 +179,14 @@ export function healthSql(mode: Mode) {
 }
 
 export type DeadLetter = {
-  id: string; attempts: number; requeues: number; last_error_code: string; uncertain: boolean; retryable: boolean; created_at: string;
+  id: string; channel: "email" | "discord"; attempts: number; requeues: number; last_error_code: string;
+  uncertain: boolean; retryable: boolean; created_at: string;
 };
 export const PAGE_SIZE = 20;
 export function deadLettersSql(mode: Mode, before?: string) {
-  return sql`select d.id,d.attempts,d.requeues,d.last_error_code,d.created_at,
-      d.uncertain_since is not null as uncertain,(${retryable(mode)}) as retryable
-    from notification_delivery d where d.mode=${mode} and d.channel='email' and d.status='dead'
+  return sql`select d.id,d.channel,d.attempts,d.requeues,d.last_error_code,d.created_at,
+      d.uncertain_since is not null as uncertain,(d.channel='email' and ${retryable(mode)}) as retryable
+    from notification_delivery d where ${channels(mode)} and d.status='dead'
       ${before ? sql`and d.id<${before}` : sql``}
     order by d.id desc limit ${PAGE_SIZE + 1}`;
 }

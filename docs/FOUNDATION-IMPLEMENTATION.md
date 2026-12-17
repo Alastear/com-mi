@@ -64,7 +64,7 @@ target ต้องระบุ `APP_ENV=staging` (หรือ `development` �
 
 สคริปต์ไม่รวมค่า fallback จาก `.env.local` หรือ environment ของ shell เพราะอาจเติม resource ของ production ลงใน config ทดสอบโดยไม่รู้ตัว มอง Neon แบบ pooled/direct ที่ host เดียวกันว่าไม่แยก แม้ credentials หรือชื่อ database ต่างกัน ตรวจ bucket/keys ทั้งสองฝั่งเพื่อจับการสลับ public/private ด้วย
 
-ยังไม่มีระบบดักอีเมลทดสอบ จึงให้ `EMAIL_FROM` ว่างใน staging รอบนี้; งาน OTP/email integration ต้องรอ sink หรือข้อจำกัด recipient ที่ทดสอบได้ก่อน ไม่ให้ส่งไปหาลูกค้าจริงโดยไม่ตั้งใจ
+ยังไม่มีระบบดักอีเมลทดสอบ จึงให้ `EMAIL_FROM` และ `RESEND_API_KEY` ว่างทั้งคู่ใน staging แม้ตั้งคิวเป็น `sandbox` เพราะอีเมลนอกคิวใช้ผู้ส่งสำรองได้ งาน OTP/email integration ต้องรอ sink หรือข้อจำกัดผู้รับที่ทดสอบได้ก่อน
 
 เครื่องมือนี้เป็น preflight แบบเรียกเอง; ตั้งแต่ 5 ตุลาคม 2026 สคริปต์ seed-session,
 seed-orders, seed-demo และ reset-creator บังคับใช้ preflight เดียวกันก่อนสร้าง DB client
