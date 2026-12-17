@@ -74,39 +74,39 @@
   --type-caption: 0.875rem;
   --type-small: 0.9375rem;
   --type-body: 1rem;
-  --background: #f9f8f4;
-  --foreground: #202321;
-  --card: #fffefa;
+  --background: #f6f7fc;
+  --foreground: #191e37;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: #344bc1;
+  --primary: #3c47bf;
   --primary-foreground: #fff;
-  --secondary: #eae9e2;
+  --secondary: #e9ecf8;
   --secondary-foreground: var(--foreground);
-  --muted: #efeee8;
-  --muted-foreground: #5d605b;
-  --accent: #e8eafb;
+  --muted: #edf0f8;
+  --muted-foreground: #505870;
+  --accent: #e4e8ff;
   --accent-foreground: #27378d;
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: #b21e34;
   /* สถานะในโหมดสว่างต้องเข้มกว่าที่ตาคิด เพราะถูกใช้เป็น text-<tone> บนพื้น bg-<tone>/12–/14
      ค่าชุดนี้ผ่าน WCAG AA (≥4.5:1) ทั้งบน --background และบนพื้น tint ของตัวเอง
      ชุดเดิมที่สว่างกว่านี้ให้ warning เพียง 2.6:1 บน tint — อ่านไม่ออกจริง */
-  --success: oklch(0.49 0.145 155);
+  --success: oklch(0.455 0.125 155);
   --success-foreground: oklch(0.99 0.002 155);
-  --warning: oklch(0.52 0.145 70);
+  --warning: oklch(0.475 0.125 70);
   --warning-foreground: oklch(0.99 0.002 70);
-  --info: oklch(0.515 0.15 250);
+  --info: oklch(0.47 0.135 250);
   --info-foreground: oklch(0.99 0.002 250);
-  --border: #d9d9d0;
-  --input: #b8bbb3;
+  --border: #d4d9e9;
+  --input: #808aa5;
   --ring: var(--primary);
   --chart-1: var(--primary);
   --chart-2: oklch(0.58 0.15 250);
   --chart-3: oklch(0.58 0.145 155);
   --chart-4: oklch(0.68 0.145 70);
   --chart-5: oklch(0.6 0.16 15);
-  --radius: 0.55rem;
+  --radius: 0.8rem;
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -115,41 +115,57 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --ribbon-start: #087e8d;
-  --ribbon-end: #9652be;
+  --ribbon-start: #008b91;
+  --ribbon-end: #a23bc3;
+  --wash-a: #a9c0ff5e;
+  --wash-b: #91ede64f;
+  --wash-c: #e7b8ff54;
+  --glass-edge: #ffffffeb;
+  --glass-shine: #ffffffa6;
+  --glass-line: #36488520;
+  --glass-shadow: #31406d12;
+  --glass-opacity: 60%;
 }
 
 /* ────────────────────────────────────────────────────────────
-   Dark theme — ค่าเริ่มต้นของแอป
+   Dark theme
    สีเข้มอมน้ำเงินเล็กน้อย ทำให้ภาพงานศิลป์เด่นกว่าเทากลาง
    ──────────────────────────────────────────────────────────── */
 .dark {
-  --background: #191b1c;
-  --foreground: #f2f1e9;
-  --card: #222525;
-  --popover: #292c2d;
-  --primary: #a9b7ff;
+  --background: #101322;
+  --foreground: #f3f5ff;
+  --card: #20263c;
+  --popover: #21273c;
+  --primary: #b1baff;
   --primary-foreground: #151e52;
-  --secondary: #313535;
-  --muted: #2a2d2e;
-  --muted-foreground: #b3b7af;
-  --accent: #30364d;
+  --secondary: #2b324b;
+  --muted: #272e45;
+  --muted-foreground: #bdc6df;
+  --accent: #343e65;
   --accent-foreground: #d9dfff;
-  --destructive: oklch(0.68 0.19 22);
+  --destructive: #ffa5b0;
   --success: oklch(0.735 0.155 155);
   --success-foreground: oklch(0.16 0.02 155);
   --warning: oklch(0.79 0.145 75);
   --warning-foreground: oklch(0.18 0.02 75);
   --info: oklch(0.7 0.14 250);
   --info-foreground: oklch(0.16 0.02 250);
-  --border: #3c4140;
-  --input: #646963;
+  --border: #3c4661;
+  --input: #8491b4;
   --chart-2: oklch(0.7 0.14 250);
   --chart-3: oklch(0.735 0.155 155);
   --chart-4: oklch(0.79 0.145 75);
   --chart-5: oklch(0.7 0.16 15);
   --ribbon-start: #61d7ce;
   --ribbon-end: #cc9aff;
+  --wash-a: #5269d42e;
+  --wash-b: #268e9f2b;
+  --wash-c: #9845ce29;
+  --glass-edge: #cbd7ff25;
+  --glass-shine: #dce6ff0a;
+  --glass-line: #06091b30;
+  --glass-shadow: #02051438;
+  --glass-opacity: 70%;
 }
 
 @media (min-width: 64rem) {
@@ -167,12 +183,21 @@
   html {
     font-family: var(--font-geist-sans), var(--font-noto-thai), ui-sans-serif, system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    background: var(--background);
+    scroll-padding-top: 5rem;
   }
 
   body {
     @apply bg-background text-base text-foreground;
     /* ภาษาไทยต้องการ line-height สูงกว่าละติน ไม่งั้นสระบน/ล่างชนกัน */
     line-height: 1.65;
+    /* One wash across the document, with no fixed layers, animated blur or scroll handlers. */
+    background-image:
+      radial-gradient(ellipse 55% 40rem at 90% 2rem, var(--wash-c), transparent),
+      radial-gradient(ellipse 52% 41rem at 61% 16rem, var(--wash-b), transparent),
+      radial-gradient(ellipse 58% 44rem at 2% 5rem, var(--wash-a), transparent),
+      radial-gradient(ellipse 72% 46rem at 9% 100%, var(--wash-c), transparent),
+      radial-gradient(ellipse 64% 48rem at 100% 100%, var(--wash-a), transparent);
   }
 
   /* ตัวเลขในตาราง/ราคา ต้องกว้างเท่ากันทุกหลัก */
@@ -235,6 +260,93 @@
 }
 
 @layer components {
+  /* Dense lists use the same light-catching edge without a separate blur pass per row. */
+  .glass-panel, .glass-bar, .glass-overlay {
+    background-color: var(--card);
+    border-color: var(--glass-edge);
+    box-shadow: inset 0 1px var(--glass-shine), 0 0 0 1px var(--glass-line), 0 8px 26px -6px var(--glass-shadow);
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-panel, .glass-bar, .glass-overlay {
+      background-color: color-mix(in srgb, var(--card) var(--glass-opacity), transparent);
+      background-image: linear-gradient(135deg, var(--glass-shine), transparent 60%);
+    }
+    .glass-bar, .glass-overlay, .glass-frost {
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
+      backdrop-filter: blur(20px) saturate(145%);
+    }
+    .glass-bar { --glass-opacity: 76%; }
+    .glass-overlay {
+      background-color: color-mix(in srgb, var(--popover) 93%, transparent);
+    }
+  }
+  .glass-bar {
+    box-shadow: inset 0 1px var(--glass-shine), 0 0 0 1px var(--glass-line), 0 4px 20px -8px var(--glass-shadow);
+  }
+  .glass-link {
+    transition: border-color 180ms, box-shadow 180ms, translate 180ms;
+  }
+  .glass-link:is(:hover, :focus-visible) {
+    border-color: color-mix(in srgb, var(--primary) 40%, var(--glass-edge));
+    box-shadow: inset 0 1px var(--glass-shine), 0 12px 28px var(--glass-shadow);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .glass-link:hover { translate: 0 -2px; }
+  }
+  .glass-search {
+    box-shadow: inset 0 1px var(--glass-shine), 0 0 0 1px var(--glass-line), 0 10px 32px -6px var(--glass-shadow);
+  }
+  .glass-search:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .glass-art {
+    isolation: isolate;
+    background: radial-gradient(ellipse at center, var(--wash-a), transparent 68%);
+  }
+  .glass-art::before, .glass-art::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    border: 1px solid var(--glass-edge);
+    background: linear-gradient(135deg, var(--glass-shine), transparent 56%, var(--wash-c));
+    box-shadow: inset 0 1px 4px var(--glass-shine), inset -6px -8px 24px var(--wash-a), 0 12px 44px var(--glass-shadow);
+  }
+  .glass-art::before {
+    width: 58%;
+    aspect-ratio: 1;
+    left: 21%;
+    top: 0;
+    z-index: -1;
+  }
+  .glass-art::after {
+    width: 13%;
+    aspect-ratio: 1;
+    right: 17%;
+    bottom: 11%;
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .discipline-icon {
+    color: var(--tone, var(--primary));
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow: inset 0 1px var(--glass-edge), 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  }
+  .discipline-icon[data-kind=design] { --tone: #8039a1; }
+  .discipline-icon[data-kind=animation] { --tone: #ac3f5a; }
+  .discipline-icon[data-kind=model_3d] { --tone: #08706e; }
+  .dark .discipline-icon[data-kind=design] { --tone: #dfa3ff; }
+  .dark .discipline-icon[data-kind=animation] { --tone: #ffabc3; }
+  .dark .discipline-icon[data-kind=model_3d] { --tone: #67ded3; }
+  [data-slot=button][data-variant=default] {
+    background-image: linear-gradient(165deg, #ffffff12, transparent 58%, #11135912);
+    box-shadow: inset 0 1px 0 #ffffff38, 0 3px 10px color-mix(in srgb, var(--primary) 18%, transparent);
+  }
+  [data-slot=card] [data-slot=card] {
+    box-shadow: none;
+    border-color: var(--border);
+  }
   .skip-link {
     position: fixed;
     top: 0.75rem;
@@ -255,7 +367,8 @@
   }
   .section-label::before {
     content: "";
-    @apply h-px w-7 bg-primary;
+    @apply h-1 w-7 rounded-full;
+    background: linear-gradient(to right, var(--ribbon-start), var(--primary), var(--ribbon-end));
   }
   .index-title {
     @apply text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[1.16] font-semibold tracking-tight;
@@ -265,4 +378,18 @@
   }
   .disclosure-trigger::-webkit-details-marker { display: none; }
   details[open] > .disclosure-trigger > svg:last-child { transform: rotate(180deg); }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
+  body, .glass-art, [data-slot=button][data-variant=default] { background-image: none; }
+  .glass-art::before, .glass-art::after { display: none; }
+  .glass-panel, .glass-bar, .glass-overlay {
+    background: var(--card);
+    border-color: var(--input);
+    box-shadow: none;
+  }
+  .glass-panel, .glass-bar, .glass-overlay, .glass-frost, [data-slot=dialog-overlay], [data-slot=sheet-overlay] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

@@ -18,12 +18,12 @@ export function ReportBody({ report, locale }: { report: ActivityReport; locale:
   const first = report.days[0], last = report.days[report.days.length - 1];
   return (
     <>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
-        {metrics.map(key => <div className="min-w-0 bg-card p-3 sm:p-5" key={key}>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {metrics.map(key => <div className="glass-panel min-w-0 rounded-xl border p-3 sm:p-5" key={key}>
           <dt className="text-sm text-muted-foreground">{t[key]}</dt>
           <dd className="mt-1 text-3xl font-semibold tabular-nums">{totals[key]}</dd>
         </div>)}
-        <div className="min-w-0 bg-card p-3 sm:p-5">
+        <div className="glass-panel min-w-0 rounded-xl border p-3 sm:p-5">
           <dt className="text-sm text-muted-foreground">{t.receipts}</dt>
           <dd className="mt-1 font-semibold tabular-nums [overflow-wrap:anywhere]">
             {currencies.length ? currencies.map(code => <span key={code} className="block text-lg">{receiptLabel(totals.receipts.get(code)!, code, locale)}</span>) : <span className="text-sm font-normal">{t.noReceipts}</span>}
@@ -37,7 +37,7 @@ export function ReportBody({ report, locale }: { report: ActivityReport; locale:
       {report.undated_orders > 0 && <p className="border-s-2 border-primary ps-3 text-sm text-muted-foreground">
         {t.partial} {report.first_evidence && fill(t.firstEvidence, { date: new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeZone: REPORT_ZONE }).format(new Date(report.first_evidence)) })}
       </p>}
-      {totals.hasActivity ? <section aria-labelledby="trend-heading" className="rounded-lg border bg-card p-4 sm:p-5">
+      {totals.hasActivity ? <section aria-labelledby="trend-heading" className="glass-panel rounded-xl border p-4 sm:p-5">
         <h2 id="trend-heading" className="font-semibold">{t.trend}</h2>
         <div aria-hidden className="mt-4 flex gap-2">
           <div className="flex flex-col justify-between text-xs text-muted-foreground tabular-nums"><span>{max}</span><span>0</span></div>

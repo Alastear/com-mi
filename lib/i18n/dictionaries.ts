@@ -88,6 +88,7 @@ const th = {
     colContact: "ติดต่อ",
     colState: "สถานะ",
     colUpdated: "แก้ล่าสุด",
+    colActions: "จัดการ",
     notPublished: "ยังไม่เผยแพร่",
     demoShop: "ร้านตัวอย่าง",
     noPhone: "ไม่ได้ให้เบอร์",
@@ -140,6 +141,7 @@ const th = {
     settings: "ตั้งค่า",
     myRequests: "คำขอของฉัน",
     menu: "เมนู",
+    footer: "ลิงก์ท้ายหน้า",
   },
 
   /** ข้อความที่บอกผู้ใช้ว่าเป็น prototype — ลบทั้งกลุ่มนี้ตอนต่อระบบจริง */
@@ -1343,6 +1345,7 @@ const th = {
 
   notification: {
     title: "การแจ้งเตือน",
+    unread: "การแจ้งเตือน ยังไม่ได้อ่าน {count} รายการ",
     markAllRead: "อ่านทั้งหมด",
     /** ข้อความแจ้งเตือน — DB เก็บเป็น key + ข้อมูล แปลตอนแสดงเหมือน timeline */
     order_created: "มีคำขอใหม่ #{code}",
@@ -1454,6 +1457,7 @@ const en: Dictionary = {
     colContact: "Contact",
     colState: "State",
     colUpdated: "Updated",
+    colActions: "Actions",
     notPublished: "Not published",
     demoShop: "Demo",
     noPhone: "No number",
@@ -1505,6 +1509,7 @@ const en: Dictionary = {
     settings: "Settings",
     myRequests: "My requests",
     menu: "Menu",
+    footer: "Footer links",
   },
 
   prototype: {
@@ -2635,6 +2640,7 @@ const en: Dictionary = {
 
   notification: {
     title: "Notifications",
+    unread: "Notifications, {count} unread",
     markAllRead: "Mark all read",
     order_created: "New request #{code}",
     order_status_changed: "Order #{code} is now {status}",

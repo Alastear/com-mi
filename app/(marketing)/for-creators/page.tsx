@@ -34,7 +34,7 @@ export default async function ForCreatorsPage() {
             <Button asChild size="lg" variant="outline"><Link href={shopHref(DEMO_HANDLE)}>{t.landing.heroCtaSecondary}</Link></Button>
           </div>
         </div>
-        <ul className="divide-y border-y">
+        <ul className="glass-panel divide-y rounded-2xl border px-5 sm:px-7">
           {features.map(({ icon: Icon, title, body }) => <li key={title} className="flex items-start gap-4 py-5 sm:py-6">
             <Icon aria-hidden className="mt-1 size-6 shrink-0 text-primary" strokeWidth={1.5} />
             <div><h2 className="text-lg font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{body}</p></div>

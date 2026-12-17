@@ -29,10 +29,10 @@ export default async function HomePage() {
             {t.index.title}<span className="block text-primary">{t.index.accent}</span>
           </h1>
         </div>
-        <KineticRibbon pauseLabel={t.index.pauseAnimation} className="col-start-2 row-start-1 w-full md:row-span-2" />
+        <KineticRibbon pauseLabel={t.index.pauseAnimation} className="glass-art col-start-2 row-start-1 w-full md:row-span-2" />
         <div className="col-span-2 max-w-xl md:col-span-1">
           <p className="text-base text-muted-foreground">{t.index.intro}</p>
-          <form action="/explore" role="search" className="mt-5 flex items-center gap-2 rounded-lg border border-input bg-card p-1.5 focus-within:border-primary">
+          <form action="/explore" role="search" className="glass-panel glass-frost glass-search mt-6 flex items-center gap-2 rounded-2xl border p-1.5 sm:p-2">
             <Search className="ml-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
             <input type="search" name="q" maxLength={100} placeholder={t.home.searchPlaceholder} aria-label={t.home.searchPlaceholder}
               className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
@@ -41,19 +41,21 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="border-y py-5 sm:py-6" aria-labelledby="disciplines">
+      <section className="pt-2" aria-labelledby="disciplines">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="disciplines" className="font-medium">{t.index.categories}</h2>
+          <h2 id="disciplines" className="text-xl font-semibold tracking-tight sm:text-2xl">{t.index.categories}</h2>
           <Link href="/explore" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
             {t.index.allCategories}<ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
-        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           {disciplines.map(({ kind, icon: Icon }) => (
-            <li key={kind} className="min-w-0 bg-card">
-              <Link href={exploreHref({ kind })} className="group flex h-full min-h-16 items-center gap-2 px-3 py-3 hover:bg-accent focus-visible:-outline-offset-3 sm:gap-3 sm:px-5">
-                <Icon aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={1.6} />
-                <span className="flex-1 text-sm font-medium">{t.serviceKind[kind]}</span>
+            <li key={kind} className="min-w-0">
+              <Link href={exploreHref({ kind })} className="glass-panel glass-link group flex h-full flex-col items-start gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:p-4">
+                <span className="discipline-icon grid size-10 shrink-0 place-items-center rounded-lg" data-kind={kind}>
+                  <Icon aria-hidden className="size-5" strokeWidth={1.7} />
+                </span>
+                <span className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{t.serviceKind[kind]}</span>
                 <ArrowUpRight aria-hidden className="hidden size-4 shrink-0 text-muted-foreground group-hover:text-primary sm:block" />
               </Link>
             </li>
@@ -67,7 +69,7 @@ export default async function HomePage() {
           {shops.length > 0 && <Link href="/explore" className="inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline">{t.common.viewAll}<ArrowRight aria-hidden className="size-4" /></Link>}
         </div>
         {shops.length ? <ArtistDirectory shops={shops} locale={locale} /> : (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card px-5 py-6 sm:px-7">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-6 sm:px-7">
             <p className="text-muted-foreground">{t.explore.empty}</p>
             <Link href={shopHref(DEMO_HANDLE)} className="inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline">
               {t.landing.heroCtaSecondary}<ArrowUpRight aria-hidden className="size-4" />

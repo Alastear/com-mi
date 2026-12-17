@@ -65,7 +65,7 @@ export function PricingClient() {
         <div
           role="group"
           aria-label={t.pricing.title}
-          className="inline-flex items-center gap-1 rounded-full border bg-card p-1"
+          className="glass-panel inline-flex items-center gap-1 rounded-full border p-1"
         >
           {(["monthly", "yearly"] as const).map((c) => (
             <button
@@ -167,11 +167,11 @@ export function PricingClient() {
 
       {/* ตารางเปรียบเทียบ */}
       <Disclosure title={t.studio.compare} className="mx-auto mt-8 max-w-3xl border-y">
-        <div className="overflow-x-auto">
+        <div tabIndex={0} role="region" aria-label={t.studio.compare} className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 bg-background pb-3 text-left font-medium" />
+                <th className="sticky left-0 bg-background pb-3 text-left font-medium"><span className="sr-only">{t.studio.compare}</span></th>
                 <th className="w-28 pb-3 text-center font-medium">{t.plan.free}</th>
                 <th className="w-28 pb-3 text-center font-medium text-primary">{t.plan.pro}</th>
               </tr>

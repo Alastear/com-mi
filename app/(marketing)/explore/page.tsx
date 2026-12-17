@@ -30,7 +30,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
     <div className="page-width py-10 sm:py-14">
       <p className="section-label">{t.index.label}</p>
       <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{t.nav.explore}</h1>
-      <form key={exploreHref(filters)} action="/explore" role="search" className="mt-7 flex flex-wrap items-center gap-3 border-y py-4">
+      <form key={exploreHref(filters)} action="/explore" role="search" className="glass-panel glass-frost mt-7 flex flex-wrap items-center gap-3 rounded-xl border p-4">
         <div className="relative w-full min-w-0 sm:w-auto sm:min-w-52 sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" name="q" defaultValue={q} maxLength={100} placeholder={t.home.searchPlaceholder} aria-label={t.home.searchPlaceholder} className="bg-card pl-10" />
@@ -41,12 +41,13 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           <input type="checkbox" name="open" value="1" defaultChecked={open} className="size-4 accent-primary" />
           {t.index.openOnly}
         </label>
-        <Button type="submit">{t.common.search}</Button>
+        <Button type="submit" className="max-sm:flex-1">{t.common.search}</Button>
         {filtered && <Button variant="ghost" asChild><Link href="/explore">{t.explore.clearFilters}</Link></Button>}
       </form>
 
       {shops.length > 0 ? (
-        <section aria-label={t.index.studios} className="mt-6">
+        <section aria-labelledby="explore-results" className="mt-6">
+          <h2 id="explore-results" className="sr-only">{t.index.studios}</h2>
           <p className="mb-4 text-sm text-muted-foreground">{more || page > 1 ? fill(t.index.page, { n: page }) : fill(t.explore.count, { n: shops.length })}</p>
           <ArtistDirectory shops={shops} locale={locale} />
         </section>

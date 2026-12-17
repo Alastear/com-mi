@@ -66,7 +66,7 @@ export default async function AdminPage() {
       {rows.length === 0 ? (
         <Card className="mt-4 p-10 text-center text-sm text-muted-foreground">{t.empty}</Card>
       ) : (
-        <Card className="mt-4 gap-0 overflow-x-auto p-0">
+        <Card role="region" tabIndex={0} aria-label={t.shopsTitle} className="mt-4 gap-0 overflow-x-auto p-0">
           <table className="w-full min-w-160 text-sm">
             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
@@ -75,7 +75,7 @@ export default async function AdminPage() {
                 <th className="p-3 font-medium">{t.colContact}</th>
                 <th className="p-3 font-medium">{t.colState}</th>
                 <th className="p-3 font-medium">{t.colUpdated}</th>
-                <th className="p-3 font-medium"></th>
+                <th className="p-3 font-medium">{t.colActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y">

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n/client";
+import { fill } from "@/lib/i18n/dictionaries";
 import { formatRelative } from "@/lib/format";
 import { dynamicHref } from "@/lib/routes";
 import { notificationText } from "@/lib/notifications/labels";
@@ -120,10 +121,11 @@ export function NotificationBell() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={t.notification.title}>
+        <Button variant="ghost" size="icon" className="relative"
+          aria-label={unread > 0 ? fill(t.notification.unread, { count: unread }) : t.notification.title}>
           <Bell className="size-4" />
           {unread > 0 ? (
-            <span className="tabular absolute -top-0.5 -right-0.5 grid min-w-5 h-5 px-1 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            <span aria-hidden className="tabular absolute -top-0.5 -right-0.5 grid min-w-5 h-5 px-1 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
               {unread > 9 ? "9+" : unread}
             </span>
           ) : null}

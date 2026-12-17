@@ -94,7 +94,7 @@ export default async function ServicesPage() {
 
                 <div className="shrink-0 text-right">
                   <p className="tabular font-semibold">
-                    {formatMoney(s.basePriceCents, "THB", locale)}
+                    {formatMoney(s.basePriceCents, shop?.currency, locale)}
                   </p>
                   <Button asChild variant="ghost" size="sm" className="mt-1">
                     <Link href={dynamicHref(`/services/${s.id}`)}>{t.common.edit}</Link>

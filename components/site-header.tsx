@@ -70,15 +70,16 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
   ];
 
   return (
-    <header className="z-40 border-b bg-background md:sticky md:top-0">
-      <div className="page-width flex flex-wrap items-center gap-x-1 md:h-16 md:flex-nowrap md:gap-3">
-        <Logo />
+    <header className="glass-bar z-40 border-b md:sticky md:top-0">
+      <div className="page-width flex flex-wrap items-center gap-x-1 max-[360px]:px-3 md:h-16 md:flex-nowrap md:gap-3">
+        <Logo className="max-[360px]:gap-1 max-[360px]:text-lg" />
 
-        <nav className="order-last flex w-full items-center gap-1 border-t py-1 md:order-none md:ml-5 md:w-auto md:gap-2 md:border-0 md:py-0">
+        <nav aria-label={t.nav.menu} className="order-last flex w-full flex-wrap items-center justify-between gap-1 border-t py-1 md:order-none md:ml-5 md:w-auto md:gap-2 md:border-0 md:py-0">
           {links.map((l) => (
-            <Button key={l.href} asChild variant="ghost" size="sm">
-              <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined} className={pathname === l.href ? "bg-primary/8 text-primary" : undefined}>{l.label}</Link>
-            </Button>
+            <Link key={l.href} href={l.href} aria-current={pathname === l.href ? "page" : undefined}
+              className="inline-flex min-h-11 items-center rounded-lg px-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-[current]:bg-accent aria-[current]:text-primary sm:px-3">
+              {l.label}
+            </Link>
           ))}
         </nav>
 
@@ -93,9 +94,9 @@ export function SiteHeader({ user }: { user?: HeaderUser | null }) {
              */
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2" aria-label={user.name}>
-                  <UserAvatar user={user} className="size-6" />
-                  <span className="hidden max-w-32 truncate lg:inline">{user.name}</span>
+                <Button variant="ghost" size="sm" className="gap-2">
+                  <div aria-hidden><UserAvatar user={user} className="size-6" /></div>
+                  <span className="max-lg:sr-only lg:max-w-32 lg:truncate">{user.name}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">

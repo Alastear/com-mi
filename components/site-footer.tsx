@@ -8,10 +8,10 @@ export function SiteFooter() {
   const t = useDict();
 
   return (
-    <footer className="mt-auto border-t">
+    <footer className="glass-panel mt-auto border-t">
       <div className="page-width flex flex-col gap-2 py-5 sm:flex-row sm:items-center">
         <Logo />
-        <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground sm:ml-auto">
+        <nav aria-label={t.nav.footer} className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground sm:ml-auto">
           <Link href="/pricing" className="hover:text-foreground">
             {t.nav.pricing}
           </Link>

@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/app/app-shell";
 import { requireCreator } from "@/lib/auth-guard";
-import { ownAnalyticsScope } from "@/lib/analytics/queries";
+import { workspaceScope } from "@/lib/capabilities/workspace";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   /**
@@ -13,11 +13,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    */
   const { user } = await requireCreator();
   // A rollout-store outage must not block the rest of the workspace. The report handles its own errors.
-  const scope = await ownAnalyticsScope().catch(() => null);
+  const scope = await workspaceScope().catch(() => null);
 
   return (
     <AppShell
-      analyticsTool={scope?.canReport ? "analytics" : scope?.canExport ? "csv_export" : null}
+      tools={{
+        analyticsTool: scope?.canReport ? "analytics" : scope?.canExport ? "csv_export" : null,
+        clients: scope?.canUseClients === true,
+      }}
       user={{
         name: user.name,
         email: user.email,

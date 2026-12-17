@@ -156,7 +156,7 @@ export function SignInClient({ passwordEnabled }: { passwordEnabled: boolean }) 
           <Logo />
         </div>
 
-        <Card className="gap-5 p-6 sm:p-8">
+        <Card className="glass-frost gap-5 p-6 sm:p-8">
           <h1 className="text-2xl font-semibold">{signingUp && mode === "password" ? t.auth.signUp : t.common.signIn}</h1>
           {oauthError && <p role="alert" className="text-sm text-destructive">{t.auth.linkBlocked}</p>}
 

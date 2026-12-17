@@ -1,58 +1,59 @@
 # com-mi — รายงานตรวจระบบและปรับ UI
 
-วันที่ตรวจ: 3 ตุลาคม 2026
+ตรวจครั้งแรก 3 ตุลาคม 2026 · ตรวจซ้ำ 17 ธันวาคม 2026
 
 ## ข้อสรุป
 
-แกน commission มี implementation และ regression tests จำนวนมากแล้ว เหมาะสำหรับเตรียม closed beta หลังปิดรายการ P0 ด้าน environment, นโยบาย, integration/E2E, recovery และ dependency security ยังไม่ใช่การรับรองว่าระบบ production พร้อมขายหรือผ่าน penetration test
+**ผลรอบล่าสุด:** ปรับ Glass UI ทั้งหน้าสาธารณะ หน้าลูกค้า หลังร้าน และผู้ดูแล แก้สิทธิ์หลังถอน session การรับงานระหว่างถูกระงับ การยืนยันคำเชิญซ้ำ และการรวมยอดคนละสกุลเงิน ตรวจผ่าน 588 tests, 868 รูปแบบหน้าจอ และ 62 การสแกนด้วย axe ในระบบจำลอง
+
+**ยังไม่เปิดกลุ่มทดลองบน production** — [Discord](ROLLOUT-IMPLEMENTATION.md#dsc) เป็นฟีเจอร์ที่ 8 ที่มีโค้ดให้ทดลองรายร้าน ทั้ง 13 รายการยังเป็น `planned` ต้องยืนยัน staging, การกู้คืน, นโยบายผู้ใช้ และการทำงานกับผู้ให้บริการจริงก่อนรับข้อมูลจริง
 
 แผนดำเนินการอยู่ที่ [PLAN.md](../PLAN.md) แผนนี้ใช้แทนสถานะงานเก่าใน `05-roadmap.md` เมื่อต่างกัน โดยเก็บเหตุผลการออกแบบเดิมไว้อ้างอิง
 
 ## ขอบเขตและข้อจำกัด
 
-ตรวจ inventory ของ app routes, components, domain modules, schema/migrations, scripts/configuration และเอกสารเดิม อ่านจุดสำคัญของ auth/authorization, public queries, orders/quotes/invites, payment, delivery/upload, cron, email และ billing รันชุดทดสอบที่ repository มี และตรวจ UI สาธารณะในเบราว์เซอร์
+ตรวจ Next.js production build ผ่าน Chromium โดยใช้บัญชีจำลองเจ้าของร้านสองร้าน ลูกค้า และผู้ดูแล เชื่อม PGlite ในเครื่องผ่านตัวจำลอง Neon HTTP แยกจากงานทดสอบพร้อมกันบน PostgreSQL 16.16 ชั่วคราว ใช้ข้อมูลสังเคราะห์และผู้ให้บริการจำลอง การทดสอบหน้าจอรอบนี้เป็นการตรวจภายนอกชุด CI
 
-- ไม่ได้ไล่พิสูจน์ทุกบรรทัดหรือทุก SQL transaction ด้วยฐานข้อมูลจำลอง
-- ไม่ได้สร้างบัญชี/งาน/รายการโอน ส่งอีเมล หรือเปลี่ยนข้อมูลผู้ใช้จริง
-- ไม่ได้เรียก migration, reset/seed หรือ cleanup จริง และไม่แก้ deployment
-- ไม่ได้ทดสอบ Google OAuth/OTP end-to-end, PromptPay ผ่านธนาคาร, R2 write/restore หรือหน้าหลังบ้านด้วย session ผู้ใช้
-- คำเตือนใน `app/api/cron/cleanup/route.ts` ระบุว่า dev เคยใช้ DB เดียวกับ production จึงถือเป็นความเสี่ยงที่ต้องแยกก่อนทดสอบ mutation; ไม่ได้เปิดเผยค่า secret หรือตรวจยืนยันว่าปัจจุบันยังเป็น DB เดียวกัน
-- dependency audit เป็นข้อมูล advisory จาก registry ไม่ใช่หลักฐานว่าเส้นทาง runtime ของเว็บถูกโจมตีได้ทุกกรณี
+- ไม่ทำ migration หรือแก้ข้อมูลร้านจริง และไม่ส่งอีเมลหรือข้อความ Discord จริง การทดสอบ production จำกัดเฉพาะการอ่าน
+- ยังไม่ได้พิสูจน์ Google OAuth/OTP ครบวงจร การจ่ายผ่านธนาคาร การเขียนและกู้ R2 การส่งออกจริงกับผู้ให้บริการ หรือการใช้งานบนอุปกรณ์จริงพร้อม screen reader
+- `pnpm beta:check .env.staging.local .env.production.audit.local` ผ่าน 3/34 ข้อและคืน exit code 1 เพราะยังไม่มีไฟล์ทั้งสอง จึงยืนยันการแยกสภาพแวดล้อมไม่ได้ ดู[วิธีตั้งค่า](STAGING-SETUP.md)
 
 ## สิ่งที่ปรับแล้ว
 
 | ส่วน | เปลี่ยนอะไร | เหตุผล |
 |---|---|---|
-| Design system | พื้นหลังโทนอุ่น, radius/เงา/กรอบใหม่, ปุ่มหลักใหญ่ขึ้น, ค่าเริ่มต้นธีมตามระบบ | ให้หน้าต่าง ๆ ใช้ภาษาการออกแบบเดียวกัน; เก็บตัวเลือกธีมเดิมของผู้ใช้ |
-| Home | hero สองคอลัมน์, illustration ในโค้ด, search เด่น, category chips, empty state ชวนเริ่มใช้ | หน้าไม่มีร้านจริงยังสื่อสารได้ โดยไม่สร้างครีเอเตอร์หรือสถิติปลอม |
-| Explore | search panel, heading, filter spacing และ avatar stacking | ค้นหาและอ่านผลได้ชัดบนมือถือ |
-| Public navigation | active page และ mobile drawer ปิดเมื่อเลือก link | แก้เมนูที่บังหน้าปลายทางหลังนำทาง |
-| Workspace navigation | แบ่งงาน/ร้าน/กำลังพัฒนา, sidebar ค้างตำแหน่งและเลื่อนได้, ชื่อหน้าปัจจุบัน | ลดการปะปนของฟีเจอร์ที่ทำงานได้กับ preview |
-| Dashboard | เปลี่ยนกราฟจำลองเป็นทางลัดจริง, แก้หัวข้อยอดรับเงิน, ปรับ empty state/summary | ยอดที่คำนวณจากทุก order ต้องไม่เรียก “รายได้เดือนนี้” |
-| Sign-in/onboarding | card และพื้นที่หน้าจอใหม่ | สอดคล้องกับหน้าบ้านและองค์ประกอบร่วม |
-| Accessibility | skip link, main focus target, focus-visible, menu label สองภาษา | รองรับการเดินคีย์บอร์ดให้ชัดขึ้น; ยังต้อง screen-reader audit |
+| [Glass UI](../app/globals.css) | พื้นหลังไล่สีตลอดหน้า การ์ด แถบนำทาง ฟอร์ม dialog และเมนูใช้ชุดสีร่วมกัน | จำกัดการเบลอในรายการยาว ใช้พื้นทึบเมื่อเบราว์เซอร์ไม่รองรับหรือผู้ใช้ต้องการความคมชัด |
+| หน้าแรก / Explore | ริบบิ้น Canvas ที่หยุดได้ ช่องค้นหา หมวดงาน และรายชื่อร้านจากข้อมูลจริง | ใช้ได้ทั้งมือถือและเดสก์ท็อป ไม่สร้างร้านหรือสถิติจำลองบนเว็บจริง |
+| หลังร้าน / ผู้ดูแล | ปรับบอร์ด รายงาน แท็บตั้งค่าบนมือถือ และเมนู CRM/สถิติตามสิทธิ์ร้านใน request นั้น | แสดงเฉพาะทางเลือกที่ตรงกับสิทธิ์ แยกเมนูที่ยังพัฒนา |
+| การเข้าถึง | ปรับป้ายกำกับเมนูและกระดิ่ง ลำดับหัวข้อ จุดข้ามไปเนื้อหา หัวตาราง สถานะโฟกัส และคอนทราสต์ | อ่านได้ทั้ง TH/EN และใช้คีย์บอร์ดได้ |
+| [Session](01-architecture.md) | ปิด Better Auth cookie snapshot ลดการอ่านซ้ำเฉพาะภายในการ render เดียว | หลังถอน session คุกกี้เดิมใช้เปิดข้อมูลส่วนตัวใน request ถัดไปไม่ได้ |
+| [ข้อมูลสาธารณะ](../lib/queries/creator.ts) | เลือกคอลัมน์ที่ใช้จริงในหน้าร้าน บริการ ผลงาน และผลค้นหา กรองบัญชีถูกพักออกจาก sitemap ด้วย | ป้องกันข้อมูลบัญชี รับเงินและข้อมูลภายในไฟล์ติดเข้า HTML/RSC |
+| [การสั่งงาน](../lib/orders/intake-sql.ts) | ตรวจบัญชีทั้งสอง session ร้าน และเมนูซ้ำตอนบันทึก ล็อกใบเชิญก่อนยืนยันและสร้างออเดอร์ในธุรกรรมเดียว | แท็บเก่าไม่สร้างงานเมื่อสิทธิ์เปลี่ยน การยืนยันพร้อมกันสร้างได้งานเดียว |
+| คำเชิญ / หน้าลูกค้า | ใช้ชื่อร้าน ซ่อนรายละเอียดใบที่ใช้ไม่ได้ ให้ถอนคำขอระหว่างพักร้าน และแสดงสถานะจริงของงาน | ไม่เผยข้อเสนอที่เพิกถอน และไม่บอกให้รอการตอบรับหลังเริ่มงานแล้ว |
+| เงิน | เก็บสกุลเงินตามเมนูที่ลูกค้าตรวจ ใบเชิญคงราคา THB แยกยอดรับตามสกุลเงิน จำกัด PromptPay และ TrueMoney Wallet เฉพาะ THB | ป้องกันการแปลงเป็นบาทโดยไม่ตั้งใจทั้งบนหน้าเว็บและตอนบันทึก |
+| [Discord](ROLLOUT-IMPLEMENTATION.md#dsc) | ใช้คิว REL กับคำขอใหม่ เก็บหนึ่ง webhook แบบเข้ารหัสต่อร้าน ให้ดูตัวอย่าง ทดสอบ แล้วเลือกเปิดเอง | ปิดและตัดการเชื่อมต่อได้ ไม่ส่งบรีฟ ชื่อลูกค้า ข้อมูลเงิน หรือลิงก์ไฟล์ |
 | Notification polling | เปรียบเทียบกับ snapshot ล่าสุด, ป้องกัน request ซ้อน, abort เมื่อ unmount, backoff บน non-2xx | ลด request ที่ซ้อนจากกลับเข้าแท็บและเลิกเทียบ state ตอน mount |
 | Notification API | private/no-store สำหรับ 304 ด้วย | ให้ cache policy ของข้อมูลส่วนตัวสอดคล้องกัน |
 | Cron health | 503 เมื่อ stage ล้ม หรือ report มี errors; ยังคงทำ stage อิสระ | monitoring ไม่ตีความ 200 ว่างานทั้งหมดสำเร็จ |
 | Developer workflow | test ผ่าน node import, เพิ่ม typecheck, เพิ่ม GitHub Actions | unit tests รันใน sandbox โดยไม่ต้องเปิด IPC ของ tsx CLI; มีขั้นตรวจมาตรฐาน |
-| Environment example | เพิ่ม CRON_SECRET และคำเตือน staging/dry run | ค่า config สำคัญของงานรายวันไม่ตกหล่นจากตัวอย่าง |
+| [การตรวจ staging](../lib/environment/beta-readiness.ts) | ปฏิเสธทั้ง `EMAIL_FROM` และ `RESEND_API_KEY` แยกกัน ตรวจโหมด REL, Discord และกุญแจเข้ารหัส | ผู้ส่งอีเมลเดิมยังเรียก Resend ได้ด้วยคีย์เพียงตัวเดียว แม้ REL อยู่ใน `sandbox` |
 
-ไม่มีการเปลี่ยน state machine, สูตรราคา, PromptPay payload, กฎปล่อยไฟล์ หรือ schema ในรอบนี้
+รูปอ้างอิงส่วนตัวใช้โควตา **100 MiB ต่อผู้แนบหลังย่อ** ไม่เกิน 5 รูป ต้นฉบับรูปละไม่เกิน 10 MiB ร่างหมดอายุ 24 ชั่วโมง รูปที่ส่งแล้วหมดอายุ 30 วันหลังงานปิด ดู [REF](ROLLOUT-IMPLEMENTATION.md)
 
-## ประเด็นที่ยังต้องแก้ตามลำดับ
+## สถานะประเด็นจากรอบแรก
 
 | ID | ระดับ | หลักฐาน | ผลกระทบ/งานถัดไป |
 |---|---|---|---|
 | A01 | P0 | `app/(marketing)/legal/[doc]/page.tsx` render placeholder | จัดทำ Terms/Privacy จากข้อมูลผู้ดำเนินธุรกิจจริงและให้ผู้เชี่ยวชาญตรวจ ก่อนรับข้อมูลจริง |
 | A02 | P0 | ข้อความเตือนเรื่อง shared DB ใน cron และมี seed/reset scripts | ยืนยันและแยก staging; guard คำสั่งอันตราย; ไม่ใช้ production ทดสอบ mutation |
-| A03 | P1 | audit หลังแพตช์เหลือ esbuild moderate 1 รายการ; high/critical 0 | ประเมินและอัปเครื่องมือ migration บน staging; ดูตารางด้านล่าง |
-| A04 | P0 | suite มี unit/source tests แต่ไม่มี browser E2E config | ทดสอบสิทธิ์หลายผู้ใช้, upload, payment/release และ concurrency กับ DB จริงที่แยกแล้ว |
+| A03 | แก้แล้ว | audit ทั้ง production และทั้งโครงการไม่พบรายการ | ตรวจซ้ำก่อนปล่อย และซ้อม migration บน staging |
+| A04 | P0 | ตรวจหลาย session และ Chromium ในเครื่องแล้ว | ทำซ้ำบน staging โดยเฉพาะ upload, payment/release และสิทธิ์ข้ามบัญชี |
 | A05 | P0 | ไม่พบหลักฐาน restore drill ใน repo | พิสูจน์การกู้ DB + object files และบันทึก RPO/RTO ก่อนใช้กับงานที่มีเงิน |
-| A06 | P1 | `lib/email/send.ts` จัดการ error แล้ว return; ไม่พบ durable outbox | request สำเร็จแต่อีเมลอาจหาย; เพิ่ม outbox/idempotency และหน้าติดตามส่งไม่สำเร็จ |
-| A07 | P1 | `app/error.tsx` ใช้ console.error; cron ใช้ logs | เพิ่ม alert/heartbeat/correlation และป้องกัน log มีข้อมูลลับ |
+| A06 | P1 | REL และ DSC ครอบคลุมเฉพาะคำขอใหม่ของร้านทดลอง | ยืนยันความถี่ worker, งบและปลายทางทดสอบ ก่อนทยอยย้ายเหตุการณ์อื่น |
+| A07 | P1 | มี heartbeat และหน้าติดตามคิวแล้ว | ต้องมีตัวตรวจอิสระที่แจ้งผู้ดูแลเมื่อ worker หยุดหรือคิวค้าง |
 | A08 | บล็อกขาย | billing มี plans/limits แต่ไม่มี checkout/webhook route | subscription state, event ledger, reconcile, cancel/refund และ entitlement invalidation |
-| A09 | บล็อกขาย | Pro features รวมสิ่งที่หน้า listings/clients/analytics แสดง soon | สร้าง capability matrix แยกสิทธิ์จาก implementation; ขายเฉพาะสิ่งที่ใช้ได้ |
-| A10 | P1 | `lib/queries/creator.ts` ใช้การตัดคอลัมน์ลับออก | คอลัมน์ใหม่เสี่ยงไหลไป public; เปลี่ยนเป็น allowlist พร้อม payload regression |
+| A09 | บล็อกขาย | มี [registry](../lib/capabilities/registry.ts) แยกสถานะจากสิทธิ์แล้ว | ขายเฉพาะสิ่งที่เปิดให้ใช้งานแล้ว |
+| A10 | แก้แล้ว | จำกัดคอลัมน์และตรวจ payload ด้วยข้อมูลจำลอง | ตรวจซ้ำบน staging เมื่อเพิ่มข้อมูลหรือความสัมพันธ์ของร้าน |
 | A11 | P1 | order/thread queries ดึงรายการเต็ม | เพิ่ม pagination เมื่อข้อมูลโต; วัด query plan/latency ก่อนออกแบบ cache |
 | A12 | P1 | `vercel.json` รันรายวัน; lifecycle จำกัด candidate ต่อรอบ | วัด backlog/timeout; ตั้ง heartbeat และเกณฑ์เพิ่มรอบ ไม่สัญญาว่าปิดงานตรงวินาที |
 | A13 | บล็อกขาย | ราคาประกาศการลดแพ็กเกจ/retention แต่ billing ยังไม่ทำ | ทดสอบ downgrade โดยเฉพาะ upload ไฟล์งานค้างเมื่อเกินโควตา และแก้สัญญาหน้า pricing ให้ตรง |
@@ -61,45 +62,28 @@
 
 ## Dependency audit
 
-คำสั่ง `pnpm audit --prod --json` สำเร็จ: ก่อนแพตช์พบ 5 advisories (high 2, moderate 2, low 1) จาก 353 dependencies หลังแพตช์และตรวจซ้ำเหลือ **moderate 1, high/critical/low 0** ณ วันที่ตรวจ
-
-| Package ที่พบ | ระดับตาม registry | เส้นทาง | เวอร์ชันแพตช์ที่ registry ระบุ | ข้อพิจารณา |
-|---|---|---|---|---|
-| nanoid 3.3.17 → 3.3.18 (แก้แล้ว) | High เดิม | next → postcss → nanoid | ≥3.3.18 | custom generator size=0 อาจวนไม่จบ; ต้องตรวจ reachability และแพตช์ |
-| undici 6.28.0 → 6.28.1 (แก้แล้ว) | High + Moderate + Low เดิม (3 advisories) | @vercel/blob → undici | ≥6.28.1 | WebSocket DoS/response splitting ตามเงื่อนไข advisory; Blob ใช้ใน migration script ตาม search ปัจจุบัน |
-| esbuild 0.18.20 | Moderate | better-auth → drizzle-kit → @esbuild-kit/esm-loader → core-utils → esbuild | ≥0.25.0 | advisory เกี่ยวกับ esbuild development server; อย่าเปิด server นี้ให้เครือข่ายที่ไม่ไว้วางใจ; ทดสอบ compatibility ของเครื่องมือก่อนอัปข้ามช่วง |
-
-อ้างอิง: [nanoid](https://github.com/advisories/GHSA-2v37-7h3g-55p8), [undici WebSocket decompression](https://github.com/advisories/GHSA-3wwx-pv8p-q78v), [undici retry](https://github.com/advisories/GHSA-r53p-7pc4-xj5r), [undici subprotocol](https://github.com/advisories/GHSA-rfgv-xxqx-mfg5), [esbuild](https://github.com/advisories/GHSA-67mh-4wv8-2f99)
-
-**ติดตั้งแพตช์ nanoid และ undici แล้ว** ผ่าน targeted overrides ใน `pnpm-workspace.yaml` และอัป `pnpm-lock.yaml` คู่กัน ไม่รัน package install scripts ระหว่างติดตั้ง คำเตือน 4 รายการนี้ไม่ปรากฏในการ audit รอบสุดท้าย
-
-งานที่ยังค้าง: esbuild 0.18.20 อยู่ในสาย dependency ของเครื่องมือ migration แพตช์ต้องเปลี่ยนข้ามช่วงเวอร์ชัน จึงไม่ override โดยไม่ตรวจ compatibility ก่อน แนะนำอัปต้นทาง drizzle-kit/esm-loader หรือทดสอบ override กับ migration tooling บน staging ห้ามเปิด esbuild development server ให้เครือข่ายที่ไม่ไว้วางใจ ระหว่างนี้บันทึก advisory ว่ายังเปิด ไม่ถือว่า audit ปลอดคำเตือนทั้งหมด
+17 ธ.ค. 2026: `pnpm audit --prod` จาก 36 เหลือ 0 และ `pnpm audit` จาก 107 เหลือ 0 ตามข้อมูล advisory ณ วันที่ตรวจ อัปเดต Next.js และ eslint-config-next 16.5.2, Better Auth 1.7.30, Zod 4.6.7, Drizzle Kit 0.31.11 และ shadcn 4.24.1 ดู [package.json](../package.json) และ [overrides](../pnpm-workspace.yaml) รวมถึง [esbuild](https://github.com/advisories/GHSA-67mh-4wv8-2f99) ในสายเครื่องมือ migration
 
 ## ผลการตรวจยืนยัน
 
 | รายการ | ผล | ขอบเขต |
 |---|---|---|
-| Baseline tests | ผ่าน 477/477 | suite เดิมก่อนเปลี่ยน |
-| Final tests | ผ่าน 481/481 | เพิ่ม 4 tests สำหรับ cron failure/full/scoped/per-item outcomes |
-| ESLint | ผ่าน | โค้ดหลังปรับ |
-| TypeScript / route type generation | ผ่าน | `pnpm typecheck` |
-| Production build | ผ่านด้วย Webpack | `pnpm build --webpack` ของโค้ดและ dependency สุดท้ายผ่าน; Turbopack รอบแรกผ่าน แต่รอบท้ายติด environment restriction เรื่อง worker port ไม่ใช่ TypeScript error |
-| Dependency audit | high/critical 0; moderate 1 | nanoid/undici แพตช์แล้ว; esbuild tooling ยังเปิด |
-| Home desktop | ตรวจจริง | 1440px ภาษาไทย/สว่าง; อังกฤษ/มืดตรวจในหน้าต่างเริ่มต้น |
-| Home mobile/tablet | ตรวจจริง | 390px ไทย/อังกฤษ และ 768px ไทย ไม่ล้นแนวนอน |
-| Explore mobile | ตรวจจริง | 390px, empty result, ค้นหาคำไทยผ่าน query string, clear-filter link |
-| Mobile navigation | ตรวจจริง | drawer เปิดได้และปิดเมื่อเลือกหน้า |
-| Pricing mobile | ตรวจจริง | 390px, beta/soon แสดงชัด, ไม่ล้นแนวนอน |
-| For-creators mobile | ตรวจ DOM จริง | 390px, ไม่ล้นแนวนอน |
-| Sign-in mobile | ตรวจจริง | 390px; redirect จาก /dashboard เก็บ next ถูกต้อง; ไม่ส่งข้อมูลล็อกอิน |
-| Authenticated workspace/admin | ยังไม่ตรวจ browser ด้วย session | ตรวจ source/types/build; ต้องใช้ staging account สำหรับ integration |
-| Payment/QR/R2/email/restore | ยังไม่ยืนยัน live | ไม่มีการโอน/ส่งอีเมล/เปลี่ยนไฟล์หรือข้อมูลจริง |
-| CI บน GitHub | เพิ่ม workflow แต่ยังไม่ได้รันบน GitHub | ขั้นตอนทดสอบในเครื่องไม่ใช่หลักฐานว่า remote CI ผ่าน |
+| ชุดทดสอบ | ผ่าน 588/588 ไม่มีข้าม | `pnpm test` รวม [Discord](../lib/notifications/discord.test.ts), [REL](../lib/notifications/outbox.test.ts) และ [การสร้างงาน](../lib/orders/new-order.test.ts) |
+| โค้ดและ schema | ผ่าน | `pnpm lint`, `pnpm typecheck`, `pnpm exec drizzle-kit check`, `git diff --check` |
+| Production build | ผ่าน | Next.js 16.5.2 Turbopack `pnpm build` ครบ 34/34 |
+| [PostgreSQL](../scripts/check-outbox-concurrency.mts) | ผ่าน | rollback, dedupe, กู้ lease, ยืนยันผลด้วย token, retry พร้อม audit, เวลารอข้ามการเชื่อมใหม่ และการยืนยันใบเดียวพร้อมกัน 10 ครั้งได้ 1 ออเดอร์ที่เก็บเวลายินยอมเดิม |
+| Chromium | ไม่พบหน้าล้นหรือข้อผิดพลาดในชุดตรวจ | 31 หน้าและสถานะ × TH/EN × สว่าง/มืด × 320/390/640/768/1024/1440/2560px = 868 รูปแบบ รวมหน้าที่ต้องเข้าสู่ระบบ |
+| axe-core | ไม่พบ violation ใน 62 ครั้ง | 31 หน้าและสถานะ ภาษาอังกฤษที่ 1024px ทั้งสองธีม ตรวจตามกลุ่มกฎ WCAG 2.0/2.1 A/AA และ best practice |
+| คีย์บอร์ดและธีม | ผ่าน | skip link, หยุดริบบิ้น, เลือกภาษา/ธีม, เปิดปิดเมนูมือถือและคืนโฟกัส, ลดการเคลื่อนไหว/ความโปร่งใส, contrast และ forced colors; ตรวจธีมร้าน 12 กรณี |
+| การเพิกถอน | ผ่าน | session ที่ลบแล้วได้ 307 ไปหน้าเข้าสู่ระบบและ API 401 ศิลปินที่ถูกพักหายจากผลค้นหาและ sitemap และฟอร์มที่เปิดค้างสร้างงานไม่ได้ |
+| ออเดอร์และคำเชิญ | ผ่าน | หัวข้อหน้าลูกค้า 12 สถานะ ข้อเสนอหมดอายุ/ถูกถอน/ถูกพักไม่แสดงข้อมูล ผู้กดรับถอนได้เมื่อร้านถูกพัก ยืนยันคำเชิญโดยคงราคา THB และเริ่มนับเวลาตามเงื่อนไขมัดจำ |
+| สกุลเงิน | ผ่าน | ยอดรับ 40.50 THB และ 13.50 USD ตรงกับสถิติ คำขอก่อนเปลี่ยนสกุลเงินถูกปฏิเสธ งานใหม่เป็น USD ไม่มี PromptPay |
+| REL และ DSC | ผ่านใน sandbox | schema ก่อน 0033/0034, สองร้าน, แท็บเก่า, บันทึกโดยไม่ส่ง, จำลองการทดสอบ, เปิด/ปิด, ลบขณะพัก และเชื่อมใหม่โดยไม่ส่งงานเก่า |
 
 ผลนี้ไม่รับประกัน zero bugs, ความปลอดภัยครบทุกเส้นทาง หรือ WCAG conformance การตรวจจริงที่ยังค้างต้องเดินตาม Gate และ test matrix ใน PLAN.md
 
 ## ภาพผลลัพธ์
 
-![หน้าแรกเดสก์ท็อป](assets/ui-home-desktop.jpg)
+![Glass UI หน้าแรกภาษาอังกฤษ โหมดสว่าง 1440px](assets/ui-home-desktop.jpg)
 
-![หน้าแรกมือถือ](assets/ui-home-mobile.jpg)
+![Glass UI หน้าแรกภาษาไทย โหมดมืด 390px](assets/ui-home-mobile.jpg)

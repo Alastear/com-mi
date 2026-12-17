@@ -21,8 +21,8 @@ export function ArtistDirectory({ shops, locale }: { shops: Awaited<ReturnType<t
         const cover = work?.media?.posterUrl ?? work?.media?.url ?? shop.banner?.url ?? service?.cover?.url;
         return (
           <li key={shop.id} className="min-w-0">
-            <Link href={shopHref(handle)} className="group flex flex-col rounded-lg border bg-card transition-colors hover:border-primary/60">
-              {cover && <ArtImage src={cover} alt={work?.title ?? ""} ratio={1.85} rounded={false} className="rounded-t-lg" />}
+            <Link href={shopHref(handle)} className="glass-panel glass-link group flex flex-col overflow-hidden rounded-xl border">
+              {cover && <ArtImage src={cover} alt={work?.title ?? ""} ratio={1.85} rounded={false} />}
               <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <ArtAvatar src={shop.avatar?.url} alt={shop.displayName} className="size-10" />

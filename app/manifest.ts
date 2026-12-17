@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "ดูผลงาน ค้นหาศิลปิน และจ้างงานคอมมิชชัน",
     start_url: "/",
     display: "standalone",
-    background_color: "#f9f8f4",
-    theme_color: "#f9f8f4",
+    background_color: "#f6f7fc",
+    theme_color: "#f6f7fc",
     lang: "th",
     categories: ["art", "design", "business"],
   };

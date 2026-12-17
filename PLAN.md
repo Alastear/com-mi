@@ -1,12 +1,12 @@
 # com-mi — แผนเปิด Beta และเตรียมขาย
 
-ทบทวนคิวฟีเจอร์: 15 ธันวาคม 2026 · แผนเปิด Beta และประมาณการเดิม: 4 ตุลาคม 2026
+ทบทวนคิวฟีเจอร์: 17 ธันวาคม 2026 · แผนเปิด Beta และประมาณการเดิม: 4 ตุลาคม 2026
 
 เอกสารนี้อ้างอิงโค้ดปัจจุบัน ไม่ใช่รายการฟีเจอร์ที่มีอยู่แล้วทั้งหมด งานที่ยังไม่ทำใช้ `[ ]` เสมอ ตัวเลขเป้าหมาย งบประมาณ และเวลาที่ระบุเป็นสมมติฐานเริ่มต้น ต้องปรับจากผล beta และกำลังทีม อ่านผลตรวจประกอบที่ [SYSTEM-AUDIT.md](docs/SYSTEM-AUDIT.md)
 
-แอนิเมชันด้านขวาของหน้าแรกวาดริบบิ้นจากเส้นและจุดบน Canvas โดยตรง แตะเพื่อหยุดหรือเล่นต่อได้ และแสดงเฟรมนิ่งเมื่อผู้ใช้เลือกลดการเคลื่อนไหว
+Glass UI ใช้พื้นโปร่งแสงและขอบเดียวกันทั้งหน้าสาธารณะ หน้าลูกค้า หลังร้าน และผู้ดูแล เปลี่ยนเป็นพื้นทึบเมื่อผู้ใช้ลดความโปร่งใสหรือเพิ่มคอนทราสต์ ริบบิ้น Canvas หน้าแรกแตะเพื่อหยุดหรือเล่นต่อได้ และแสดงเฟรมนิ่งเมื่อผู้ใช้เลือกลดการเคลื่อนไหว
 
-**คิวพัฒนาปัจจุบัน:** [ทำทีละฟีเจอร์](docs/COMING-SOON-PLAN.md#feature-queue) — 7 จาก 13 ฟีเจอร์มีโค้ดให้ทดลองรายร้าน ทั้ง 13 ยังเป็น `planned` ส่วน [REL-01/02/03](docs/ROLLOUT-IMPLEMENTATION.md#rel) เป็นระบบเบื้องหลังแยกต่างหาก เริ่มใช้กับคำขอใหม่ถึงศิลปินในกลุ่มทดลอง งานพัฒนาถัดไปคือ **Discord (DSC-01)**
+**คิวพัฒนาปัจจุบัน:** [ทำทีละฟีเจอร์](docs/COMING-SOON-PLAN.md#feature-queue) — 8 จาก 13 ฟีเจอร์มีโค้ดให้ทดลองรายร้าน รวม [Discord (DSC-01)](docs/ROLLOUT-IMPLEMENTATION.md#dsc) ทั้ง 13 ยังเป็น `planned` ส่วน [REL-01/02/03](docs/ROLLOUT-IMPLEMENTATION.md#rel) เป็นระบบเบื้องหลังแยกต่างหาก งานพัฒนาถัดไปคือ **Web Push (PUSH-01)**
 
 [พื้นฐานการเปิดใช้](docs/FOUNDATION-IMPLEMENTATION.md): สถานะสาธารณะ, สิทธิ์แพ็กเกจ และสิทธิ์รายร้านแยกกัน การมีโค้ดหรือทดสอบในเครื่องผ่านไม่ได้เปลี่ยนสถานะสาธารณะ เกณฑ์ staging/restore และการเปิด beta โดยรวมยังติดตามตามแผนด้านล่าง
 
@@ -33,10 +33,10 @@
 | บัญชี | Google OAuth, email/password, OTP, session, admin role | ทดสอบ callback, กู้บัญชี, session หมดอายุ, rate limit บน staging |
 | หน้าร้าน | handle, publish, service, portfolio, สถานะร้าน, สองภาษา | ทดสอบร้านใหม่และร้านที่มีงานจริงบนมือถือ |
 | ธีมหน้าร้าน | เจ้าของร้านทดลองดูตัวอย่าง 3 พรีเซ็ต บันทึกและคืนค่า; Pro เลือกสีเน้นเพิ่มได้ | รับฟังผลจากร้านทดลองหลังผ่านเกณฑ์ staging |
-| การสั่งงาน | brief, quote, invite, order state machine, thread | ทดสอบสองผู้ใช้พร้อมกันและแท็บเก่าที่ข้อมูลไม่ตรง |
-| รับเงิน | PromptPay QR, แจ้งโอน, ยืนยัน/ปฏิเสธ/void | ยังเป็นคนตรวจเงินเข้า; ไม่ใช่ระบบตรวจสลิปอัตโนมัติ |
+| การสั่งงาน | brief, quote, invite, order state machine, thread; ยืนยันคำเชิญพร้อมสร้างงานในธุรกรรมเดียว | ซ้อมวงจรงานทั้งสองฝ่ายบน staging |
+| รับเงิน | ยอดแยกตามสกุลเงินของงาน, PromptPay QR และ TrueMoney Wallet เฉพาะ THB, แจ้งโอน, ยืนยัน/ปฏิเสธ/void | ยังเป็นคนตรวจเงินเข้า; ไม่ใช่ระบบตรวจสลิปอัตโนมัติ |
 | ไฟล์ | R2 public/private, multipart, upload intent, release gate | พิสูจน์ CORS, signed URL, เน็ตหลุด, กู้คืนไฟล์ |
-| การแจ้งเตือน | กระดิ่ง, อีเมล, lifecycle cron; คิวถาวร สวิตช์รายช่องทาง และหน้าติดตามสำหรับคำขอใหม่ของกลุ่มทดลอง | ทดสอบ staging, ยืนยันความถี่ worker และงบ, ทดลองแจ้งผู้ดูแลเมื่อคิวค้าง ก่อนทยอยย้ายเหตุการณ์อื่น |
+| การแจ้งเตือน | กระดิ่ง, อีเมล, lifecycle cron; คำขอใหม่ของกลุ่มทดลองมีคิวถาวร หน้าติดตาม และ Discord ที่เจ้าของทดสอบและเปิดเอง | ทดสอบ staging, ยืนยันความถี่ worker และงบ, ทดลองแจ้งผู้ดูแลเมื่อคิวค้างและส่งจริงเฉพาะปลายทางที่ยินยอม |
 | ชื่อเสียง | รีวิวและ track record จากออเดอร์ | ทดสอบสิทธิ์เขียน/แก้/ตอบและ abuse workflow |
 | ผู้ดูแล | ระงับร้าน/บัญชี, role check, จัดกลุ่มทดลองและ audit แยกต่อฟีเจอร์ | รับ report, อุทธรณ์, ดูเคส และ export หลักฐานอย่างจำกัดสิทธิ์ |
 | แพ็กเกจ | Free/Pro/Studio, entitlement, quota | beta ยกระดับ Free เป็น Pro; ยังไม่มี subscription checkout/webhook |
@@ -82,7 +82,7 @@ escrow, รับประกันได้เงินคืน, ตรวจ�
 
 | งาน | ผู้รับผิดชอบตามบทบาท | หลักฐานที่ต้องมี |
 |---|---|---|
-| ปิด dependency advisories ที่เกี่ยวข้อง | Engineering | แพตช์ + lockfile + audit ซ้ำ; ล่าสุด high/critical 0 แต่ esbuild moderate 1 ต้องประเมิน/แก้ตาม SYSTEM-AUDIT |
+| ปิด dependency advisories ที่เกี่ยวข้อง | Engineering | `pnpm audit --prod` และ `pnpm audit` ไม่พบรายการ ณ 17 ธ.ค. 2026; ตรวจซ้ำก่อนปล่อยทุกครั้ง |
 | แยก development / staging / production | Engineering | DB และ R2 คนละชุด; OAuth callback แยก; secret ไม่ข้าม environment |
 | Terms, Privacy, นโยบายเนื้อหาและข้อพิพาท | Owner + ผู้ตรวจด้านกฎหมาย | หน้าใช้งานจริงทั้งสองภาษา พร้อมวันที่/เวอร์ชัน/ผู้ติดต่อ |
 | เส้นทาง E2E ครบหนึ่งงาน | QA + Engineering | บัญชี creator/client แยกกัน; บันทึกผลทุกขั้น; ไฟล์ยังไม่หลุดก่อน release |
@@ -137,7 +137,7 @@ Gate A ต้องไม่มีบั๊กที่ทำให้ข้อ�
 
 | ID | ลำดับ | งาน | ขนาด | ขึ้นกับ | Acceptance criteria |
 |---|---|---|---|---|---|
-| B00 | P1 | ปิด advisory ที่เหลือใน migration tooling | S–M | staging | nanoid/undici แพตช์แล้ว; เหลือ esbuild moderate ที่ต้องประเมิน reachability/compatibility และทดสอบเครื่องมือก่อนแก้ |
+| B00 | P1 | ตรวจ dependency และ migration tooling | S–M | staging | แพตช์รวม esbuild แล้ว; `drizzle-kit check` ผ่าน ตรวจการใช้ migration กับฐาน staging ก่อนปล่อย |
 | B01 | P0 | แยก staging และเพิ่ม guard ให้ script เสี่ยง | M | — | seed/reset/migrate ปฏิเสธ production โดยปริยาย; มีข้อมูลจำลองที่ไม่ใช่ข้อมูลลูกค้า |
 | B02 | P0 | จัดทำ Terms/Privacy และบันทึกเวอร์ชันที่ยอมรับ | M | Owner | เปิดอ่านได้; snapshot/เวลายอมรับตรวจย้อนกลับได้; ข้อความไม่อ้างคุ้มครองเกินจริง |
 | B03 | P0 | E2E เส้นทาง creator/client | L | B01 | happy path + error path ทั้งสองภาษาผ่านใน CI/staging |
@@ -149,7 +149,7 @@ Gate A ต้องไม่มีบั๊กที่ทำให้ข้อ�
 | B09 | P1 | Product events และ funnel | M | B02 | นับคนและงานไม่ซ้ำ; ไม่มี raw brief/email/PromptPay ใน analytics |
 | B10 | P1 | Browser regression หน้าร้าน/หลังบ้าน | M | B03 | จอ 390/768/1440, dark/light, TH/EN, keyboard ผ่าน |
 | B11 | P1 | Pagination งานและข้อความ | M | B04 | โหลดข้อมูลเป็นหน้า; เส้นทางเก่ายังเปิดได้; query plan วัดแล้ว |
-| B12 | P1 | Public data allowlist | M | B03 | schema เพิ่มคอลัมน์ลับแล้วไม่ไหลไป HTML/RSC โดยอัตโนมัติ |
+| B12 | P1 | Public data allowlist | M | B03 | ทำแล้วสำหรับหน้าร้าน/ค้นหา/เมนู; ตรวจ HTML/RSC ด้วยข้อมูลจำลองแล้ว เก็บกรณีนี้ในชุดตรวจ staging |
 | B13 | P1 | Report และ moderation case | L | B02/B07 | ผู้ใช้รายงานได้, admin มีเหตุผล/ประวัติ, จำกัดสิทธิ์ข้อมูล |
 | B14 | P1 | Export/ปิดบัญชี/retention | L | B02/B05 | export ของตนเองได้; จัดการงานค้างก่อนปิดบัญชี; ไม่ลบไฟล์ตาม quota อย่างเงียบ ๆ |
 | B15 | P1 | Subscription billing | L | Gate B | ทดสอบ duplicate/out-of-order webhooks และ reconcile ผลกับ provider |

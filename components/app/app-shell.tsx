@@ -6,6 +6,7 @@ import {
   BarChart3,
   Gavel,
   Images,
+  FolderOpen,
   LayoutDashboard,
   ListChecks,
   Menu,
@@ -48,9 +49,9 @@ import { shopUrlDisplay } from "@/lib/site";
  * อยู่ในกลุ่ม upcoming ยกเว้นเครื่องมือที่เปิดจริงให้ร้านนี้แล้ว
  * ป้ายไม่ใช่ permission gate: query/action ของฟีเจอร์จริงต้องตรวจฝั่ง server เสมอ
  */
-type AnalyticsTool = "analytics" | "csv_export" | null;
+type Tools = { analyticsTool: "analytics" | "csv_export" | null; clients: boolean };
 
-function useNavItems(analyticsTool: AnalyticsTool) {
+function useNavItems({ analyticsTool, clients }: Tools) {
   const t = useDict();
   const { locale } = useLocale();
   return [
@@ -61,17 +62,18 @@ function useNavItems(analyticsTool: AnalyticsTool) {
     { href: "/invites", label: t.nav.invites, icon: Send },
     { href: "/listings", label: t.nav.listings, icon: Gavel, ...capabilityPresentation(CAPABILITY_SURFACES.nav["/listings"]) },
     { href: "/portfolio", label: t.nav.portfolio, icon: Images },
-    { href: "/files", label: locale === "th" ? "จัดการไฟล์" : "Files", icon: Images },
-    { href: "/clients", label: t.nav.clients, icon: Users, ...capabilityPresentation(CAPABILITY_SURFACES.nav["/clients"]) },
+    { href: "/files", label: locale === "th" ? "จัดการไฟล์" : "Files", icon: FolderOpen },
+    { href: "/clients", label: t.nav.clients, icon: Users,
+      ...(clients ? { capabilities: CAPABILITY_SURFACES.nav["/clients"] } : capabilityPresentation(CAPABILITY_SURFACES.nav["/clients"])) },
     { href: "/analytics", label: analyticsTool === "csv_export" ? t.analytics.csv.nav : t.nav.analytics, icon: analyticsTool === "csv_export" ? FileDown : BarChart3,
       ...(analyticsTool ? { capabilities: [analyticsTool] } : capabilityPresentation(CAPABILITY_SURFACES.nav["/analytics"])) },
     { href: "/settings", label: t.nav.settings, icon: Settings },
   ] as const;
 }
 
-function NavList({ onNavigate, analyticsTool }: { onNavigate?: () => void; analyticsTool: AnalyticsTool }) {
+function NavList({ onNavigate, tools }: { onNavigate?: () => void; tools: Tools }) {
   const pathname = usePathname();
-  const items = useNavItems(analyticsTool);
+  const items = useNavItems(tools);
   const t = useDict();
   const groups = [
     { title: t.redesign.workspace, items: items.filter((i) => ["/dashboard", "/orders", "/invites"].includes(i.href)) },
@@ -83,7 +85,7 @@ function NavList({ onNavigate, analyticsTool }: { onNavigate?: () => void; analy
     return (
       <Link key={item.href} href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
         className={cn("flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-          active ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground")}>
+          active ? "bg-accent font-semibold text-accent-foreground ring-1 ring-primary/15" : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground")}>
         <item.icon aria-hidden className="size-4 shrink-0" />
         <span className="min-w-0 flex-1">{item.label}</span>
         {"soon" in item && item.soon && <ComingSoonBadge capabilities={item.capabilities} />}
@@ -114,17 +116,17 @@ export type SessionUser = {
 export function AppShell({
   user,
   children,
-  analyticsTool,
+  tools,
 }: {
   user: SessionUser;
   children: React.ReactNode;
-  analyticsTool: AnalyticsTool;
+  tools: Tools;
 }) {
   const t = useDict();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
-  const currentPage = useNavItems(analyticsTool).find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const currentPage = useNavItems(tools).find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   /**
    * ⚠️ ป้ายแพ็กเกจต้องมาจากแพ็กเกจที่ใช้จริง ไม่ใช่ค่าที่เก็บใน DB
    * เดิมอ่าน `user.plan` ตรง ๆ ช่วงเบต้าทุกคนจึงเห็น "Free" + ปุ่มอัปเกรดทุกหน้า
@@ -145,11 +147,11 @@ export function AppShell({
   return (
     <div className="flex min-h-full flex-1">
       {/* Sidebar — desktop */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r bg-sidebar lg:flex">
+      <aside aria-label={t.redesign.workspace} className="glass-panel sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r lg:flex">
         <div className="flex h-16 shrink-0 items-center border-b px-6">
           <Logo href="/dashboard" />
         </div>
-        <NavList analyticsTool={analyticsTool} />
+        <NavList tools={tools} />
 
         <div className="mt-auto p-3">
           <div className="border-t px-3 pt-3">
@@ -175,7 +177,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background px-4 lg:px-8">
+        <header className="glass-bar sticky top-0 z-30 flex h-16 items-center gap-2 border-b px-4 lg:px-8">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t.redesign.menu}>
@@ -186,7 +188,7 @@ export function AppShell({
               <SheetTitle className="flex h-18 shrink-0 items-center px-6">
                 <Logo href="/dashboard" />
               </SheetTitle>
-              <NavList analyticsTool={analyticsTool} onNavigate={() => setMenuOpen(false)} />
+              <NavList tools={tools} onNavigate={() => setMenuOpen(false)} />
             </SheetContent>
           </Sheet>
 

@@ -179,7 +179,7 @@ export function OrderBoard({ orders }: { orders: BoardOrder[] }) {
                 setOverColumn(null);
               }}
               className={cn(
-                "flex w-[268px] shrink-0 flex-col rounded-xl border bg-card/40 transition-colors",
+                "glass-panel flex w-[268px] shrink-0 flex-col rounded-xl border transition-colors",
                 overColumn === col.status && "border-primary bg-primary/5",
               )}
             >

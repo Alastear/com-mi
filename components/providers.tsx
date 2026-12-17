@@ -19,7 +19,7 @@ function BrowserThemeColor() {
     // A route's viewport metadata is replaced on navigation; this tag belongs to the theme.
     const tag = document.createElement("meta");
     tag.name = "theme-color";
-    tag.content = theme === "dark" ? "#191b1c" : "#f9f8f4";
+    tag.content = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
     document.head.append(tag);
     return () => tag.remove();
   }, [theme]);

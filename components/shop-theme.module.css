@@ -4,6 +4,7 @@
   --card-foreground: var(--foreground);
   --secondary-foreground: var(--foreground);
   background-color: var(--background);
+  background-image: radial-gradient(ellipse 90% 32rem at 10% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent);
   color: var(--foreground);
 }
 

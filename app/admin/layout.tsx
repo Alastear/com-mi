@@ -28,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b bg-muted/30">
+      <header className="glass-bar border-b">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4">
           <ShieldCheck className="size-4 text-primary" />
           <Link href="/admin" className="font-medium">
