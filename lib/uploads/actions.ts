@@ -5,6 +5,8 @@ import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/id";
 import { getSession } from "@/lib/auth-guard";
+import { ownerCapabilityAccess } from "@/lib/capabilities/server";
+import { listingsReady } from "@/lib/listings/server";
 import { canUploadDelivery, deliveryPrefix } from "@/lib/delivery/path";
 import { PUBLIC_MEDIA_KINDS } from "@/lib/media/kinds";
 import { MAX_IMAGE_UPLOAD_BYTES } from "@/lib/media/prepare";
@@ -97,6 +99,10 @@ export async function startMediaUpload(
     where: eq(schema.creatorPage.userId, userId),
   });
   if (!page) return fail("forbidden");
+  if (kind === "listing") {
+    const access = await ownerCapabilityAccess(userId, ["listings"], page.id);
+    if (!access?.decisions.get("listings")?.allowed || access.scope.isDemo || !await listingsReady()) return fail("forbidden");
+  }
 
   /**
    * รูปถูกย่อและแปลงเป็น WebP ในเบราว์เซอร์มาแล้วเสมอ ส่วนวิดีโอตัวอย่าง **ไม่ถูกแปลง**

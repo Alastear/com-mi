@@ -50,6 +50,7 @@ export function OrderActions({
   currency = "THB",
   revisions = null,
   released = false,
+  listing,
 }: {
   code: string;
   status: OrderStatus;
@@ -66,6 +67,7 @@ export function OrderActions({
    * (เส้น `afterRelease` ใน state-machine.ts) ตัดสินฝั่ง server จากแถว delivery ที่ปล่อยแล้ว
    */
   released?: boolean;
+  listing?: { pending: boolean; paid: boolean };
 }) {
   const { t, locale } = useLocale();
   const router = useRouter();
@@ -73,8 +75,10 @@ export function OrderActions({
   // ปลายทางที่รอให้กดยืนยันใน dialog — null = dialog ปิด
   const [confirming, setConfirming] = useState<OrderStatus | null>(null);
 
-  const next = allowedNext(status, actor, { released });
+  const next = allowedNext(status, actor, { released }).filter(to =>
+    !(listing?.pending && to === "cancelled") && !(listing && !listing.paid && to === "in_progress"));
   if (next.length === 0) {
+    if (listing) return null;
     return <p className="text-sm text-muted-foreground">{t.orderAction.noActions}</p>;
   }
 

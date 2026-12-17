@@ -187,7 +187,8 @@ sign-out ล้าง session ใน DB แล้วคุกกี้เดิ�
 
 ## Phase 3 — สร้างความต่าง (สัปดาห์ 8–11)
 
-- [ ] **Adopts / YCH**: `listing`, `auction`, `bid` + atomic bid SQL + anti-snipe + lazy close + `/listings`
+- [x] **Adopts / YCH ราคาคงที่**: [LST-01/02](ROLLOUT-IMPLEMENTATION.md#lst) มีโค้ดให้ทดลองรายร้าน สร้างรายการ จองพร้อมสร้างออเดอร์ และคืนช่องเมื่อหมดเวลา
+- [ ] **ประมูล**: `auction`, `bid` + atomic bid SQL + anti-snipe + lazy close
 - [ ] `<CountdownTimer>` + แจ้งเตือนโดนแซง/ใกล้ปิด/ชนะประมูล
 - [ ] Waitlist + broadcast "เปิดรับแล้ว" + `opening`
 - [ ] CRM ลูกค้า (แท็ก/โน้ต/blacklist) + Analytics + ปฏิทิน + export CSV

@@ -299,7 +299,8 @@ export async function setServiceCover(serviceId: string, mediaId: string) {
 
   const owned = await db.query.media.findFirst({
     columns: { id: true },
-    where: and(eq(schema.media.id, mediaId), eq(schema.media.ownerUserId, user.id)),
+    where: and(eq(schema.media.id, mediaId), eq(schema.media.ownerUserId, user.id),
+      eq(schema.media.access, "public"), eq(schema.media.kind, "service_cover"), isNull(schema.media.orderId)),
   });
   if (!owned) throw new Error("not_found");
 

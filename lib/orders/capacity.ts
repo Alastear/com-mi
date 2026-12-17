@@ -9,10 +9,17 @@ export function lockCapacitySql(shop: string) {
 }
 
 const unlimited = 2147483647;
-const limit = (plan: PlanId, beta: boolean) => {
-  const n = PLANS[effectivePlan(plan, beta)].limits.active_orders;
+const limit = (plan: PlanId, beta: boolean, key: "active_orders" | "active_listings") => {
+  const n = PLANS[effectivePlan(plan, beta)].limits[key];
   return Number.isFinite(n) ? n : unlimited;
 };
+
+export function activeLimitSql(key: "active_orders" | "active_listings", beta = BETA_FREE_PRO) {
+  const free = limit("free", beta, key), pro = limit("pro", beta, key), studio = limit("studio", beta, key);
+  if ([free, pro, studio].every(n => n === unlimited)) return null;
+  return sql`(case when u.plan_until<=statement_timestamp() then ${free}::int
+    when u.plan='studio' then ${studio}::int when u.plan='pro' then ${pro}::int else ${free}::int end)`;
+}
 
 // p = shop, u = artist. Count delivered work through the revision window. A pending
 // transfer freezes capacity even if the order reached a terminal state in a race.
@@ -37,11 +44,8 @@ export function capacityUsageSql(shop: string, owner: string, withHolds: boolean
 }
 
 export function remainingCapacity(withHolds: boolean, converting?: string, beta = BETA_FREE_PRO) {
-  const free = limit("free", beta), pro = limit("pro", beta), studio = limit("studio", beta);
-  if ([free, pro, studio].every(n => n === unlimited)) return sql`${unlimited}::int`;
-  return sql`(case when u.plan_until<=statement_timestamp() then ${free}::int
-      when u.plan='studio' then ${studio}::int when u.plan='pro' then ${pro}::int else ${free}::int end
-    - ${orders} - ${holds(withHolds, converting)})`;
+  const max = activeLimitSql("active_orders", beta);
+  return max ? sql`(${max} - ${orders} - ${holds(withHolds, converting)})` : sql`${unlimited}::int`;
 }
 
 // A NULL client_user_id rolls the entire batch back, distinct from a closed shop.

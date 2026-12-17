@@ -104,6 +104,7 @@ export async function listOrdersForClient(clientUserId: string) {
     },
     with: {
       service: { columns: { title: true } },
+      items: { where: eq(schema.orderItem.kind, "base"), limit: 1, columns: { label: true } },
       page: { columns: { displayName: true }, with: { user: { columns: { handle: true } } } },
     },
   });

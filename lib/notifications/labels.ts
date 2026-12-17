@@ -20,7 +20,8 @@ export function notificationText(
    */
   const early =
     type === "order_status_changed" && closedEarly(String(data.from ?? ""), String(data.to ?? ""));
-  const template = early ? n.orderClosedEarly : n[type];
+  const booking = type === "order_created" && data.source === "listing";
+  const template = booking ? t.sale.subject : early ? n.orderClosedEarly : n[type];
   // ชนิดที่ยังไม่มีข้อความรองรับ — ไม่แสดงดีกว่าโชว์ key ดิบให้ผู้ใช้เห็น
   if (!template) return null;
 

@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       tools={{
         analyticsTool: scope?.canReport ? "analytics" : scope?.canExport ? "csv_export" : null,
         clients: scope?.canUseClients === true,
+        listings: scope?.canList === true,
       }}
       user={{
         name: user.name,

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { live, type Viewer } from "../outbox/access";
+import { live, newOrderWindow, type Viewer } from "../outbox/access";
 import type { Mode, Outcome } from "../outbox/policy";
 import { holder, settleSql, type Lease } from "../outbox/sql";
 import { audience, destination, pushAccess, pushMode, pushRecipients } from "./access";
@@ -78,7 +78,7 @@ function delivery(mode: Mode) {
 
 export function dispatchPushSql(mode: Mode, job: Lease) {
   return sql`with candidate as (
-      select h.* ${delivery(mode)} and ${holder(job)} and d.uncertain_since is null and o.status='requested'
+      select h.* ${delivery(mode)} and ${holder(job)} and d.uncertain_since is null and ${newOrderWindow}
       for update of d,h
     ) update notification_delivery d set uncertain_since=statement_timestamp()
       from candidate h where ${holder(job)} and d.uncertain_since is null returning h.*`;

@@ -3,7 +3,7 @@ import { newId } from "@/lib/db/id";
 import { emailDestination } from "@/lib/waitlist/access";
 import type { WaitlistMail } from "@/lib/waitlist/delivery";
 import { MAX_ATTEMPTS, MAX_REQUEUES, type Mode, type Outcome } from "./policy";
-import { active, live, recipients, type Viewer } from "./access";
+import { active, live, newOrderWindow, recipients, type Viewer } from "./access";
 import { discordMode, discordReceipt, discordStore } from "../discord/access";
 import { pushMode, pushReceipts, pushStore } from "../push/access";
 export type { Viewer } from "./access";
@@ -56,7 +56,8 @@ export type Receipt = { managed: boolean; queued: string | null; discord?: strin
 export function enqueueOrderSql(orderId: string, mode: Mode | null, { discord, push }: Channels = {}) {
   const event = newId("evt"), bell = newId("ntf"), mail = newId("dlv");
   return sql`with target as (
-    select o.id,o.code,o.client_user_id,p.id as shop,u.id as recipient,case when u.locale='en' then 'en' else 'th' end as locale,
+    select o.id,o.code,o.client_user_id,o.status='accepted' and o.service_id is null as booking,
+      p.id as shop,u.id as recipient,case when u.locale='en' then 'en' else 'th' end as locale,
       coalesce(pref.in_app,true) and u.suspended_at is null and p.suspended_at is null as in_app,
       coalesce(pref.email,true) and u.email_verified and ${active(mode)} as email,${audience} as audience
     from "order" o join creator_page p on p.id=o.creator_page_id ${routing}
@@ -67,7 +68,9 @@ export function enqueueOrderSql(orderId: string, mode: Mode | null, { discord, p
     on conflict (order_id,kind,version) do nothing returning id
   ), bell as (
     insert into notification(id,user_id,type,data,url,entity_type,entity_id,actor_user_id)
-    select ${bell},t.recipient,'order_created',jsonb_build_object('code',t.code),'/orders/'||t.code,'order',t.id,t.client_user_id
+    select ${bell},t.recipient,'order_created',jsonb_build_object('code',t.code)
+      || case when t.booking then '{"source":"listing"}'::jsonb else '{}'::jsonb end,
+      '/orders/'||t.code,'order',t.id,t.client_user_id
     from target t cross join recorded where t.in_app returning id
   ), deliveries as (
     insert into notification_delivery(id,event_id,recipient_id,channel,mode,status,locale,audience_hash,accepted_at)
@@ -122,14 +125,14 @@ export function holder(job: Lease) {
 // Resend keeps idempotency keys for 24h. Reserve one hour for network/clock skew.
 const safeWindow = sql`(d.uncertain_since is null or d.uncertain_since>statement_timestamp()-interval '23 hours')`;
 function eligible(mode: Mode) {
-  return sql`select u.email,o.code from domain_event e join "order" o on o.id=e.order_id
+  return sql`select u.email,o.code,o.status='accepted' as listing from domain_event e join "order" o on o.id=e.order_id
     join creator_page p on p.id=o.creator_page_id ${routing}
-    where e.id=d.event_id and e.kind='order_created' and e.version=1 and o.status='requested'
+    where e.id=d.event_id and e.kind='order_created' and e.version=1 and ${newOrderWindow}
       and u.id=d.recipient_id and u.id<>o.client_user_id and u.email_verified and coalesce(pref.email,true)
       and ${active(mode)} and ${audience}=d.audience_hash`;
 }
 
-export type Dispatch = { email: string | null; locale: string; safe: boolean } & ({ code: string | null } | WaitlistMail);
+export type Dispatch = { email: string | null; locale: string; safe: boolean } & ({ code: string | null; listing: boolean } | WaitlistMail);
 /** Persist possible acceptance BEFORE doing I/O. A crash or failed acknowledgement leaves this fence intact. */
 export function dispatchSql(mode: Mode, job: Lease) {
   // Old schemas only have order events and must never reference the waitlist tables.

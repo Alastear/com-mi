@@ -5,7 +5,7 @@ import { SITE_NAME } from "@/lib/site";
 import { confirmationCode, type WaitlistMail } from "@/lib/waitlist/delivery";
 import { failure, type Outcome } from "./policy";
 
-export type Mail = { id: string; attempt: number; email: string; locale: string } & ({ code: string } | WaitlistMail);
+export type Mail = { id: string; attempt: number; email: string; locale: string } & ({ code: string; listing?: boolean } | WaitlistMail);
 
 /** One HTTP attempt. A stable, minimal payload avoids leaking the brief and changing
  * the request on retry if the customer edits their name or the artist renames a menu. */
@@ -17,7 +17,7 @@ export async function sendRequestMail(mail: Mail, request = fetch, env = process
   const confirm = "kind" in mail && mail.kind === "waitlist_confirm";
   const pin = confirm ? confirmationCode(mail.entry, "resend", env.BETTER_AUTH_SECRET) : "";
   if (pin === null) return failure("configuration", mail.attempt);
-  const { subject, body, ctaLabel, path } = "code" in mail ? renderRequestNotice(mail.code, locale) : {
+  const { subject, body, ctaLabel, path } = "code" in mail ? renderRequestNotice(mail.code, locale, mail.listing) : {
     subject: confirm ? t.emailSubject : t.invited,
     body: fill(confirm ? t.emailBody : t.inviteBody, { pin, expires: mail.expires }),
     ctaLabel: t.myList, path: "/my/requests#waitlist",

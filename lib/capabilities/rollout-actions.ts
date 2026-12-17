@@ -12,6 +12,7 @@ import { canEnroll } from "@/lib/notifications/outbox/server";
 import { canEnrollDiscord } from "@/lib/notifications/discord/server";
 import { canEnrollPush } from "@/lib/notifications/push/server";
 import { canEnrollWaitlist } from "@/lib/waitlist/server";
+import { listingsReady } from "@/lib/listings/server";
 
 export async function updateRollout(input: unknown) {
   const session = await requireAdmin();
@@ -19,6 +20,8 @@ export async function updateRollout(input: unknown) {
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const v = parsed.data;
   const db = getDb();
+  if (v.capability === "listings" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
+    && (!process.env.CRON_SECRET?.trim() || !await listingsReady())) return { ok: false, error: "listing_store" } as const;
   if (v.capability === "waitlist" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
     && !await canEnrollWaitlist(v.kind === "cohort" ? v.creatorPageId : undefined)) return { ok: false, error: "waitlist_store" } as const;
   if (v.capability === "web_push" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
@@ -47,6 +50,9 @@ export async function updateRollout(input: unknown) {
   if (v.capability === "notification_outbox" || v.capability === "discord" || v.capability === "web_push" || v.capability === "waitlist") {
     revalidatePath("/settings");
     revalidatePath("/admin/notifications");
+  } else if (v.capability === "listings") {
+    revalidatePath("/listings");
+    revalidatePath("/(public)/[handle]", "layout");
   } else if (v.capability === "themes" || v.capability === "hide_badge") {
     revalidatePath("/settings");
     revalidatePath("/(public)/[handle]", v.capability === "themes" ? "layout" : "page");

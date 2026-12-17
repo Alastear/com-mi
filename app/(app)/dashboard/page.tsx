@@ -176,7 +176,7 @@ export default async function DashboardPage() {
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 truncate text-sm font-medium">{o.service?.title ?? "—"}</p>
+                          <p className="mt-0.5 truncate text-sm font-medium">{o.items[0]?.label ?? o.service?.title ?? "—"}</p>
                           <p className="truncate text-xs text-muted-foreground">
                             {o.client?.name ?? "—"} · {formatRelative(o.createdAt, locale)}
                           </p>
@@ -272,7 +272,7 @@ export default async function DashboardPage() {
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
                       <span className="min-w-0">
                         <span className="block truncate text-sm group-hover:underline">
-                          {o.service?.title ?? o.code}
+                          {o.items[0]?.label ?? o.service?.title ?? o.code}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {o.client?.name ?? "—"} · {t.orderStatus[o.status as OrderStatus]}

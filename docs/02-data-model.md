@@ -269,10 +269,10 @@ Index: `(creatorPageId, status, createdAt)`, `(clientUserId, createdAt)`, `code`
 
 | สถานะ | ใครทำให้เกิด | อนุญาตให้ไปต่อที่ |
 |---|---|---|
-| `requested` | ลูกค้าส่งคำขอ | `reviewing` `declined` `expired` |
+| `requested` | ลูกค้าส่งคำขอ | `reviewing` `accepted` `declined` `cancelled` `expired` |
 | `reviewing` | ครีเอเตอร์เปิดอ่าน | `quoted` `declined` |
 | `quoted` | ครีเอเตอร์ส่งใบเสนอราคา | `accepted` `declined` `expired` |
-| `accepted` | ลูกค้ายอมรับ + ชำระ (หรือมัดจำ) | `in_progress` `cancelled` |
+| `accepted` | รับงานหรือตกลงราคาแล้ว อาจยังไม่ได้ชำระ | `in_progress` เมื่อผ่านด่านมัดจำ, `cancelled`, `expired` เฉพาะการจองราคาคงที่ที่หมดเวลา |
 | `in_progress` | ครีเอเตอร์เริ่มงาน | `in_review` `cancelled` |
 | `in_review` | ครีเอเตอร์ส่ง WIP ให้ดู | `revision_requested` `delivered` `in_progress` (ครีเอเตอร์ถอยกลับเอง ไม่นับสิทธิ์แก้) |
 | `revision_requested` | ลูกค้าขอแก้ | `in_progress` |
@@ -291,8 +291,19 @@ export function assertTransition(from: Status, to: Status, actor: Actor) { ... }
 
 ## 6. Adopts / YCH
 
-### `listing`
-| id | creatorPageId | kind (`adopt`\|`ych`\|`base`\|`preset`) | title | description | mediaIds text[] | **saleType** (`fixed`\|`auction`) | priceCents nullable | slots int default 1 | slotsSold int | status (`draft`\|`live`\|`sold`\|`ended`) | isMature |
+### [รายการราคาคงที่](../lib/db/schema/listing.ts) — 0037
+
+| ตาราง | ข้อมูลและข้อบังคับ |
+|---|---|
+| `listing` | ร้าน ประเภท `adopt` (1 ช่อง) หรือ `ych` (1–20 ช่อง) สถานะ `draft` / `published` / `paused` / `archived` และเลขรุ่นล่าสุด สถานะ `sold` คำนวณจากช่องที่มี `sold_at` ครบ ไม่ใช้ตัวนับแยก |
+| `listing_version` | เพิ่มรุ่นใหม่ต่อ `(listing_id, revision)` เก็บชื่อ รายละเอียด ภาพตัวอย่างสาธารณะ สิทธิ์ ราคาเป็นหน่วยย่อย สกุลเงินและจำนวนวันส่งงาน เก็บไฟล์ของรุ่นที่ใช้ปัจจุบันและทุกรุ่นที่ผูกสัญญา |
+| `listing_reservation` | หนึ่งแถวต่อ `order_id` อ้างถึงรุ่นโดยตรง มีผู้ซื้อ ช่อง `reserved_at`, `expires_at`, `released_at`, `sold_at` คีย์ `(client_user_id, request_id)` กันกดซ้ำแม้คืนช่องแล้ว ช่องและผู้ซื้อที่ยังไม่คืนต้องไม่ซ้ำในรายการเดียวกันข้ามทุกรุ่น |
+
+[ตอนจอง](../lib/listings/sql.ts) ล็อกร้านก่อนตรวจสิทธิ์ โควตา รุ่น และแฮชเงื่อนไขร้าน สร้างออเดอร์ `accepted` ด้วย `service_id=null`, `deposit_cents=total_cents`, `order_item` เก็บราคากับชื่อและ `source_id` ของรายการ `tos_snapshot` เก็บเงื่อนไขร้านตามด้วยสิทธิ์ใช้งาน ใช้ `payment_record` และนาฬิกาส่งงานเดิม ให้เวลาแจ้งโอน 24 ชั่วโมง
+
+[Trigger](../lib/db/migrations/0037_fixed_listings.sql) ป้องกันแก้สัญญา ปฏิเสธเงินใหม่ที่เลยกำหนดโดยยังไม่มียอด และบันทึกการขายหรือคืนช่องพร้อมการเปลี่ยนออเดอร์ หลังล็อกออเดอร์ต้องตรวจยอดและรายการรอตรวจในคำสั่งถัดไปก่อนหมดอายุ ดู[กรณีเงินค้าง](ROLLOUT-IMPLEMENTATION.md#lst)
+
+### แบบร่างสำหรับการประมูล (ยังไม่อยู่ใน 0037)
 
 ### `auction`
 | id | listingId unique | startPriceCents | minIncrementCents | autobuyPriceCents nullable | startsAt | **endsAt** | antiSnipeSeconds default 300 | currentBidCents | currentBidderId | bidCount | status (`scheduled`\|`open`\|`closed`\|`cancelled`) |

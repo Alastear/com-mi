@@ -18,10 +18,10 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const q = (params.q ?? "").slice(0, 100);
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.page ?? "1") || 1));
-  const kinds = ["avatar", "banner", "portfolio", "service_cover", "wip", "final"];
+  const kinds = ["avatar", "banner", "portfolio", "service_cover", "listing", "wip", "final"];
   const kindLabels: Record<string, string> = th
-    ? { avatar: "รูปโปรไฟล์", banner: "แบนเนอร์", portfolio: "ผลงานหน้าร้าน", service_cover: "ปกเมนู", wip: "ตัวอย่างงาน", final: "ไฟล์ส่งมอบ" }
-    : { avatar: "Profile photo", banner: "Banner", portfolio: "Portfolio", service_cover: "Service cover", wip: "Work preview", final: "Delivery" };
+    ? { avatar: "รูปโปรไฟล์", banner: "แบนเนอร์", portfolio: "ผลงานหน้าร้าน", service_cover: "ปกเมนู", listing: "ปก Adopts / YCH", wip: "ตัวอย่างงาน", final: "ไฟล์ส่งมอบ" }
+    : { avatar: "Profile photo", banner: "Banner", portfolio: "Portfolio", service_cover: "Service cover", listing: "Listing cover", wip: "Work preview", final: "Delivery" };
   const kind = kinds.includes(params.kind ?? "") ? params.kind : undefined;
   const db = getDb();
   const where = and(eq(schema.media.ownerUserId, user.id), q ? ilike(schema.media.filename, `%${q.replace(/[\\%_]/g, "\\$&")}%`) : undefined, kind ? eq(schema.media.kind, kind) : undefined);
@@ -52,7 +52,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
     <p className="text-sm text-muted-foreground">{totals[0]?.n ?? 0} {th ? "ไฟล์" : "files"}</p>
     <ul className="space-y-2">{files.map(f => <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-4"><div className="min-w-0 flex-1"><p className="truncate font-medium">{f.filename || kindLabels[f.kind] || (th ? "ไฟล์" : "File")}</p><p className="text-xs text-muted-foreground">{formatBytes(f.bytes)} · {kindLabels[f.kind] ?? (th ? "ไฟล์แนบ" : "Attachment")} · {f.createdAt.toLocaleDateString(th ? "th-TH" : "en-US", { timeZone: "Asia/Bangkok" })}</p></div>
       <Badge variant="secondary">{f.status === "linked" ? (th ? "กำลังใช้งาน" : "Linked") : (th ? "ยังไม่ผูกกับรายการ" : "Unlinked")}</Badge>
-      <Button asChild size="sm" variant="outline"><Link href={dynamicHref(f.orderId && byOrder.has(f.orderId) ? `/orders/${byOrder.get(f.orderId)}` : f.kind === "portfolio" ? "/portfolio" : f.kind === "service_cover" ? "/services" : "/shop")}>{th ? "จัดการรายการ" : "Manage"}</Link></Button>
+      <Button asChild size="sm" variant="outline"><Link href={dynamicHref(f.orderId && byOrder.has(f.orderId) ? `/orders/${byOrder.get(f.orderId)}` : f.kind === "portfolio" ? "/portfolio" : f.kind === "service_cover" ? "/services" : f.kind === "listing" ? "/listings" : "/shop")}>{th ? "จัดการรายการ" : "Manage"}</Link></Button>
     </li>)}</ul>
     {!files.length ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{th ? "ไม่พบไฟล์" : "No files found"}</p> : null}
     <div className="flex items-center justify-between">{page <= 1 ? <Button variant="outline" disabled>{th ? "ก่อนหน้า" : "Previous"}</Button> : <Button asChild variant="outline"><Link href={href(page - 1)}>{th ? "ก่อนหน้า" : "Previous"}</Link></Button>}<span>{page} / {pages}</span>{page >= pages ? <Button variant="outline" disabled>{th ? "ถัดไป" : "Next"}</Button> : <Button asChild variant="outline"><Link href={href(page + 1)}>{th ? "ถัดไป" : "Next"}</Link></Button>}</div>

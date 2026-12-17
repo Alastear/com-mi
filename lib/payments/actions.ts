@@ -4,6 +4,7 @@ import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
+import { hasPgCode } from "@/lib/db/pg-error";
 import { newId } from "@/lib/db/id";
 import { getSession } from "@/lib/auth-guard";
 import { canPay, PAYABLE_STATUSES } from "@/lib/orders/release";
@@ -414,7 +415,13 @@ export async function recordPayment(input: z.input<typeof RecordSchema>): Promis
     recomputePaid(order.id, now),
     // ครีเอเตอร์บันทึกเอง = นับทันที ยอดอาจเพิ่งถึงมัดจำตรงนี้ (ลูกค้าแจ้งเฉย ๆ ยังไม่นับ guard จึงไม่ติด)
     insertDepositMetEvent(order.id, now),
-  ]);
+  ]).catch((error: unknown) => {
+    // The listing deadline can pass while waiting for the payment lock.
+    if (hasPgCode(error, "PLS01")) return [null, null] as const;
+    throw error;
+  });
+
+  if (inserted === null) return { ok: false, error: "order_closed" };
 
   if (affected(inserted) === 0) {
     // แพ้การแข่งกับอีก request — ดูของจริงอีกรอบแล้วตอบให้ตรงเรื่อง

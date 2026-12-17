@@ -33,6 +33,10 @@ describe("event เรื่องเงินบน timeline", () => {
     assert.equal(/\{\w+\}/.test(text), false);
   });
 
+  it("รายงานเงินใช้สกุลที่ตกลงในออเดอร์", () => {
+    assert.equal(eventText(en, "payment_reported", { amount: 8500 }, "en", "USD"), "Reported paying $85");
+  });
+
   it("event ที่ไม่รู้จักยังคืน null เหมือนเดิม", () => {
     assert.equal(eventText(th, "payment_unknown", {}, "th"), null);
   });

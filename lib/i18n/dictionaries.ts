@@ -5,6 +5,7 @@ import { outboxEn, outboxTh } from "./outbox";
 import { discordEn, discordTh } from "./discord";
 import { pushEn, pushTh } from "./push";
 import { waitlistEn, waitlistTh } from "./waitlist";
+import { saleEn, saleTh } from "./listings";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -925,6 +926,7 @@ const th = {
   discord: discordTh,
   push: pushTh,
   waitlist: waitlistTh,
+  sale: saleTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -1255,7 +1257,7 @@ const th = {
   },
 
   listings: {
-    desc: "เปิดประมูล adopt และ YCH พร้อมระบบต่อเวลาอัตโนมัติเมื่อมีคนบิดช่วงท้าย",
+    desc: "ลงขาย Adopts และ YCH แบบราคาคงที่ พร้อมกำหนดจำนวนช่องและสิทธิ์การใช้งาน",
     lockDesc: "ปิดประมูลแล้วผู้ชนะจะกลายเป็นออเดอร์ให้อัตโนมัติ",
     currentBid: "ราคาปัจจุบัน",
     price: "ราคา",
@@ -2236,6 +2238,7 @@ const en: Dictionary = {
   discord: discordEn,
   push: pushEn,
   waitlist: waitlistEn,
+  sale: saleEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",
@@ -2554,7 +2557,7 @@ const en: Dictionary = {
   },
 
   listings: {
-    desc: "Run adopt and YCH auctions with automatic time extension on late bids",
+    desc: "List fixed-price Adopts and YCH with a set number of slots and clear usage rights",
     lockDesc: "When an auction closes, the winner automatically becomes an order",
     currentBid: "Current bid",
     price: "Price",

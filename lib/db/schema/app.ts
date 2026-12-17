@@ -37,7 +37,7 @@ export const media = pgTable(
     url: text("url").notNull(),
     access: text("access").notNull().default("public"),
 
-    kind: text("kind").notNull(), // avatar | banner | portfolio | service_cover | reference | wip | final
+    kind: text("kind").notNull(), // see MEDIA_KINDS in lib/media/kinds.ts
     contentType: text("content_type").notNull(),
     bytes: integer("bytes").notNull().default(0),
     width: integer("width"),

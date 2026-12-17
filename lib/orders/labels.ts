@@ -162,15 +162,16 @@ export function eventText(
   eventType: string | null,
   data: Record<string, string | number> | null,
   locale: Locale = "th",
+  currency = "THB",
 ): string | null {
   const paymentEvent = PAYMENT_EVENTS.find((e) => e === eventType);
   if (paymentEvent) {
     const amount = Number(data?.amount);
     // ยอดหาย/เพี้ยน = ไม่ใส่ตัวเลขดีกว่าขึ้น "฿NaN" ในเธรดที่เป็นหลักฐานเรื่องเงิน
-    const shown = Number.isFinite(amount) ? formatMoney(amount, "THB", locale) : "";
+    const shown = Number.isFinite(amount) ? formatMoney(amount, currency, locale) : "";
     return t.orderEvent[paymentEvent].replace("{amount}", shown).trim();
   }
-  if (eventType === "order_created") return t.orderEvent.order_created;
+  if (eventType === "order_created") return data?.source === "listing" ? t.sale.booked : t.orderEvent.order_created;
   if (eventType === "work_preview_uploaded") return t.orderEvent.work_preview_uploaded;
   if (eventType === "work_preview_approved") return t.orderEvent.work_preview_approved;
   if (eventType === "quote_issued") return t.orderEvent.quote_issued;

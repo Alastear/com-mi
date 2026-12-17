@@ -35,10 +35,12 @@ export type ThreadEntry = {
  */
 export function OrderThread({
   code,
+  currency,
   entries,
   currentUserId,
 }: {
   code: string;
+  currency: string;
   entries: ThreadEntry[];
   currentUserId: string;
 }) {
@@ -92,7 +94,7 @@ export function OrderThread({
       <ol className="max-h-[28rem] space-y-4 overflow-y-auto px-5 py-4">
         {shown.map((m) => {
           if (m.isSystemEvent) {
-            const text = eventText(t, m.eventType, m.eventData, locale);
+            const text = eventText(t, m.eventType, m.eventData, locale, currency);
             // event ที่ยังไม่มีข้อความรองรับ ไม่แสดงดีกว่าโชว์ key ดิบ
             if (!text) return null;
             return (

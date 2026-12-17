@@ -33,7 +33,7 @@ export function MediaUploader({
   crop,
 }: {
   kind: PublicMediaKind;
-  onUploaded: (mediaId: string) => void | Promise<void>;
+  onUploaded: (mediaId: string, url: string) => void | Promise<void>;
   className?: string;
   label?: string;
   multiple?: boolean;
@@ -105,7 +105,7 @@ export function MediaUploader({
 
         const { id } = res;
         startTransition(() => {
-          void onUploaded(id);
+          void onUploaded(id, res.url);
         });
       }
     } catch (err) {
@@ -134,7 +134,7 @@ export function MediaUploader({
       if (!res.ok) throw new Error(res.error);
       const { id } = res;
       startTransition(() => {
-        void onUploaded(id);
+        void onUploaded(id, res.url);
       });
     } catch (err) {
       showFailure(err);

@@ -217,8 +217,9 @@ export function emailPath(facts: EmailFacts): string {
 export type RenderedEmail = { subject: string; body: string; ctaLabel: string; path: string };
 
 /** Durable new-request email: no mutable customer, service, payment or brief details. */
-export function renderRequestNotice(code: string, locale: Locale): RenderedEmail {
-  const e = getDictionary(locale).email;
+export function renderRequestNotice(code: string, locale: Locale, listing = false): RenderedEmail {
+  const { email: e, sale } = getDictionary(locale);
+  if (listing) return { subject: fill(sale.subject, { code }), body: sale.notice, ctaLabel: e.viewOrder, path: `/orders/${code}` };
   return { subject: fill(e.orderCreatedSubject, { code }), body: e.newRequestNotice, ctaLabel: e.viewOrder, path: `/orders/${code}` };
 }
 
@@ -277,7 +278,7 @@ type EmailStrings = ReturnType<typeof getDictionary>["email"];
 
 export function renderEmail(input: {
   kind: EmailKind;
-  /** ข้อมูลที่ผู้เรียก `notify()` ส่งมา — ใช้เฉพาะ `amount` ของรายการเงิน */
+  /** ใช้ยอดของรายการเงินและประเภทคำขอ ข้อมูลผู้รับมาจาก facts เสมอ */
   data: Record<string, unknown>;
   facts: EmailFacts;
   locale: Locale;
@@ -324,6 +325,7 @@ export function renderEmail(input: {
 
   switch (kind) {
     case "order_created":
+      if (input.data.source === "listing") return { ok: true, email: renderRequestNotice(o.code, locale, true) };
       return finish(e.orderCreatedSubject, [e.orderCreatedBody], vars, e.viewOrder, path);
 
     case "order_accepted":

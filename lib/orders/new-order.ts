@@ -3,9 +3,11 @@ import { getDb, schema } from "@/lib/db";
 import { isUniqueViolation, isNotNullViolation } from "@/lib/db/pg-error";
 import { newId } from "@/lib/db/id";
 import { admittedBuyerSql, lockCapacitySql } from "./capacity";
+import { admittedListingSql, reserveSql, type Checkout } from "@/lib/listings/sql";
 import { claimSql, isLostInvitation } from "@/lib/waitlist/sql";
 import { waitlistReady } from "@/lib/waitlist/server";
 import { generateOrderCode } from "./code";
+import { assertTransition } from "./state-machine";
 import { admittedShopSql, claimedAtSql, currentTotalSql, lockInviteSql, type Invitation, type MenuQuote } from "./intake-sql";
 import { insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
 import type { PriceLine } from "./pricing";
@@ -13,7 +15,8 @@ import type { OrderBrief } from "@/lib/briefs/server";
 import { insertBriefSnapshotSql } from "@/lib/briefs/sql";
 import { claimReferencesSql, lockBuyerSql } from "@/lib/references/sql";
 import { outboxMode } from "@/lib/notifications/outbox/policy";
-import { orderOutboxReady } from "@/lib/notifications/outbox/server";
+import { orderOutboxReady, wakeDelivery } from "@/lib/notifications/outbox/server";
+import { notify } from "@/lib/notifications/create";
 import { enqueueOrderSql, type Receipt } from "@/lib/notifications/outbox/sql";
 
 /**
@@ -101,13 +104,16 @@ export async function insertNewOrder(input: {
   isPublicInQueue: boolean;
   sessionId: string;
 } & (
-  | { invite: Invitation; waitlist?: never; service: Pick<MenuQuote, "id" | "deliveryDays" | "revisionsIncluded"> }
-  | { invite?: never; waitlist?: string; service: MenuQuote }
+  | { listing?: never; invite: Invitation; waitlist?: never; service: Pick<MenuQuote, "id" | "deliveryDays" | "revisionsIncluded"> }
+  | { listing?: never; invite?: never; waitlist?: string; service: MenuQuote }
+  | { listing: Checkout & { deliveryDays: number }; invite?: never; waitlist?: never; service: null;
+      isPublicInQueue: false; referenceClaim?: never; brief?: never }
 )): Promise<
   { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" | "shop_closed" | "seat_lost" | "changed" }
 > {
   const db = getDb();
-  const { page, service, quote, invite } = input;
+  const { page, service, quote, invite, listing } = input;
+  if (listing) assertTransition("requested", "accepted", "system");
   const answers = input.answers ?? [];
 
   const orderId = newId("ord");
@@ -117,23 +123,24 @@ export async function insertNewOrder(input: {
   const [withOutbox, withHolds] = await Promise.all([invite ? null : orderOutboxReady(page.id), waitlistReady()]);
   if (input.waitlist && (!withHolds || !withOutbox || !mode)) return { ok: false, error: "seat_lost" };
   const now = new Date();
-  const dueAt = new Date(now.getTime() + service.deliveryDays * 86_400_000);
+  const dueAt = new Date(now.getTime() + (listing ?? service).deliveryDays * 86_400_000);
 
   const values = {
     id: orderId,
-    creatorPageId: admittedShopSql({
+    creatorPageId: listing ? admittedListingSql({ userId: input.clientUserId, sessionId: input.sessionId },
+      listing, page.id, input.owner.id) : admittedShopSql({
       pageId: page.id, serviceId: service.id, ownerId: input.owner.id, buyerId: input.clientUserId,
       sessionId: input.sessionId, ...(invite ? { invite } : { currency: page.currency, waitlist: input.waitlist }),
     }),
     clientUserId: admittedBuyerSql(page.id, input.clientUserId, withHolds, input.waitlist),
-    serviceId: service.id,
-    status: "requested" as const,
+    serviceId: service?.id ?? null,
+    status: listing ? "accepted" : "requested",
     currency: page.currency,
     subtotalCents: quote.subtotalCents,
     addonsCents: quote.addonsCents,
-    totalCents: input.invite ? quote.totalCents : currentTotalSql(input.service, page.tos, quote.totalCents),
+    totalCents: input.invite || input.listing ? quote.totalCents : currentTotalSql(input.service, page.tos, quote.totalCents),
     depositCents: quote.depositCents ?? 0,
-    revisionsAllowed: service.revisionsIncluded,
+    revisionsAllowed: service?.revisionsIncluded ?? 0,
     // แช่ TOS ฉบับที่ลูกค้าเห็นตอนกดยอมรับ — ครีเอเตอร์แก้ทีหลังไม่ย้อนหลังมาที่ออเดอร์นี้
     tosSnapshot: page.tos,
     acceptedTosAt: invite ? claimedAtSql(invite) : now,
@@ -173,6 +180,7 @@ export async function insertNewOrder(input: {
       senderUserId: invite ? input.owner.id : input.clientUserId,
       isSystemEvent: true,
       eventType: invite ? "invite_confirmed" : "order_created",
+      eventData: listing ? { actor: "client", source: "listing" } : undefined,
       createdAt: now,
     });
 
@@ -190,10 +198,18 @@ export async function insertNewOrder(input: {
           })),
         )] : [];
       const claim = input.referenceClaim;
-      const references = claim ? [db.execute(lockBuyerSql(input.clientUserId)),
+      const references = claim && service ? [db.execute(lockBuyerSql(input.clientUserId)),
         db.execute(claimReferencesSql(orderId, service.id, claim.ids, {userId:input.clientUserId, sessionId:claim.sessionId}))] : [];
       const seat = input.waitlist && mode ? [db.execute(claimSql(orderId, input.waitlist, mode))] : [];
-      const details = [...seat, insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent] as const;
+      // Publishing a fixed offer pre-authorizes acceptance at its exact price.
+      // The full amount is due before work; the normal deposit clock starts on verification.
+      const sale = listing ? [
+        db.execute(reserveSql(orderId, input.clientUserId, listing)),
+        db.insert(schema.message).values({ id: newId("msg"), orderId, isSystemEvent: true,
+          eventType: "status_changed", eventData: { from: "requested", to: "accepted", actor: "system" },
+          createdAt: new Date(now.getTime() + 1) }),
+      ] : [];
+      const details = [...seat, insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent, ...sale] as const;
       const lock = db.execute(lockCapacitySql(page.id));
       if (withOutbox) {
         // A stale form or lost attachment later in this batch rolls back every channel too.
@@ -220,6 +236,10 @@ export async function insertNewOrder(input: {
       }
       return { ok: true, orderId, code };
     } catch (err) {
+      if (listing && (isNotNullViolation(err, "listing_reservation", "slot") ||
+        ["listing_live_slot", "listing_live_client", "listing_retry"].some(name => isUniqueViolation(err, name)))) {
+        return { ok: false, error: "seat_lost" };
+      }
       if (isLostInvitation(err)) return { ok: false, error: "seat_lost" };
       if (isNotNullViolation(err, "order", "total_cents")) return { ok: false, error: "changed" };
       if (isNotNullViolation(err, "order", "client_user_id")) return { ok: false, error: "creator_full" };
@@ -230,4 +250,18 @@ export async function insertNewOrder(input: {
   }
 
   return { ok: false, error: "invalid" };
+}
+
+/** Only called for a newly committed order. Retries must return the original code directly. */
+export async function notifyNewOrder(created: { orderId: string; code: string; notice?: Receipt },
+  owner: string, buyer: string, title: string, source?: "listing") {
+  if (created.notice?.managed) {
+    if (created.notice.queued) wakeDelivery(created.notice.queued);
+    if (created.notice.discord) wakeDelivery(created.notice.discord);
+    for (const id of created.notice.push ?? []) wakeDelivery(id);
+  } else {
+    await notify({ userId: owner, actorUserId: buyer, type: "order_created",
+      data: { code: created.code, service: title, ...(source && { source }) }, url: `/orders/${created.code}`,
+      entityType: "order", entityId: created.orderId });
+  }
 }

@@ -57,7 +57,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
  * ส่งมาแค่ `{code, service}` — ไม่มีอะไรฟ้องเลยจนกว่าจะมีคนเปิดอีเมลอ่าน
  */
 export type NotificationData = {
-  order_created: { code: string; service: string };
+  order_created: { code: string; service: string; source?: "listing" };
   order_status_changed: { code: string; from: OrderStatus; to: OrderStatus };
   order_message: { code: string; preview: string };
   /** `amount` = ยอดของรายการเงินรายการนี้ (สตางค์) ไม่ใช่ยอดรวมของออเดอร์ */

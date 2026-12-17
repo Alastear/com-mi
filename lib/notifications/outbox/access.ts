@@ -1,9 +1,17 @@
 import { sql } from "drizzle-orm";
 import { can, effectivePlan } from "@/lib/billing/plans";
 import { CAPABILITIES } from "@/lib/capabilities/registry";
+import { HOLD_HOURS } from "@/lib/listings/rules";
 import type { Mode } from "./policy";
 
 export type Viewer = { userId: string; sessionId: string };
+
+// Fixed-price bookings start accepted. Identify them by the frozen base item
+// so older databases never need the optional listing tables. Do not revive a
+// delayed notice for an ordinary commission the artist already accepted.
+export const newOrderWindow = sql`(o.status='requested' or (o.status='accepted' and o.service_id is null
+  and d.created_at > statement_timestamp()-make_interval(hours=>${HOLD_HOURS})
+  and exists(select 1 from order_item i where i.order_id=o.id and i.kind='base' and left(i.source_id,4)='lst_')))`;
 export function live(v: Viewer, admin = false) {
   return sql`exists(select 1 from session ss join "user" a on a.id=ss.user_id
     where ss.id=${v.sessionId} and a.id=${v.userId} and ss.expires_at > statement_timestamp() and a.suspended_at is null

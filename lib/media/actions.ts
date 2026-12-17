@@ -9,6 +9,7 @@ import { requireCreator } from "@/lib/auth-guard";
 import { parseEmbed, serializeEmbed } from "@/lib/media/embed";
 import { isPublicKind } from "@/lib/media/kinds";
 import { orphanUnreferenced } from "@/lib/media/references";
+import { coverAccessSql } from "@/lib/listings/sql";
 import { revalidatePublicShop } from "@/lib/shop/revalidate";
 import { deleteObjects, headObject, publicUrl } from "@/lib/storage/r2";
 import {
@@ -35,7 +36,7 @@ const RegisterSchema = z.object({
 export type RegisterMediaInput = z.infer<typeof RegisterSchema>;
 
 export type RegisterMediaResult =
-  | { ok: true; id: string }
+  | { ok: true; id: string; url: string }
   | { ok: false; error: "storage_quota_exceeded" };
 
 /**
@@ -64,11 +65,14 @@ export type RegisterMediaResult =
  * จะเพิ่มการลองซ้ำ ต้องแก้ (1) กับ (2) ก่อน — ดูแบบของ `registerDeliveryFile`
  */
 export async function registerMedia(input: RegisterMediaInput): Promise<RegisterMediaResult> {
-  const { user } = await requireCreator();
+  const { user, session } = await requireCreator();
   const v = RegisterSchema.parse(input);
 
   const file = await claimIntent(v.intentId, user.id, "public");
   if (!file || !isPublicKind(file.kind)) throw new Error("not_found");
+  if (file.kind === "listing" && (v.posterIntentId || v.durationSeconds || file.contentType !== "image/webp")) {
+    throw new Error("not_found");
+  }
 
   // ภาพปกของวิดีโอ — ต้องเป็นรูปของพอร์ตโฟลิโอที่คนเดียวกันเพิ่งขอไว้เท่านั้น
   const poster = v.posterIntentId ? await claimIntent(v.posterIntentId, user.id, "public") : null;
@@ -80,7 +84,9 @@ export async function registerMedia(input: RegisterMediaInput): Promise<Register
     headObject("public", file.key),
     poster ? headObject("public", poster.key) : null,
   ]);
-  if (!meta || meta.bytes !== file.bytes) throw new Error("not_uploaded");
+  if (!meta || meta.bytes !== file.bytes || (file.kind === "listing" && meta.contentType !== file.contentType)) {
+    throw new Error("not_uploaded");
+  }
   if (poster && (!posterMeta || posterMeta.bytes !== poster.bytes)) throw new Error("not_uploaded");
 
   /**
@@ -101,6 +107,7 @@ export async function registerMedia(input: RegisterMediaInput): Promise<Register
              ${v.width}::int, ${v.height}::int, ${v.thumbhash}::text, ${posterUrl}::text,
              ${poster?.key ?? null}::text, ${v.durationSeconds ?? null}::int, 'orphan'::text
       where ${withinQuotaSql(user.id, file.bytes, planLimits(user.plan).storage_bytes)}
+        ${file.kind === "listing" ? sql`and ${coverAccessSql({ userId: user.id, sessionId: session.id })}` : sql``}
       returning id
     `),
   ]);
@@ -111,18 +118,20 @@ export async function registerMedia(input: RegisterMediaInput): Promise<Register
     await deleteObjects("public", poster ? [file.key, poster.key] : [file.key]).catch(() => {});
     return { ok: false, error: "storage_quota_exceeded" };
   }
-  return { ok: true, id };
+  return { ok: true, id, url: publicUrl(file.key) };
 }
 
 /** ผูกรูปเป็นแบนเนอร์หรืออวาตาร์ของหน้าร้าน */
 export async function setShopImage(mediaId: string, slot: "banner" | "avatar") {
   const { user } = await requireCreator();
   const db = getDb();
+  if (slot !== "avatar" && slot !== "banner") throw new Error("not_found");
 
   // ต้องเป็นไฟล์ของตัวเองเท่านั้น — กันการยัด mediaId ของคนอื่น
   const owned = await db.query.media.findFirst({
     columns: { id: true },
-    where: and(eq(schema.media.id, mediaId), eq(schema.media.ownerUserId, user.id)),
+    where: and(eq(schema.media.id, mediaId), eq(schema.media.ownerUserId, user.id),
+      eq(schema.media.access, "public"), eq(schema.media.kind, slot), isNull(schema.media.orderId)),
   });
   if (!owned) throw new Error("not_found");
 
@@ -197,7 +206,8 @@ export async function addPortfolioItem(mediaId: string, title = "") {
   const [owned, page] = await Promise.all([
     db.query.media.findFirst({
       columns: { id: true },
-      where: and(eq(schema.media.id, mediaId), eq(schema.media.ownerUserId, user.id)),
+      where: and(eq(schema.media.id, mediaId), eq(schema.media.ownerUserId, user.id),
+        eq(schema.media.access, "public"), eq(schema.media.kind, "portfolio"), isNull(schema.media.orderId)),
     }),
     db.query.creatorPage.findFirst({
       columns: { id: true },

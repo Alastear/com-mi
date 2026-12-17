@@ -63,7 +63,7 @@ export default async function MyRequestsPage() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
-                      {o.service?.title ?? o.code}
+                      {o.items[0]?.label ?? o.service?.title ?? o.code}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {t.myRequests.from} {o.page.displayName}

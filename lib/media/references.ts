@@ -78,6 +78,9 @@ export function orphanUnreferenced(ownerUserId: string) {
      where m.owner_user_id = ${ownerUserId}
        and m.status = 'linked'
        and m.access = 'public'
+       -- Optional listing tables: these covers are reconciled under this same
+       -- storage lock by syncCoversSql, including contract previews.
+       and m.kind <> 'listing'
        and not ${mediaReferencedSql(sql`m.id`)}
     returning m.id
   `);

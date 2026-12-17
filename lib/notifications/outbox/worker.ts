@@ -31,7 +31,7 @@ async function deliverMail(worker: Worker, job: Lease): Promise<Outcome | null> 
   if (worker.mode === "sandbox") return { status: "simulated" };
   if (isUndeliverableAddress(target.email)) return { status: "suppressed", code: "invalid_recipient" };
   const mail = { id: job.id, attempt: job.attempts, email: target.email, locale: target.locale };
-  return worker.send("code" in target ? { ...mail, code: target.code! } :
+  return worker.send("code" in target ? { ...mail, code: target.code!, ...(target.listing && { listing: true }) } :
     { ...mail, kind: target.kind, entry: target.entry, expires: target.expires });
 }
 

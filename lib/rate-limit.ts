@@ -74,6 +74,7 @@ export const LIMITS = {
   waitlistJoin: { limit: 10, windowSeconds: 3600 },
   waitlistConfirm: { limit: 5, windowSeconds: 600 },
   waitlistRound: { limit: 20, windowSeconds: 3600 },
+  listing: { limit: 60, windowSeconds: 3600 },
   /**
    * ออกใบเสนอราคา: 20 ครั้งต่อชั่วโมง
    *

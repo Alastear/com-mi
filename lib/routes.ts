@@ -20,6 +20,8 @@ export const shopHref = (handle: string) => dynamicHref(`/@${handle}`);
 
 export const serviceHref = (handle: string, slug: string) =>
   dynamicHref(`/@${handle}/s/${slug}`);
+export const listingHref = (handle: string, id: string) =>
+  dynamicHref(`/@${handle}/l/${id}`);
 
 /** ออเดอร์เดียวกันมีสองที่อยู่: ครีเอเตอร์ดูที่ /orders/<code> · ลูกค้าดูที่ /my/requests/<code> */
 export const orderHref = (code: string) => dynamicHref(`/orders/${code}`);

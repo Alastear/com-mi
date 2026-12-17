@@ -14,11 +14,13 @@ import { admittedShopSql, claimedAtSql, lockInviteSql } from "../lib/orders/inta
 import { admittedBuyerSql, lockCapacitySql } from "../lib/orders/capacity";
 import { claimSql, claimedOrderSql, expireSql, isLostInvitation, issueSql, joinSql, openSql } from "../lib/waitlist/sql";
 import { isNotNullViolation } from "../lib/db/pg-error";
+import { admittedListingSql, expireSql as expireListing, publicSql, reserveSql, saveSql, type PublicOffer } from "../lib/listings/sql";
+import type { Offer } from "../lib/listings/rules";
 
 // Run only against the disposable pg_virtualenv cluster, never DATABASE_URL.
 const host = process.env.PGHOST ?? "";
 assert.ok(host.startsWith("/") || ["localhost", "127.0.0.1", "::1"].includes(host));
-const pg = postgres({ max: 12, connection: { statement_timeout: 15_000 } });
+const pg = postgres({ max: 24, connection: { statement_timeout: 15_000 } });
 const db = drizzle(pg);
 try {
   const [cluster] = await pg`select current_setting('cluster_name') as name, to_regclass('public."user"') as users`;
@@ -215,6 +217,64 @@ try {
   assert.equal((await pg`select id from domain_event where order_id like 'claim-%'`).length, 1);
   assert.equal((await pg`select id from "order" where status='requested'`).length, 5);
   console.log("Passed: ten parallel direct orders, joins, openings, refills and claims share the last Free slot, with one receipt each.");
+
+  await pg`update creator_page set status='open',bank_account_number='test' where id='p'`;
+  await pg`insert into capability_rollout(capability,status) values('listings','beta')`;
+  await pg`insert into capability_cohort(capability,creator_page_id,cohort) values('listings','p','beta')`;
+  await pg`insert into media(id,owner_user_id,kind,content_type,pathname,url) values('cover','a','listing','image/webp','test','/cover')`;
+  await pg`insert into "user"(id,name,email) select 'fan-'||n,'Fan','fan'||n||'@example.invalid' from generate_series(1,20) n`;
+  await pg`insert into session(id,user_id,token,expires_at) select 's-'||id,id,id,now()+interval '1 hour' from "user" where id like 'fan-%'`;
+  const fixed: Offer = { id: "adopt", kind: "adopt", slots: 1, revision: 0, status: "published",
+    title: "Adopt", description: "One", rights: "Personal", cover: "cover", currency: "THB", days: 3, price: 500 };
+  const publish = (offer: Offer) => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
+    return tx.execute(saveSql(owner, "p", offer, false));
+  });
+  await publish(fixed);
+  await publish({ ...fixed, id: "ych", kind: "ych", slots: 3 });
+  const publishes = await Promise.all(Array.from({ length: 20 }, (_, n) => publish({ ...fixed, id: `extra-${n}` })));
+  assert.equal(publishes.flat().length, 1);
+  const buy = (offer: PublicOffer, n: number) => db.transaction(async tx => {
+    const userId = `fan-${n}`, id = `sale-${offer.id}-${n}`;
+    const x = { ...offer, request: id };
+    await tx.execute(lockCapacitySql("p"));
+    const shop = admittedListingSql({ userId, sessionId: `s-${userId}` }, x, "p", "a");
+    await tx.execute(sql`insert into "order"(id,code,creator_page_id,client_user_id,status,total_cents,deposit_cents)
+      values(${id},${id},${shop},${admittedBuyerSql("p", userId, true, undefined, false)},'accepted',50000,50000)`);
+    await tx.execute(enqueueOrderSql(id, "sandbox"));
+    await tx.execute(reserveSql(id, userId, x));
+  });
+  const [adopt] = await db.execute<PublicOffer>(publicSql({ id: "adopt" }));
+  await assert.rejects(buy(adopt, 1), e => isNotNullViolation(e, "order", "client_user_id"));
+  await pg`update "order" set status='completed' where status='requested'`;
+  for (const id of ["adopt", "ych"]) {
+    const [offer] = await db.execute<PublicOffer>(publicSql({ id }));
+    const attempts = await Promise.allSettled(Array.from({ length: 20 }, (_, n) => buy(offer, n + 1)));
+    assert.equal(attempts.filter(a => a.status === "fulfilled").length, offer.slots);
+    for (const a of attempts) if (a.status === "rejected") assert.ok(isNotNullViolation(a.reason, "listing_reservation", "slot"));
+  }
+  assert.equal((await pg`select id from "order" where id like 'sale-%'`).length, 4);
+  assert.equal((await pg`select id from domain_event where order_id like 'sale-%'`).length, 4);
+  // Race a previously selected expiry against a transaction that hasn't yet
+  // committed its payment report. A fresh post-lock snapshot must see the report.
+  const [{ order_id: held }] = await pg`select order_id from listing_reservation where listing_id='adopt'`;
+  const expire = () => db.transaction(async tx => {
+    await tx.execute(sql`select id from "order" where id=${held} for update`);
+    return tx.execute(expireListing(held));
+  });
+  let sweep: ReturnType<typeof expire> | undefined;
+  await pg.begin(async tx => {
+    await tx`select id from "order" where id=${held} for update`;
+    await tx`insert into payment_record(id,order_id,amount_cents) values('report',${held},50000)`;
+    await tx`update listing_reservation set reserved_at=now()-interval '25 hours',expires_at=now() where order_id=${held}`;
+    sweep = expire();
+  });
+  assert.equal((await sweep)?.length, 0);
+  assert.equal((await pg`update "order" set status='cancelled' where id=${held} returning id`).length, 0);
+  await pg`update payment_record set rejected_at=now() where id='report'`;
+  assert.equal((await together(expire)).flat().length, 2); // one bell per party
+  assert.equal((await pg`select id from message where order_id=${held} and event_type='status_changed'`).length, 1);
+  console.log("Passed: 20 concurrent publications, 20 Adopt buyers and 20 YCH buyers; pending money blocks expiry and cancellation.");
 } finally {
   await pg.end();
 }

@@ -6,7 +6,7 @@
  */
 
 /** ไฟล์ที่คนทั่วไปเปิดดูซ้ำเยอะ — อยู่ store สาธารณะ ติด CDN cache ได้ */
-export const PUBLIC_MEDIA_KINDS = ["avatar", "banner", "portfolio", "service_cover"] as const;
+export const PUBLIC_MEDIA_KINDS = ["avatar", "banner", "portfolio", "service_cover", "listing"] as const;
 
 /**
  * ไฟล์ที่ต้องกันคนอื่น — อยู่ store ส่วนตัว อ่านได้ผ่าน signed URL เท่านั้น

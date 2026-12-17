@@ -19,6 +19,8 @@ import { toThreadEntries } from "@/lib/orders/thread";
 import { toPaymentRows } from "@/lib/payments/rows";
 import { payoutChannels } from "@/lib/payments/money";
 import { PaymentPanel } from "@/components/app/payment-panel";
+import { ListingContract } from "@/components/listing-contract";
+import { orderContract } from "@/lib/listings/server";
 import { DeliveryPanel } from "@/components/app/delivery-panel";
 import { QuoteBuilder } from "@/components/app/quote-builder";
 import { CreatorReviewCard } from "@/components/app/order-review";
@@ -55,17 +57,21 @@ export default async function OrderPage({ params }: Props) {
 
   const locale = await getLocale();
   const t = getDictionary(locale);
+  const [delivery, contract] = await Promise.all([
+    readDelivery(order.id, order.deliveries), orderContract(order, user.id),
+  ]);
   const {
     open: openRound,
     released: releasedRound,
     releasedFiles,
     pendingFiles,
-  } = await readDelivery(order.id, order.deliveries);
+  } = delivery;
   const remaining = order.totalCents - order.amountPaidCents;
   const payout = payoutChannels(order.currency, order.page);
-  const status = order.status as OrderStatus;
+  const status = contract?.elapsed ? "expired" : order.status as OrderStatus;
   const mode = paymentMode(status);
-  const closed = closedText(t, status, completionOf(order.messages));
+  const closed = contract && status === "expired" ? { title: t.sale.expired, body: t.sale.expiredBody }
+    : closedText(t, status, completionOf(order.messages));
   const payments = toPaymentRows(order.payments);
 
   /**
@@ -78,7 +84,7 @@ export default async function OrderPage({ params }: Props) {
    * ตัวเดียวกับบอร์ดและหน้าลูกค้า — งานที่ส่งแล้ว/จบแล้วไม่ขึ้น และรอมัดจำอยู่ไม่นับว่าเลย
    * ⚠️ `quoted` ใช้มัดจำของใบที่เปิดอยู่ (`withOpenQuoteDeposit`) — ต้องคิดหลังโหลดใบแล้ว
    */
-  const due = dueLabel(t, withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents));
+  const due = contract && !order.depositMetAt ? null : dueLabel(t, withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents));
   // รีวิวมีได้เฉพาะงานที่ `completed` — สถานะอื่นไม่ต้องเสีย query
   const reviewRow = status === "completed" ? await getReviewForOrder(order.id) : null;
 
@@ -94,7 +100,7 @@ export default async function OrderPage({ params }: Props) {
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="tabular font-mono text-lg font-semibold">#{order.code}</h1>
-        <OrderStatusPill status={order.status as OrderStatus} />
+        <OrderStatusPill status={status} />
         {due ? (
           <span
             className={
@@ -116,6 +122,7 @@ export default async function OrderPage({ params }: Props) {
       */}
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <div className="space-y-6">
+          {contract && <ListingContract value={contract} locale={locale} creator />}
           {/* รีวิวอยู่บนสุด — งานจบแล้ว สิ่งเดียวที่ร้านยังทำได้กับออเดอร์นี้คือตอบรีวิว (ครั้งเดียว) */}
           {reviewRow ? (
             <CreatorReviewCard code={order.code} review={toOrderReviewView(reviewRow, locale)} />
@@ -124,6 +131,7 @@ export default async function OrderPage({ params }: Props) {
           <WorkPreviewPanel code={order.code} viewer="creator" status={order.status as OrderStatus} />
           <OrderThread
             code={order.code}
+            currency={order.currency}
             entries={toThreadEntries(order.messages)}
             currentUserId={user.id}
           />
@@ -207,7 +215,7 @@ export default async function OrderPage({ params }: Props) {
             <ul className="space-y-1.5 text-sm">
               {order.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">
+                  <span className="min-w-0 text-muted-foreground wrap-anywhere">
                     {i.quantity > 1 ? `${i.label} × ${i.quantity}` : i.label}
                   </span>
                   <span className="tabular shrink-0">
@@ -296,9 +304,10 @@ export default async function OrderPage({ params }: Props) {
               ) : null}
             </Card>
           ) : (
-          <Card className="gap-3 p-5">
+          <Card id="payment" className="scroll-mt-24 gap-3 p-5">
             <p className="text-sm font-medium">{t.payment.title}</p>
             <PaymentPanel
+              listing={!!contract}
               finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
               code={order.code}
               viewer="creator"
@@ -337,8 +346,9 @@ export default async function OrderPage({ params }: Props) {
       </div>
 
       {/* แถบปฏิบัติการอยู่ล่างสุดและติดหน้าจอ — เป็นสิ่งที่ครีเอเตอร์มาหาบนหน้านี้ */}
-      <Card className="sticky bottom-4 mt-6 p-4 shadow-lg">
+      <Card className="sticky bottom-4 mt-6 p-4 shadow-lg empty:hidden">
         <OrderActions
+          listing={contract ? { pending: contract.pending, paid: canRelease(order) } : undefined}
           code={order.code}
           status={status}
           version={orderVersion(order.updatedAt)}

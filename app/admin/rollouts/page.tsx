@@ -19,7 +19,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
   const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export",
     themes: t.settings.themeTitle, hide_badge: t.compare.rows.badge, custom_brief: t.forms.title,
     reference_uploads: t.references.title, notification_outbox: t.outbox.name, discord: t.discord.title, web_push: t.push.title,
-    waitlist: t.waitlist.title };
+    waitlist: t.waitlist.title, listings: t.sale.heading };
   const shopFilter = typeof search === "string" ? search.trim().slice(0, 150) : "";
   const [release] = await db.select().from(schema.capabilityRollout).where(eq(schema.capabilityRollout.capability, capability)).limit(1);
   const members = await db.select({ shopId: schema.capabilityCohort.creatorPageId, cohort: schema.capabilityCohort.cohort, version: schema.capabilityCohort.version })
@@ -30,6 +30,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
     <nav aria-label={th ? "เลือกฟีเจอร์" : "Select feature"} className="flex flex-wrap gap-2">{PILOT_CAPABILITIES.map(id =>
       <Link key={id} href={dynamicHref(`/admin/rollouts?capability=${id}`)} aria-current={id === capability ? "page" : undefined} className="rounded-md border px-3 py-2 aria-[current=page]:bg-accent">{names[id]}</Link>)}</nav>
     <h1 className="text-xl font-semibold">{th ? `กลุ่มทดลอง: ${names[capability]}` : `${names[capability]} rollout`}</h1>
+    {capability === "listings" && <p className="text-sm">{t.sale.pilot}</p>}
     {capability === "notification_outbox" && <p className="text-sm">{t.outbox.pilotHint}{" "}
       <Link className="underline" href="/admin/notifications">{t.outbox.adminTitle}</Link></p>}
     {(capability === "discord" || capability === "web_push" || capability === "waitlist") && <p className="text-sm">

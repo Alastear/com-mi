@@ -7,9 +7,7 @@ import { getSession } from "@/lib/auth-guard";
 import { ACTIVE_STATUSES } from "@/lib/types";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { depositFor, quoteOrder } from "./pricing";
-import { assertCanAcceptNewOrder, insertNewOrder } from "./new-order";
-import { notify } from "@/lib/notifications/create";
-import { wakeDelivery } from "@/lib/notifications/outbox/server";
+import { assertCanAcceptNewOrder, insertNewOrder, notifyNewOrder } from "./new-order";
 import { checkSubmission, LEGACY_VERSION, WireAnswers, type FieldIssue, type PublicBrief } from "@/lib/briefs/form";
 import { readOrderBrief } from "@/lib/briefs/server";
 import { isStaleBriefSnapshot } from "@/lib/briefs/sql";
@@ -219,22 +217,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     return created;
   }
 
-  // The transaction chooses the only sender. A muted or paused channel is still managed.
-  if (created.notice?.managed) {
-    if (created.notice.queued) wakeDelivery(created.notice.queued);
-    if (created.notice.discord) wakeDelivery(created.notice.discord);
-    for (const id of created.notice.push ?? []) wakeDelivery(id);
-  } else {
-    await notify({
-      userId: owner.id,
-      actorUserId: session.user.id,
-      type: "order_created",
-      data: { code: created.code, service: service.title },
-      url: `/orders/${created.code}`,
-      entityType: "order",
-      entityId: created.orderId,
-    });
-  }
+  await notifyNewOrder(created, owner.id, session.user.id, service.title);
 
   return { ok: true, code: created.code };
 }

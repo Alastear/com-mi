@@ -49,9 +49,9 @@ import { shopUrlDisplay } from "@/lib/site";
  * อยู่ในกลุ่ม upcoming ยกเว้นเครื่องมือที่เปิดจริงให้ร้านนี้แล้ว
  * ป้ายไม่ใช่ permission gate: query/action ของฟีเจอร์จริงต้องตรวจฝั่ง server เสมอ
  */
-type Tools = { analyticsTool: "analytics" | "csv_export" | null; clients: boolean };
+type Tools = { analyticsTool: "analytics" | "csv_export" | null; clients: boolean; listings: boolean };
 
-function useNavItems({ analyticsTool, clients }: Tools) {
+function useNavItems({ analyticsTool, clients, listings }: Tools) {
   const t = useDict();
   const { locale } = useLocale();
   return [
@@ -60,7 +60,8 @@ function useNavItems({ analyticsTool, clients }: Tools) {
     { href: "/shop", label: t.nav.shop, icon: Store },
     { href: "/services", label: t.nav.services, icon: LayoutList },
     { href: "/invites", label: t.nav.invites, icon: Send },
-    { href: "/listings", label: t.nav.listings, icon: Gavel, ...capabilityPresentation(CAPABILITY_SURFACES.nav["/listings"]) },
+    { href: "/listings", label: t.nav.listings, icon: Gavel,
+      ...(listings ? { capabilities: CAPABILITY_SURFACES.nav["/listings"] } : capabilityPresentation(CAPABILITY_SURFACES.nav["/listings"])) },
     { href: "/portfolio", label: t.nav.portfolio, icon: Images },
     { href: "/files", label: locale === "th" ? "จัดการไฟล์" : "Files", icon: FolderOpen },
     { href: "/clients", label: t.nav.clients, icon: Users,

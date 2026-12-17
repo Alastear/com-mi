@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/id";
 import { notify } from "@/lib/notifications/create";
+import { listingsReady, reconcileListings } from "@/lib/listings/server";
 import type { OrderStatus } from "@/lib/types";
 import { moneyGateSql } from "./release-sql";
 import { assertTransition } from "./state-machine";
@@ -38,6 +39,7 @@ export type LifecycleReport = {
   scanned: number;
   expiredRequests: string[];
   expiredQuotes: string[];
+  expiredListings: string[];
   warned: string[];
   completed: string[];
   /** ตัดสินแล้วว่าต้องทำ แต่เขียนไม่ผ่านเพราะมีอะไรเปลี่ยนระหว่างอ่านกับเขียน — รอบหน้าลองใหม่ */
@@ -353,11 +355,23 @@ export async function runLifecycle(
     scanned: 0,
     expiredRequests: [],
     expiredQuotes: [],
+    expiredListings: [],
     warned: [],
     completed: [],
     skippedChanged: [],
     errors: [],
   };
+
+  try {
+    if (await listingsReady()) {
+      const result = await reconcileListings({ limit, dryRun, codes });
+      report.scanned += result.expired.length + result.skipped.length;
+      report.expiredListings.push(...result.expired);
+      report.skippedChanged.push(...result.skipped);
+    }
+  } catch {
+    report.errors.push("Listing reservation reconciliation failed");
+  }
 
   for (const status of ["requested", "quoted", "delivered"] as const) {
     let rows: Candidate[];

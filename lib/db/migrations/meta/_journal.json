@@ -260,6 +260,13 @@
       "when": 1797483055033,
       "tag": "0036_waitlist_capacity",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797488407388,
+      "tag": "0037_fixed_listings",
+      "breakpoints": true
     }
   ]
 }

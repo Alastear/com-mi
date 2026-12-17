@@ -89,6 +89,7 @@ test("REL: atomic order → bell + mail, private delivery, lease recovery and co
       ["ABCDEFCX", `update "user" set suspended_at=now() where id='artist'`, `update "user" set suspended_at=null`],
       ["ABCDEFDX", `update "user" set email='new@example.org' where id='artist'`, `update "user" set email='artist@example.org' where id='artist'`],
       ["ABCDEFFX", `update "order" set status='cancelled' where code='ABCDEFFX'`, `select 1`],
+      ["ABCDEFJX", `update "order" set status='accepted' where code='ABCDEFJX'`, `select 1`],
       ["ABCDEFGX", `update capability_cohort set cohort='revoked',version=2`, `update capability_cohort set cohort='beta',version=3`],
       ["ABCDEFHX", `update creator_page set user_id='admin' where id='shop'`, `update creator_page set user_id='artist' where id='shop'`],
     ]) {

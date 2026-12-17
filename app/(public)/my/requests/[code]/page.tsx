@@ -26,6 +26,8 @@ import type { PromptPayType } from "@/lib/payments/promptpay-id";
 import { WorkPreviewPanel } from "@/components/app/work-preview-panel";
 import { OrderThread } from "@/components/app/order-thread";
 import { OrderActions } from "@/components/app/order-actions";
+import { ListingContract } from "@/components/listing-contract";
+import { orderContract } from "@/lib/listings/server";
 import { orderVersion } from "@/lib/orders/version";
 import { QuoteCard } from "@/components/app/quote-card";
 import { ClientReviewCard } from "@/components/app/order-review";
@@ -60,7 +62,9 @@ export default async function ClientRequestPage({ params }: Props) {
   const handle = order.page.user?.handle ?? "";
 
   // ยังไม่ถึงมัดจำ ให้โอนแค่มัดจำก่อน ไม่ใช่ยอดเต็ม — ตรงกับด่านใน transitionOrder
-  const delivery = await readDelivery(order.id, order.deliveries);
+  const [delivery, contract] = await Promise.all([
+    readDelivery(order.id, order.deliveries), orderContract(order, session.user.id),
+  ]);
   const { released: releasedRound, releasedFiles } = delivery;
   /**
    * งานจบแล้ว รอบที่ครีเอเตอร์เตรียมไว้แต่ไม่ได้ปล่อยจะไม่มีวันถูกส่ง — ลูกค้าไม่ต้องเห็นเลย
@@ -73,9 +77,10 @@ export default async function ClientRequestPage({ params }: Props) {
   // ยอดใน QR ต้องเป็นตัวเดียวกับที่แผงชำระเงินโชว์ — ใช้ฟังก์ชันเดียวกัน ไม่คำนวณซ้ำสองที่
   const amountDue = dueNowCents(order);
   const payout = payoutChannels(order.currency, order.page);
-  const status = order.status as OrderStatus;
+  const status = contract?.elapsed ? "expired" : order.status as OrderStatus;
   const mode = paymentMode(status);
-  const closed = closedText(t, status, completionOf(order.messages));
+  const closed = contract && status === "expired" ? { title: t.sale.expired, body: t.sale.expiredBody }
+    : closedText(t, status, completionOf(order.messages));
   const payments = toPaymentRows(order.payments);
   // Only a newly submitted request is waiting for the first response.
   const title = closed?.title ?? (status === "requested" ? t.order.sent : t.order.details);
@@ -88,7 +93,7 @@ export default async function ClientRequestPage({ params }: Props) {
    * ต่างจากครีเอเตอร์โดยตั้งใจแค่จุดนี้ (เหตุผลอยู่ที่ `dueState`)
    * ⚠️ `quoted` ต้องดูมัดจำของใบที่การ์ดข้างล่างโชว์ ไม่ใช่มัดจำเมนูบนแถว (`withOpenQuoteDeposit`)
    */
-  const due = dueLabel(
+  const due = contract && !order.depositMetAt ? null : dueLabel(
     t,
     withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents),
     new Date(),
@@ -139,7 +144,7 @@ export default async function ClientRequestPage({ params }: Props) {
           <dd className="tabular font-mono font-medium">{order.code}</dd>
 
           <dt className="text-muted-foreground">{t.order.service}</dt>
-          <dd>{order.service?.title ?? "—"}</dd>
+          <dd className="min-w-0 wrap-anywhere">{contract?.title ?? order.service?.title ?? "—"}</dd>
 
           <dt className="text-muted-foreground">{t.order.creator}</dt>
           <dd>{order.page.displayName}</dd>
@@ -177,12 +182,13 @@ export default async function ClientRequestPage({ params }: Props) {
         </div>
       ) : null}
 
+      {contract && <ListingContract value={contract} locale={locale} />}
       <Card className="mt-4 gap-3 p-6">
         <h2 className="font-medium">{t.order.breakdown}</h2>
         <ul className="space-y-2 text-sm">
           {order.items.map((item) => (
             <li key={item.id} className="flex justify-between gap-3">
-              <span className="text-muted-foreground">
+              <span className="min-w-0 text-muted-foreground wrap-anywhere">
                 {item.quantity > 1 ? `${item.label} × ${item.quantity}` : item.label}
               </span>
               <span className="tabular shrink-0">
@@ -231,6 +237,7 @@ export default async function ClientRequestPage({ params }: Props) {
         <WorkPreviewPanel code={order.code} viewer="client" status={order.status as OrderStatus} />
         <OrderThread
           code={order.code}
+          currency={order.currency}
           entries={toThreadEntries(order.messages)}
           currentUserId={session.user.id}
         />
@@ -262,7 +269,7 @@ export default async function ClientRequestPage({ params }: Props) {
             }}
           />
         </div>
-      ) : mode !== "open" ? (
+      ) : contract && closed && !payments.length ? null : mode !== "open" ? (
         /*
           ออเดอร์ที่จบแล้วต้องบอกตรง ๆ ว่าจบแบบไหน — เดิมตกมาที่ "ยังไม่ต้องโอน รอครีเอเตอร์ตอบรับ"
           ทั้งที่ยกเลิกไปแล้ว และรายการเงินที่จ่ายไปก็หายจากหน้าไปด้วย
@@ -298,9 +305,10 @@ export default async function ClientRequestPage({ params }: Props) {
           ) : null}
         </Card>
       ) : (
-      <Card className="mt-4 gap-3 p-6">
+      <Card id="payment" className="mt-4 scroll-mt-24 gap-3 p-6">
         <h2 className="font-medium">{t.payment.title}</h2>
         <PaymentPanel
+          listing={!!contract}
           finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
           code={order.code}
           viewer="client"
@@ -352,8 +360,9 @@ export default async function ClientRequestPage({ params }: Props) {
         </Card>
       ) : null}
 
-      <Card className="mt-4 p-4">
+      <Card className="mt-4 p-4 empty:hidden">
         <OrderActions
+          listing={contract ? { pending: contract.pending, paid: canRelease(order) } : undefined}
           code={order.code}
           status={status}
           version={orderVersion(order.updatedAt)}
@@ -366,7 +375,7 @@ export default async function ClientRequestPage({ params }: Props) {
         />
       </Card>
 
-      {order.tosSnapshot.length > 0 ? (
+      {!contract && order.tosSnapshot.length > 0 ? (
         <Card className="mt-4 gap-3 p-6">
           <p className="font-medium">{t.creator.tosTitle}</p>
           <ol className="space-y-1.5 text-sm text-muted-foreground">

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { live, type Viewer } from "../outbox/access";
+import { live, newOrderWindow, type Viewer } from "../outbox/access";
 import type { Mode } from "../outbox/policy";
 import { holder, settleSql, type Lease } from "../outbox/sql";
 import { audience, destination, discordAccess, discordMode, discordRecipients } from "./access";
@@ -92,7 +92,7 @@ export function dispatchDiscordSql(mode: Mode, job: Lease) {
       o.code,d.locale from notification_delivery d join domain_event e on e.id=d.event_id
       join "order" o on o.id=e.order_id join creator_page p on p.id=o.creator_page_id ${destination(mode)}
     where ${holder(job)} and d.channel='discord' and d.mode=${discordMode(mode)} and d.uncertain_since is null
-      and e.kind='order_created' and e.version=1 and o.status='requested' and u.id<>o.client_user_id
+      and e.kind='order_created' and e.version=1 and ${newOrderWindow} and u.id<>o.client_user_id
       and d.recipient_id=u.id and d.audience_hash=${audience}
     for update of d,h
   ), ${reserve(mode, job.lease_token)}, marked as (

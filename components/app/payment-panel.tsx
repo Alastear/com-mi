@@ -144,6 +144,7 @@ export function PaymentPanel({
   channels = [],
   finalApproved = false,
   closed = false,
+  listing = false,
 }: {
   code: string;
   viewer: "creator" | "client";
@@ -160,6 +161,7 @@ export function PaymentPanel({
   finalApproved?: boolean;
   /** ออเดอร์จบแล้ว — ประวัติอ่านอย่างเดียว ไม่มีปุ่มขยับเงิน */
   closed?: boolean;
+  listing?: boolean;
 }) {
   const { t, locale } = useLocale();
   const money = (cents: number) => formatMoney(cents, currency, locale);
@@ -215,7 +217,7 @@ export function PaymentPanel({
     <div className="space-y-4">
       <div className="flex items-baseline justify-between">
         <span className="text-sm text-muted-foreground">
-          {dueIsDeposit ? t.payment.depositDue : t.payment.amountDue}
+          {dueIsDeposit && !listing ? t.payment.depositDue : t.payment.amountDue}
         </span>
         <span className="tabular text-lg font-semibold">{money(dueNow)}</span>
       </div>
@@ -236,9 +238,9 @@ export function PaymentPanel({
               <Clock className="size-4 shrink-0 text-warning" />
               {fill(t.payment.reportedPending, { amount: money(pendingReport.amountCents) })}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {!listing && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t.payment.reportedPendingHint}
-            </p>
+            </p>}
           </div>
         ) : !dueIsDeposit && !finalApproved ? (
           <p className="rounded-lg border bg-muted/30 p-3 text-sm">{locale === "th" ? "กรุณาตรวจและยืนยันภาพตัวอย่างงานก่อนแจ้งชำระยอดสุดท้าย" : "Review and approve the preview before reporting the final payment."}</p>
@@ -274,6 +276,7 @@ export function PaymentPanel({
                 // ยืนยันแถวนี้แล้วเกินราคางานไหม — server ปฏิเสธอยู่แล้ว แต่บอกก่อนกดดีกว่า
                 fits={fitsUnderTotal(p.amountCents, paidCents, totalCents)}
                 awaitingApproval={!finalApproved && p.amountCents + paidCents >= totalCents}
+                listing={listing}
                 money={money}
               />
             ))}
@@ -469,6 +472,7 @@ function PaymentItem({
   money,
   readOnly = false,
   awaitingApproval = false,
+  listing = false,
 }: {
   code: string;
   row: PaymentRow;
@@ -478,6 +482,7 @@ function PaymentItem({
   /** ออเดอร์ปิดแล้ว — ไม่มีปุ่มตอบรายการ และคำแนะนำ "แจ้งใหม่ได้" ต้องไม่โผล่ */
   readOnly?: boolean;
   awaitingApproval?: boolean;
+  listing?: boolean;
 }) {
   const { t, locale } = useLocale();
   const [pending, run] = usePaymentAction();
@@ -493,8 +498,8 @@ function PaymentItem({
   }
 
   return (
-    <li className="rounded-lg border p-3">
-      <div className="flex items-center justify-between gap-2">
+    <li className="rounded-lg border p-3 wrap-anywhere">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className={cn(
             "tabular text-sm font-medium",
@@ -547,6 +552,7 @@ function PaymentItem({
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
+              className="max-w-full py-2 whitespace-normal"
               disabled={pending || !fits || awaitingApproval}
               onClick={() =>
                 run(() => confirmPayment(code, row.id), t.payment.confirmed)
@@ -582,7 +588,7 @@ function PaymentItem({
       {!readOnly && open ? (
         <div className="mt-2.5 space-y-2 rounded-md bg-muted/50 p-2.5">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {open === "reject" ? t.payment.rejectHint : t.payment.undoHint}
+            {open === "reject" ? (listing ? t.sale.rejectHint : t.payment.rejectHint) : t.payment.undoHint}
           </p>
           <Label htmlFor={`reason-${row.id}`} className="text-xs">
             {open === "reject" ? t.payment.rejectReason : t.payment.undoReason}
@@ -601,6 +607,7 @@ function PaymentItem({
             <Button
               size="sm"
               variant="destructive"
+              className="max-w-full py-2 whitespace-normal"
               // ยกเลิกการยืนยันต้องมีเหตุผล — ลูกค้าจะเห็นยอดที่ตัวเองจ่ายถูกหักออก
               disabled={pending || (open === "undo" && reason.trim().length === 0)}
               onClick={() =>

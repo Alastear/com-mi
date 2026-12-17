@@ -474,7 +474,7 @@ describe("ผู้เรียก notify() ส่งชนิดที่ถู
     assert.equal(src.includes('type: "order_created"'), false);
   });
 
-  it("order_created (ถึงครีเอเตอร์) มีที่เดียวคือตอนลูกค้าสั่งจากเมนู", () => {
+  it("order_created ใช้ทางส่งเดียวกันเมื่อสั่งจากเมนูหรือรายการราคาคงที่", () => {
     for (const p of [
       "lib/orders/actions.ts",
       "lib/orders/quote.ts",
@@ -484,6 +484,9 @@ describe("ผู้เรียก notify() ส่งชนิดที่ถู
     ]) {
       assert.equal(read(p).includes('type: "order_created"'), false, p);
     }
-    assert.match(read("lib/orders/create.ts"), /type: "order_created"/);
+    assert.match(read("lib/orders/new-order.ts"), /type: "order_created"/);
+    for (const path of ["lib/orders/create.ts", "lib/listings/actions.ts"]) {
+      assert.match(read(path), /await notifyNewOrder\(created,/);
+    }
   });
 });

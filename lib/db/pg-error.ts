@@ -16,6 +16,15 @@
  */
 const UNIQUE_VIOLATION = "23505";
 
+export function hasPgCode(error: unknown, code: string) {
+  for (let depth = 0; depth < 6 && error && typeof error === "object"; depth++) {
+    const e = error as { code?: string; cause?: unknown };
+    if (e.code === code) return true;
+    error = e.cause;
+  }
+  return false;
+}
+
 export function isUniqueViolation(err: unknown, constraint: string): boolean {
   let cur: unknown = err;
   for (let depth = 0; depth < 5 && cur && typeof cur === "object"; depth++) {

@@ -72,6 +72,7 @@ const TRANSITIONS: Record<OrderStatus, readonly Transition[]> = {
     { to: "reviewing", by: ["creator"] },
     // instant mode ข้ามการเสนอราคาไปเลย — ราคาตายตัวอยู่แล้ว
     { to: "accepted", by: ["creator"] },
+    { to: "accepted", by: ["system"], viaAction: "purchaseListing" },
     { to: "declined", by: ["creator"] },
     { to: "cancelled", by: ["client"] },
     { to: "expired", by: ["system"] },
@@ -110,6 +111,7 @@ const TRANSITIONS: Record<OrderStatus, readonly Transition[]> = {
   accepted: [
     { to: "in_progress", by: ["creator"] },
     { to: "cancelled", by: ["creator", "client"] },
+    { to: "expired", by: ["system"], viaAction: "expireListing" },
   ],
   in_progress: [
     { to: "in_review", by: ["creator"] },

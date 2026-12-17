@@ -75,6 +75,8 @@ VAPID_SUBJECT=
 
 สำหรับ[รายชื่อรอ](ROLLOUT-IMPLEMENTATION.md#wtl) ลง migration ตามลำดับถึง 0036 ใช้ `NOTIFICATION_OUTBOX=sandbox` และ `CRON_SECRET` ของ staging เว้นช่องทางส่งจริงว่าง ให้ร้านทดลองเข้ากลุ่ม REL ก่อน WTL รหัสยืนยันในโหมดจำลองคือ `00000000` ตรวจการสละสิทธิ์ การส่งต่อหลังหมดเวลา และการพักทั้งสองกลุ่มก่อนเปิดจริง
 
+สำหรับ [Adopts/YCH ราคาคงที่](ROLLOUT-IMPLEMENTATION.md#lst) ลง migration ถึง 0037 ใช้ถัง R2 สาธารณะของ staging สำหรับภาพตัวอย่าง ตั้ง `CRON_SECRET` แล้วทดลองกับร้านที่เปิดรับงานและมีช่องทางรับเงินทดสอบ ใช้ REL แบบ `sandbox` เพื่อตรวจใบรับการส่ง ตรวจการจองพร้อมกันอย่างน้อย 20 บัญชีผ่าน Neon และกรณีแจ้งโอนชนเวลาหมดสิทธิ์ แยกรหัสงานสำหรับ cron แบบ `dry` และรอบเขียนจริง สคริปต์ `check-outbox-concurrency.mts` ใช้เฉพาะ PostgreSQL ว่างที่สร้างทิ้งในเครื่องหรือ CI
+
 production baseline ต้องมี `APP_ENV=production` และค่าจริงของ DB, app origin,
 auth/cron secrets, R2 account/buckets/credentials/public origin เพื่อพิสูจน์ว่าไม่ซ้ำ
 preflight ตรวจ config เท่านั้น ไม่ยืนยัน network permissions, OAuth, restore หรือ browser flow
