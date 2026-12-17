@@ -51,7 +51,9 @@ export function OrderActions({
   revisions = null,
   released = false,
   listing,
+  milestone,
 }: {
+  milestone?: { pending: boolean; paid: boolean };
   code: string;
   status: OrderStatus;
   /** `orderVersion(order.updatedAt)` ตอนวาดหน้านี้ — ส่งคู่กับ `status` ให้ server จับแท็บค้าง */
@@ -76,9 +78,10 @@ export function OrderActions({
   const [confirming, setConfirming] = useState<OrderStatus | null>(null);
 
   const next = allowedNext(status, actor, { released }).filter(to =>
-    !(listing?.pending && to === "cancelled") && !(listing && !listing.paid && to === "in_progress"));
+    !(listing?.pending && to === "cancelled") && !(listing && !listing.paid && to === "in_progress")
+    && (!milestone || (!milestone.pending && (to==="cancelled" || (to==="completed" && status==="delivered" && milestone.paid)))));
   if (next.length === 0) {
-    if (listing) return null;
+    if (listing || milestone) return null;
     return <p className="text-sm text-muted-foreground">{t.orderAction.noActions}</p>;
   }
 

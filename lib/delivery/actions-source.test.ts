@@ -62,6 +62,6 @@ describe("แผงไฟล์ส่งมอบตอนงานจบแล�
     assert.ok(i >= 0);
     // เงื่อนไขที่ครอบคำใบ้ (อันล่าสุดก่อนหน้า) ต้องตัดงานที่จบแล้วออก
     const guard = panel.lastIndexOf("{openRound", i);
-    assert.match(panel.slice(guard, guard + 40), /^\{openRound && !closed \? \(/);
+    assert.match(panel.slice(guard, i), /^\{openRound && !closed && !milestone \? \(/);
   });
 });

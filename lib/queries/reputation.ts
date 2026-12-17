@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { wholeOrderDelivery } from "@/lib/milestones/access";
 import {
   canEditReview,
   repliedBeforeEdit,
@@ -123,7 +124,7 @@ const HANDOVER_AT = sql`coalesce(
       else d.created_at
     end
     from delivery d
-    where d.order_id = o.id and d.released_at is not null
+    where d.order_id = o.id and d.released_at is not null and ${wholeOrderDelivery}
       and not exists (
         select 1 from message m
         where m.order_id = o.id and ${CREATOR_REOPEN}

@@ -23,6 +23,9 @@ import { ListingContract } from "@/components/listing-contract";
 import { orderContract } from "@/lib/listings/server";
 import { DeliveryPanel } from "@/components/app/delivery-panel";
 import { QuoteBuilder } from "@/components/app/quote-builder";
+import { Milestones } from "@/components/app/milestones";
+import { milestoneView } from "@/lib/milestones/store";
+import { milestonePanels } from "@/lib/milestones/rules";
 import { CreatorReviewCard } from "@/components/app/order-review";
 import { getReviewForOrder } from "@/lib/queries/reputation";
 import { toOrderReviewView } from "@/lib/reputation/view";
@@ -72,7 +75,6 @@ export default async function OrderPage({ params }: Props) {
   const mode = paymentMode(status);
   const closed = contract && status === "expired" ? { title: t.sale.expired, body: t.sale.expiredBody }
     : closedText(t, status, completionOf(order.messages));
-  const payments = toPaymentRows(order.payments);
 
   /**
    * ออกใบเสนอราคาได้ก่อนลูกค้าตอบรับเท่านั้น — หลังจากนั้นราคาถือว่าตกลงกันแล้ว
@@ -80,11 +82,15 @@ export default async function OrderPage({ params }: Props) {
    */
   const quotable = ["requested", "reviewing", "quoted"].includes(order.status);
   const liveQuote = quotable ? await getLiveQuote(order.id) : null;
+  const mil = await milestoneView(order.id, user.id, liveQuote?.id);
+  const payments = toPaymentRows(order.payments, mil.plan?.allocations);
+  const panels = milestonePanels(mil.plan,order);
   /**
    * ตัวเดียวกับบอร์ดและหน้าลูกค้า — งานที่ส่งแล้ว/จบแล้วไม่ขึ้น และรอมัดจำอยู่ไม่นับว่าเลย
    * ⚠️ `quoted` ใช้มัดจำของใบที่เปิดอยู่ (`withOpenQuoteDeposit`) — ต้องคิดหลังโหลดใบแล้ว
    */
-  const due = contract && !order.depositMetAt ? null : dueLabel(t, withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents));
+  const due = contract && !order.depositMetAt ? null : dueLabel(t,
+    withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents, mil.draft?.at(-1)?.day));
   // รีวิวมีได้เฉพาะงานที่ `completed` — สถานะอื่นไม่ต้องเสีย query
   const reviewRow = status === "completed" ? await getReviewForOrder(order.id) : null;
 
@@ -128,7 +134,9 @@ export default async function OrderPage({ params }: Props) {
             <CreatorReviewCard code={order.code} review={toOrderReviewView(reviewRow, locale)} />
           ) : null}
 
-          <WorkPreviewPanel code={order.code} viewer="creator" status={order.status as OrderStatus} />
+          {mil.plan && <Milestones key={panels?.key} plan={mil.plan} code={code} creator currency={order.currency}
+            paid={order.amountPaidCents} deposit={order.depositCents} status={status} round={openRound} hasLoose={pendingFiles.length>0}/>}
+          <WorkPreviewPanel key={`preview:${panels?.key}`} milestone={panels?.preview} code={order.code} viewer="creator" status={order.status as OrderStatus} />
           <OrderThread
             code={order.code}
             currency={order.currency}
@@ -138,6 +146,9 @@ export default async function OrderPage({ params }: Props) {
 
           {quotable ? (
             <QuoteBuilder
+              key={liveQuote?.id}
+              milestones={mil.enabled}
+              draft={mil.draft}
               code={order.code}
               currency={order.currency}
               /* ตั้งต้นจากใบที่ค้างอยู่ ถ้าไม่มีก็จากรายการที่ลูกค้าสั่งมา */
@@ -211,7 +222,7 @@ export default async function OrderPage({ params }: Props) {
           </Card>
 
           <Card className="gap-3 p-5">
-            <p className="text-sm font-medium">{t.order.service}</p>
+            <p className="text-sm font-medium">{mil.draft ? t.mil.original : t.order.service}</p>
             <ul className="space-y-1.5 text-sm">
               {order.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-3">
@@ -248,7 +259,7 @@ export default async function OrderPage({ params }: Props) {
               สีเตือนบนงานที่ยกเลิกไปแล้ว อ่านเหมือนลูกค้ายังติดเงินอยู่ (แผงเงินฝั่งนี้ก็ไม่โชว์ยอดค้างแล้ว)
               `completed` ยังโชว์ — งานที่เสร็จแล้วยังเคลียร์ยอดที่เหลือได้ (`paymentMode`)
             */}
-            {mode === "closed" ? null : remaining > 0 ? (
+            {mode === "closed" || mil.draft ? null : remaining > 0 ? (
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t.order.remaining}</span>
                 <span className="tabular text-warning">
@@ -307,6 +318,7 @@ export default async function OrderPage({ params }: Props) {
           <Card id="payment" className="scroll-mt-24 gap-3 p-5">
             <p className="text-sm font-medium">{t.payment.title}</p>
             <PaymentPanel
+              milestone={panels?.payment}
               listing={!!contract}
               finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
               code={order.code}
@@ -324,11 +336,12 @@ export default async function OrderPage({ params }: Props) {
 
           <Card className="gap-3 p-5">
             <DeliveryPanel
+              milestone={panels?.delivery}
               code={order.code}
               viewer="creator"
               openRound={openRound}
               releasedRound={releasedRound}
-            releasedFiles={releasedFiles}
+              releasedFiles={releasedFiles}
               pendingFiles={pendingFiles}
               canDeliver={canRelease(order)}
               orderStatus={order.status}
@@ -345,9 +358,11 @@ export default async function OrderPage({ params }: Props) {
         </aside>
       </div>
 
-      {/* แถบปฏิบัติการอยู่ล่างสุดและติดหน้าจอ — เป็นสิ่งที่ครีเอเตอร์มาหาบนหน้านี้ */}
-      <Card className="sticky bottom-4 mt-6 p-4 shadow-lg empty:hidden">
+      {/* ไม่ให้ปุ่มรับงานแบบเดิมลอยทับช่องกรอกเมื่อร้านเขียนข้อตกลงหลายงวด */}
+      <Card className={mil.plan || mil.draft || (quotable && mil.enabled)
+        ? "mt-6 p-4 empty:hidden" : "sticky bottom-4 mt-6 p-4 shadow-lg empty:hidden"}>
         <OrderActions
+          milestone={panels?.actions}
           listing={contract ? { pending: contract.pending, paid: canRelease(order) } : undefined}
           code={order.code}
           status={status}

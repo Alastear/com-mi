@@ -28,7 +28,7 @@ export async function readDelivery(
 
   // ไฟล์ทั้งหมดของออเดอร์นี้ — ใช้ทั้งฝั่งที่ผูกแล้วและยังไม่ผูก
   const media = await db.query.media.findMany({
-    where: and(eq(schema.media.orderId, orderId), eq(schema.media.kind, "final")),
+    where: and(eq(schema.media.orderId, orderId), inArray(schema.media.kind, ["final","milestone"])),
     columns: { id: true, filename: true, bytes: true, contentType: true, status: true },
   });
 

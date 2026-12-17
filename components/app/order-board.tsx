@@ -34,6 +34,7 @@ export type BoardOrder = {
   id: string;
   code: string;
   status: OrderStatus;
+  staged?: boolean;
   title: string;
   clientName: string;
   clientImage: string | null;
@@ -285,11 +286,11 @@ function OrderCard({
    */
   const due = order.due;
   const urgency = due === null ? null : due.tone === "normal" ? "ok" : due.tone;
-  const moveTargets = boardMenuTargets(order.status);
+  const moveTargets = order.staged ? [] : boardMenuTargets(order.status);
 
   return (
     <div
-      draggable
+      draggable={!order.staged}
       onDragStart={(e) => {
         // ยึดการ์ดทั้งใบเป็น drag source และเขียนทับ payload ที่เบราว์เซอร์
         // จะใส่ URL ของ <Link> ข้างในให้เอง (ต้นเหตุที่ทำให้ปล่อยแล้วเด้งออกจากหน้า)
@@ -320,7 +321,7 @@ function OrderCard({
       <Link href={orderHref(order.code)} draggable={false} className="block p-3 pl-3.5">
         <div className={cn("flex gap-2.5", moveTargets.length > 0 && "pr-8 pointer-coarse:pr-11")}>
           <div className="min-w-0 flex-1">
-            <p className="tabular font-mono text-xs text-muted-foreground">#{order.code}</p>
+            <p className="tabular font-mono text-xs text-muted-foreground">#{order.code}{order.staged && ` · ${t.mil.title}`}</p>
             <p className="truncate text-sm font-medium">{order.title}</p>
             <p className="truncate text-xs text-muted-foreground">{order.clientName}</p>
           </div>

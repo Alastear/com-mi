@@ -16,7 +16,9 @@ import type { OrderStatus } from "@/lib/types";
 
 const subscribeReady = () => () => {};
 
-export function WorkPreviewPanel({ code, viewer, status }: { code: string; viewer: "creator" | "client"; status: OrderStatus }) {
+export function WorkPreviewPanel({ code, viewer, status, milestone }: {
+  code: string; viewer: "creator" | "client"; status: OrderStatus; milestone?: { key: string; working: boolean; preview?: string | null };
+}) {
   const { locale, t } = useLocale();
   const th = locale === "th";
   const router = useRouter();
@@ -99,7 +101,7 @@ export function WorkPreviewPanel({ code, viewer, status }: { code: string; viewe
     try {
       const preview = await watermarkedPreview(file, `com-mi • ${code} • PREVIEW`);
       progress("uploading");
-      const up = await uploadDelivery(code, preview, undefined, "wip", progress);
+      const up = await uploadDelivery(code, preview, undefined, "wip", progress, milestone?.key);
       setRecovery(up);
       await save(up);
     } catch (error) { failure(error); }
@@ -118,7 +120,7 @@ export function WorkPreviewPanel({ code, viewer, status }: { code: string; viewe
   return <Card id="work-previews" className="mt-4 gap-3 p-5">
     <p className="font-semibold">{th ? "ภาพตัวอย่างสำหรับตรวจงาน" : "Work previews"}</p>
     <p className="text-sm text-muted-foreground">{th ? "ภาพตัวอย่างมีลายน้ำ ไฟล์ต้นฉบับจะอยู่ในส่วนส่งมอบงาน" : "Previews are watermarked. Original files are provided in delivery."}</p>
-    {viewer === "creator" && canUploadDelivery(status) ? <label className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-secondary px-4 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
+    {viewer === "creator" && canUploadDelivery(status) && (!milestone || milestone.working) ? <label className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-secondary px-4 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
       {busy ? (th ? "กำลังส่งตัวอย่าง…" : "Uploading…") : (th ? "เพิ่มภาพตัวอย่างพร้อมลายน้ำ" : "Upload watermarked preview")}
       <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" disabled={!ready || busy || recovery !== null} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
     </label> : null}
@@ -130,8 +132,9 @@ export function WorkPreviewPanel({ code, viewer, status }: { code: string; viewe
     {files[0]?.approved ? <p className="rounded-lg border bg-primary/10 p-3 text-sm font-medium">{th ? "ลูกค้ายืนยันตัวอย่างงานล่าสุดแล้ว" : "The client approved the latest preview."}</p> : viewer === "client" && status === "in_review" && files.length > 0 ? <Button disabled={busy} onClick={() => setConfirming(true)}>{th ? "ยืนยันตัวอย่างงานล่าสุด" : "Approve latest preview"}</Button> : null}
     <Dialog open={confirming} onOpenChange={open => { if (!busy) setConfirming(open); }}><DialogContent showCloseButton={!busy}><DialogTitle>{th ? "ยืนยันตัวอย่างงานนี้?" : "Approve this preview?"}</DialogTitle><DialogDescription>{th ? "ยืนยันว่าตัวอย่างงานล่าสุดตรงตามที่ตกลง จากนั้นแจ้งชำระยอดสุดท้าย ผู้รับงานจะตรวจเงินเข้าแล้วปลดล็อกไฟล์ต้นฉบับ" : "Confirm that the latest preview matches your agreement, then report the final payment. The creator will verify receipt before releasing original files."}</DialogDescription><DialogFooter><Button variant="outline" disabled={busy} onClick={() => setConfirming(false)}>{t.common.cancel}</Button><Button disabled={busy} onClick={() => void approve()}>{th ? "ยืนยันงาน" : "Approve work"}</Button></DialogFooter></DialogContent></Dialog>
     {files.length ? <ul className="grid gap-3 sm:grid-cols-2">{files.map(f => <li key={f.id} className="overflow-hidden rounded-lg border">
+      {milestone?.preview===f.id && <p className="bg-primary/10 p-2 text-sm font-medium">{t.mil.frozen}</p>}
       {/* eslint-disable-next-line @next/next/no-img-element -- Short-lived authorized private URL. */}
-      <img src={f.url} alt={f.filename} className="max-h-80 w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
+      <img src={f.url} alt={th ? "ภาพตัวอย่างพร้อมลายน้ำ" : "Watermarked work preview"} className="max-h-80 w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
       <p className="truncate p-2 text-xs">{f.filename}</p>
     </li>)}</ul> : <p className="text-sm text-muted-foreground">{loading ? (th ? "กำลังโหลดภาพตัวอย่าง…" : "Loading previews…") : error ? (th ? "โหลดภาพตัวอย่างไม่สำเร็จ กดโหลดตัวอย่างล่าสุดเพื่อลองใหม่" : "Could not load previews. Use Refresh previews to retry.") : (th ? "ยังไม่มีภาพตัวอย่าง" : "No previews yet")}</p>}
   </Card>;

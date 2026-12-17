@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/id";
@@ -8,10 +8,12 @@ import { getSession } from "@/lib/auth-guard";
 import { ownerCapabilityAccess } from "@/lib/capabilities/server";
 import { listingsReady } from "@/lib/listings/server";
 import { canUploadDelivery, deliveryPrefix } from "@/lib/delivery/path";
+import { uploadGuard } from "@/lib/milestones/store";
 import { PUBLIC_MEDIA_KINDS } from "@/lib/media/kinds";
 import { MAX_IMAGE_UPLOAD_BYTES } from "@/lib/media/prepare";
 import { ACCEPTED_VIDEO_TYPES, MAX_VIDEO_BYTES } from "@/lib/media/video";
 import { isOrderCode } from "@/lib/orders/code";
+import { lockOrder } from "@/lib/orders/lock";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import {
   MAX_DELIVERY_BYTES,
@@ -177,6 +179,7 @@ async function insertIntentWithinQuota(input: {
   ttlMs: number;
   limit: number;
   supersede?: boolean;
+  permitted?: SQL;
 }): Promise<boolean> {
   const db = getDb();
   const expiresAt = new Date(Date.now() + input.ttlMs).toISOString();
@@ -187,11 +190,13 @@ async function insertIntentWithinQuota(input: {
            ${input.kind}::text, ${input.orderId}::text, ${input.contentType}::text, ${input.bytes}::int,
            ${input.filename}::text, ${input.uploadId}::text, ${expiresAt}::timestamptz
     where ${withinQuotaSql(input.userId, input.bytes, input.limit)}
+      and ${input.permitted ?? sql`true`}
     returning id
   `);
 
   if (input.supersede && input.orderId) {
-    const [, superseded, inserted] = await db.batch([
+    const [, , superseded, inserted] = await db.batch([
+      lockOrder(input.orderId),
       lockStorage(input.userId),
       db
         .update(schema.uploadIntent)
@@ -202,6 +207,8 @@ async function insertIntentWithinQuota(input: {
             eq(schema.uploadIntent.userId, input.userId),
             eq(schema.uploadIntent.bucket, input.bucket),
             eq(schema.uploadIntent.orderId, input.orderId),
+            eq(schema.uploadIntent.kind, input.kind),
+            input.permitted,
             eq(schema.uploadIntent.filename, input.filename),
             eq(schema.uploadIntent.bytes, input.bytes),
             isNull(schema.uploadIntent.consumedAt),
@@ -228,7 +235,8 @@ async function insertIntentWithinQuota(input: {
 /* ── ไฟล์ส่งมอบ: ถังส่วนตัว อัปเป็นชิ้น ─────────────────────────── */
 
 const DeliverySchema = z.object({
-  kind: z.enum(["final", "wip"]).default("final"),
+  kind: z.enum(["final", "wip", "milestone"]).default("final"),
+  stageKey: z.string().min(1).max(90).optional(),
   code: z.string().refine(isOrderCode),
   filename: z.string().trim().max(MAX_FILENAME_LENGTH),
   contentType: z.string().max(200),
@@ -283,6 +291,8 @@ export async function startDeliveryUpload(
    * = เพิ่มของเข้าหลักฐานที่ปิดไปแล้ว (`registerDeliveryFile` เช็คซ้ำตอนบันทึก)
    */
   if (!canUploadDelivery(order.status)) return fail("invalid_state");
+  const permitted = await uploadGuard(order.id,v.kind,{userId,sessionId:session.session.id},{stageKey:v.stageKey});
+  if (!(await getDb().execute(sql`select 1 where ${permitted}`)).rows.length) return fail("invalid_state");
 
   const gate = await rateLimit(
     `delivery:${userId}`,
@@ -319,9 +329,11 @@ export async function startDeliveryUpload(
       ttlMs: DELIVERY_INTENT_TTL_MS,
       limit,
       supersede: true,
+      permitted,
     });
     if (!ok) {
       await abortPrivateMultipart(key, uploadId).catch(() => {});
+      if (!(await getDb().execute(sql`select 1 where ${permitted}`)).rows.length) return fail("invalid_state");
       return fail("storage_quota_exceeded");
     }
     return { ok: true, intentId, partSize: PART_SIZE, urls: started.urls, expiresInMs: DELIVERY_INTENT_TTL_MS };

@@ -111,6 +111,7 @@ const KIND_OF: { [T in NotificationType]: KindRule<T> } = {
   auction_ending: null,
   auction_offered: null,
   auction_won: null,
+  milestone: null,
   invite_confirmed: "invite_confirmed",
   quote_issued: "quote_issued",
   quote_accepted: "quote_accepted",

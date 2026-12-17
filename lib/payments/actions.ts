@@ -12,6 +12,8 @@ import type { OrderStatus } from "@/lib/types";
 import { isOrderCode } from "@/lib/orders/code";
 // ทุก batch ที่แตะเงินของออเดอร์ต้องเริ่มด้วยตัวนี้ — ตัวเดียวกับที่ `transitionOrder` ใช้
 import { lockOrder } from "@/lib/orders/lock";
+import { member, noPending as noOpenTransfer, reportGuard, staged } from "@/lib/milestones/access";
+import { isStaged, milestoneLimit, milestonesReady } from "@/lib/milestones/store";
 import { EVENT_AFTER } from "@/lib/orders/due-clock-sql";
 import { notify } from "@/lib/notifications/create";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -78,6 +80,8 @@ const RecordSchema = z.object({
    * เดา id ของคนอื่นได้ก็แค่ทำให้ของตัวเองบันทึกไม่ผ่าน
    */
   paymentId: z.string().regex(PAYMENT_ID).optional(),
+  agreement: z.string().regex(/^mil_[0-9A-HJKMNP-TV-Z]{22}$/).optional(),
+  target: z.number().int().min(0).max(8).optional(),
 });
 
 const RespondSchema = z.object({
@@ -339,6 +343,9 @@ export async function recordPayment(input: z.input<typeof RecordSchema>): Promis
   }
 
   const byCreator = order.isCreator;
+  if (v.agreement && !await milestonesReady()) return { ok:false, error:"stale" };
+  const guard = v.agreement ? reportGuard(order.id,{ userId:session.user.id,sessionId:session.session.id },
+    byCreator,v.agreement,v.target ?? -1,v.amountCents) : sql`not ${staged(order.id)}`;
   const rows = await loadPayments(order.id);
   if (v.paymentId && rows.some((r) => r.id === v.paymentId)) return { ok: true };
   if (!supportsPaymentMethod(order.currency, v.method)) return { ok: false, error: "invalid" };
@@ -398,6 +405,7 @@ export async function recordPayment(input: z.input<typeof RecordSchema>): Promis
       where ${v.amountCents}::int <= (select o.total_cents from "order" o where o.id = ${order.id})
                                      - (${verifiedSumSql(order.id)})
         and ${noPending}
+        and ${guard}
         and ${orderPayableSql(order.id)}
         and (${!byCreator}::boolean or ${v.amountCents}::int + (${verifiedSumSql(order.id)}) <=
           (select o.deposit_cents from "order" o where o.id = ${order.id}))
@@ -427,6 +435,7 @@ export async function recordPayment(input: z.input<typeof RecordSchema>): Promis
     // แพ้การแข่งกับอีก request — ดูของจริงอีกรอบแล้วตอบให้ตรงเรื่อง
     const fresh = await loadPayments(order.id);
     if (fresh.some((r) => r.id === id)) return { ok: true };
+    if (v.agreement) return { ok: false, error: "stale" };
     if (await orderClosedNow(order.id)) return { ok: false, error: "order_closed" };
     if (fresh.some((r) => r.state === "pending")) {
       return { ok: false, error: "pending_exists" };
@@ -463,7 +472,7 @@ export async function recordPayment(input: z.input<typeof RecordSchema>): Promis
  *
  * ลูกค้าตอบรายการเงินของตัวเองไม่ได้ทั้งสามทาง — คนเดียวที่เห็นยอดจริงคือเจ้าของบัญชี
  */
-async function resolveForCreator(code: string, paymentId: string, userId: string) {
+async function resolveForCreator(code: string, paymentId: string, userId: string, sessionId: string) {
   const order = await resolveOrder(code, userId);
   if (!order) return { ok: false as const, error: "not_found" as const };
   if (!order.isCreator) return { ok: false as const, error: "forbidden" as const };
@@ -481,7 +490,11 @@ async function resolveForCreator(code: string, paymentId: string, userId: string
   const row = rows.find((r) => r.id === paymentId);
   if (!row) return { ok: false as const, error: "not_found" as const };
 
-  return { ok: true as const, order, rows, row };
+  const multi = await isStaged(order.id);
+  if (multi && !await milestonesReady()) return { ok:false as const, error:"stale" as const };
+  if (multi && !await milestoneLimit(userId)) return { ok:false as const, error:"rate_limited" as const };
+  const authorization = multi ? member(order.id,{userId,sessionId},"creator") : sql`not ${staged(order.id)}`;
+  return { ok: true as const, order, rows, row, multi, authorization };
 }
 
 /** ครีเอเตอร์ยืนยันว่าเงินเข้าบัญชีจริง */
@@ -492,14 +505,16 @@ export async function confirmPayment(code: string, paymentId: string): Promise<P
     return { ok: false, error: "invalid" };
   }
 
-  const found = await resolveForCreator(code, paymentId, session.user.id);
+  const found = await resolveForCreator(code, paymentId, session.user.id, session.session.id);
   if (!found.ok) return found;
   const { order, rows, row } = found;
 
   // กดซ้ำหลังสำเร็จไปแล้ว — ไม่ใช่ error และห้ามแจ้งเตือนซ้ำ
   if (row.state === "verified") return { ok: true };
   if (row.state !== "pending") return { ok: false, error: "stale" };
-  if (needsWorkApproval(order.status, order.approvedPreviewId, verifiedSum(rows), row.amountCents, order.totalCents)) return { ok: false, error: "approval_required" };
+  // A voided 100% deposit can be restored even before the last review.
+  const restore = order.depositCents === order.totalCents && found.multi;
+  if (!restore && needsWorkApproval(order.status, order.approvedPreviewId, verifiedSum(rows), row.amountCents, order.totalCents)) return { ok: false, error: "approval_required" };
   if (!fitsUnderTotal(row.amountCents, verifiedSum(rows), order.totalCents)) {
     return { ok: false, error: "over_total" };
   }
@@ -529,8 +544,10 @@ export async function confirmPayment(code: string, paymentId: string): Promise<P
           sql`${schema.paymentRecord.amountCents} + (${verifiedSumSql(order.id)})
               <= (select o.total_cents from "order" o where o.id = ${order.id})`,
           orderPayableSql(order.id),
+          found.authorization,
           sql`exists (select 1 from "order" o where o.id = ${order.id} and
             (o.status not in ('in_progress', 'in_review', 'revision_requested') or o.approved_preview_id is not null or
+              (${restore} and o.total_cents=o.deposit_cents) or
               ${schema.paymentRecord.amountCents} + (${verifiedSumSql(order.id)}) < o.total_cents))`,
         ),
       )
@@ -593,7 +610,7 @@ export async function rejectPayment(
   if (!parsed.success) return { ok: false, error: "invalid" };
   const { code, paymentId, reason } = parsed.data;
 
-  const found = await resolveForCreator(code, paymentId, session.user.id);
+  const found = await resolveForCreator(code, paymentId, session.user.id, session.session.id);
   if (!found.ok) return found;
   const { order, row } = found;
 
@@ -617,6 +634,7 @@ export async function rejectPayment(
           isNull(schema.paymentRecord.verifiedAt),
           isNull(schema.paymentRecord.rejectedAt),
           orderPayableSql(order.id),
+          found.authorization,
         ),
       )
       .returning({ id: schema.paymentRecord.id }),
@@ -670,7 +688,7 @@ export async function voidPayment(input: z.input<typeof RespondSchema>): Promise
   if (!parsed.success || parsed.data.reason.length === 0) return { ok: false, error: "invalid" };
   const { code, paymentId, reason } = parsed.data;
 
-  const found = await resolveForCreator(code, paymentId, session.user.id);
+  const found = await resolveForCreator(code, paymentId, session.user.id, session.session.id);
   if (!found.ok) return found;
   const { order, row } = found;
 
@@ -694,6 +712,9 @@ export async function voidPayment(input: z.input<typeof RespondSchema>): Promise
           isNull(schema.paymentRecord.voidedAt),
           isNull(schema.paymentRecord.rejectedAt),
           orderPayableSql(order.id),
+          found.authorization,
+          // Answer a pending report first; a void could change its target.
+          found.multi ? noOpenTransfer(order.id) : undefined,
         ),
       )
       .returning({ id: schema.paymentRecord.id }),

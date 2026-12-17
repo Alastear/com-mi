@@ -29,16 +29,17 @@ export default async function OrdersPage() {
     id: o.id,
     code: o.code,
     status: o.status as OrderStatus,
+    staged: o.staged || o.quotedDay != null,
     title: o.items[0]?.label ?? o.service?.title ?? "",
     clientName: o.client?.name ?? "",
     clientImage: o.client?.image ?? null,
     currency: o.currency,
-    totalCents: o.totalCents,
+    totalCents: o.quotedDay != null ? o.quotes[0].totalCents : o.totalCents,
     amountPaidCents: o.amountPaidCents,
     dueAt: o.dueAt ? o.dueAt.toISOString() : null,
     // คิดที่นี่ ไม่ใช่ตอน render ฝั่ง client — ดู `BoardOrder.due`
     // `quoted` ใช้มัดจำของใบที่เปิดอยู่ ตรงกับหน้างานทั้งสองฝั่ง (`withOpenQuoteDeposit`)
-    due: dueLabel(t, withOpenQuoteDeposit({ ...o, status: o.status as OrderStatus }, o.quotes[0]?.depositCents)),
+    due: dueLabel(t, withOpenQuoteDeposit({ ...o, status: o.status as OrderStatus }, o.quotes[0]?.depositCents, o.quotedDay)),
     createdAt: o.createdAt.toISOString(),
     version: orderVersion(o.updatedAt),
   }));

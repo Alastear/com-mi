@@ -80,6 +80,8 @@ export const LIMITS = {
   listing: { limit: 60, windowSeconds: 3600 },
   auctionBid: { limit: 30, windowSeconds: 60 },
   auctionReport: { limit: 5, windowSeconds: 3600 },
+  milestone: { limit: 60, windowSeconds: 600 },
+  milestoneDownload: { limit: 120, windowSeconds: 60 },
   /**
    * ออกใบเสนอราคา: 20 ครั้งต่อชั่วโมง
    *

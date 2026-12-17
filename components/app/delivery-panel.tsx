@@ -7,6 +7,7 @@ import { Download, FileUp, Loader2, Lock, Package, Trash2, Undo2 } from "lucide-
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DeliveryPreview } from "@/components/app/delivery-preview";
+import { MAX_STAGE_FILES } from "@/lib/milestones/rules";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
@@ -48,7 +49,9 @@ export function DeliveryPanel({
   pendingFiles,
   canDeliver,
   orderStatus,
+  milestone,
 }: {
+  milestone?: { key: string; working: boolean; interim: boolean; locked: string[]; labels: Record<string,string> };
   code: string;
   viewer: "creator" | "client";
   /** รอบที่เตรียมไว้แล้วแต่ยังไม่ปล่อย — ครีเอเตอร์กดปล่อยได้ ลูกค้ายังโหลดไม่ได้ */
@@ -112,7 +115,8 @@ export function DeliveryPanel({
   const [downloading, setDownloading] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
 
-  const uploadable = canUploadDelivery(orderStatus);
+  const uploadable = canUploadDelivery(orderStatus) && (!milestone || milestone.working);
+  const kind = milestone?.interim ? "milestone" : "final";
   /**
    * งานจบแล้ว (เสร็จ/ยกเลิก/ปฏิเสธ/หมดอายุ) — รอบที่เตรียมไว้แต่ยังไม่ปล่อยจะไม่มีวันถูกส่ง
    * ⚠️ ไม่ใช่ `!uploadable` — `delivered` ที่ยังมีรอบค้าง (ออเดอร์เก่า) ยังกดปล่อยได้อยู่
@@ -120,7 +124,8 @@ export function DeliveryPanel({
   const closed =
     (ORDER_STATUSES as readonly string[]).includes(orderStatus) && isTerminal(orderStatus as OrderStatus);
   // ไฟล์ค้างไปทางไหน: เตรียมรอบใหม่ หรือเติมเข้ารอบที่เตรียมไว้ (กติกาและเหตุผลอยู่ใน plan.ts)
-  const plan = viewer === "creator" ? attachPlan(pendingFiles.map((f) => f.mediaId), openRound !== null, uploadable) : null;
+  const room = milestone ? Math.max(0, MAX_STAGE_FILES - (openRound?.files.length ?? 0)) : pendingFiles.length;
+  const plan = viewer === "creator" ? attachPlan(pendingFiles.slice(0,room).map((f) => f.mediaId), openRound !== null, uploadable) : null;
 
   /**
    * สถานะที่ `deliverAndRelease()` เดินไป `delivered` ได้จริง ตามเครื่องสถานะ
@@ -167,7 +172,7 @@ export function DeliveryPanel({
         let failure: UploadFailure | null = null;
         try {
           const up = await uploadDelivery(code, file, (f) =>
-            setProgress({ i: i + 1, n, pct: Math.floor(f * 100), phase: "upload" }),
+            setProgress({ i: i + 1, n, pct: Math.floor(f * 100), phase: "upload" }), kind, undefined, milestone?.key,
           );
           const res = await registerDelivery(up, (phase) => setProgress({ i: i + 1, n, pct: 100, phase }));
           if (!res.ok && res.error === "unconfirmed") {
@@ -288,6 +293,8 @@ export function DeliveryPanel({
     start(async () => {
       const res = await attachDelivery({
         code,
+        kind,
+        stageKey: milestone?.key,
         mediaIds: plan.mediaIds,
         note,
         licenseType: "personal",
@@ -384,7 +391,8 @@ export function DeliveryPanel({
         // เปิดทันที ไม่เก็บ URL ไว้ที่ไหน — อายุ 15 นาทีและใครถือก็โหลดได้
         window.location.href = res.url;
       } else {
-        toast.error(res.error === "not_paid" ? t.delivery.lockedUntilPaid : t.error.title);
+        toast.error(res.error === "rate_limited" ? t.delivery.rateLimited
+          : res.error === "not_paid" ? (milestone ? t.mil.fileLocked : t.delivery.lockedUntilPaid) : t.error.title);
       }
     } finally {
       setDownloading(null);
@@ -406,6 +414,7 @@ export function DeliveryPanel({
     return (
       <li key={f.mediaId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-3">
         <div className={cn("min-w-0", canDownload && "col-span-2")}>
+          {milestone?.labels[f.mediaId] && <p className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{milestone.labels[f.mediaId]}</p>}
           <p className="text-sm font-medium leading-relaxed [overflow-wrap:anywhere]">{f.filename || f.mediaId}</p>
           <p className="mt-1 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatBytes(f.bytes)}</p>
         </div>
@@ -428,9 +437,9 @@ export function DeliveryPanel({
           </Button>
           </>
         ) : viewer === "client" ? (
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3.5" />
-            {t.delivery.lockedUntilPaid}
+          <span className={cn("flex items-center gap-1.5 text-xs text-muted-foreground",milestone && "col-span-2")}>
+            <Lock className="size-3.5 shrink-0" />
+            {milestone ? t.mil.fileLocked : t.delivery.lockedUntilPaid}
           </span>
         ) : action === "remove" ? (
           <Button
@@ -462,7 +471,7 @@ export function DeliveryPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div id="delivery" className="scroll-mt-24 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-medium">
           <Package className="size-4" />
@@ -477,7 +486,7 @@ export function DeliveryPanel({
 
       {/* ปล่อยแล้ว — ต้องเห็นต่อไปแม้กำลังทำรอบแก้อยู่ ลูกค้าซื้อไปแล้ว */}
       {releasedFiles.length > 0 ? (
-        <ul className="space-y-2">{releasedFiles.map((f) => fileRow(f, true))}</ul>
+        <ul className="space-y-2">{releasedFiles.map((f) => fileRow(f, !milestone?.locked.includes(f.mediaId)))}</ul>
       ) : null}
 
       {/* รอบที่เตรียมไว้ ยังไม่ปล่อย */}
@@ -497,7 +506,7 @@ export function DeliveryPanel({
             จึงลบไม่ได้และกินพื้นที่ตลอดกาล เอาออกแล้วไฟล์ไปอยู่กองไฟล์ค้างซึ่งมีปุ่มลบทุกสถานะ
           */}
           <ul className="space-y-2">
-            {roundFiles.map((f) => fileRow(f, false, viewer === "creator" ? "takeOut" : null))}
+            {roundFiles.map((f) => fileRow(f, false, viewer === "creator" && (!milestone || uploadable || closed) ? "takeOut" : null))}
           </ul>
         </>
       ) : null}
@@ -532,10 +541,11 @@ export function DeliveryPanel({
         ปุ่มเตรียม และปุ่มปล่อย ทันทีที่ปล่อยรอบแรก — พอลูกค้าขอแก้งาน
         ออเดอร์ก็เดินต่อไม่ได้อีกเลย และไฟล์ที่อัปหลังจากนั้นหายเงียบ
       */}
+      {milestone && uploadable && viewer==="creator" && <p className="text-sm font-medium">{milestone.interim?t.mil.interim:t.mil.last}</p>}
       {viewer === "creator" && (uploadable || openRound || loose.length > 0 || !releasedRound) ? (
         <>
           <Separator />
-          {uploadable ? (
+          {milestone && uploadable && !room ? <p className="text-sm">{t.mil.fileLimit}</p> : uploadable ? (
             <>
               <input
                 ref={inputRef}
@@ -563,6 +573,8 @@ export function DeliveryPanel({
                 <span className="text-xs text-muted-foreground">{t.delivery.uploadHint}</span>
               </label>
             </>
+          ) : milestone && !closed ? (
+            openRound ? <p className="text-sm text-muted-foreground">{t.mil.frozen}</p> : null
           ) : !releasedRound || roundFiles.length > 0 || loose.length > 0 ? (
             <p className="text-sm text-muted-foreground">{t.delivery.wrongState}</p>
           ) : null}
@@ -605,7 +617,7 @@ export function DeliveryPanel({
             ⚠️ งานจบแล้วไม่มีทางส่งรอบนี้อีก — ห้ามโชว์ "กดเริ่มงานก่อน" ซึ่งไม่มีปุ่มนั้นให้กดแล้ว
             และขัดกับหัวข้อ `roundNotSent` ด้านบนที่บอกให้เอาออกแล้วลบทิ้ง
           */}
-          {openRound && !closed ? (
+          {openRound && !closed && !milestone ? (
             <>
               <p className="text-xs text-muted-foreground">
                 {releasable ? t.delivery.releaseHint : t.delivery.startWorkFirst}

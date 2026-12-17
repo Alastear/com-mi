@@ -9,6 +9,10 @@ import { newId } from "@/lib/db/id";
 import { getSession } from "@/lib/auth-guard";
 import { notify } from "@/lib/notifications/create";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { canIssue } from "@/lib/milestones/access";
+import { consentSql, scheduleSql } from "@/lib/milestones/agreement";
+import { MAX_QUOTE, Schedule } from "@/lib/milestones/rules";
+import { milestoneLimit, milestonesReady } from "@/lib/milestones/store";
 import { isOrderCode } from "./code";
 import { depositFor, quoteFromLines } from "./pricing";
 import type { OrderStatus } from "@/lib/types";
@@ -70,6 +74,7 @@ const LineSchema = z.object({
 const IssueSchema = z.object({
   code: z.string().refine(isOrderCode, "bad_code"),
   lines: z.array(LineSchema).min(1).max(20),
+  stages: Schedule.optional(),
   /** เปอร์เซ็นต์มัดจำ 0 = ไม่บังคับมัดจำ */
   depositPercent: z.number().int().min(0).max(100),
   note: z.string().trim().max(1000).default(""),
@@ -97,7 +102,7 @@ export type IssueQuoteResult =
 const QUOTABLE: readonly OrderStatus[] = ["requested", "reviewing", "quoted"];
 
 /** เพดานต่อใบ ฿500,000 — กันนิ้วพลาดที่กลายเป็นตัวเลขข่มขู่ลูกค้า */
-const MAX_TOTAL_CENTS = 500_000_00;
+const MAX_TOTAL_CENTS = MAX_QUOTE;
 
 export async function issueQuote(input: z.input<typeof IssueSchema>): Promise<IssueQuoteResult> {
   const session = await getSession();
@@ -105,7 +110,11 @@ export async function issueQuote(input: z.input<typeof IssueSchema>): Promise<Is
 
   const parsed = IssueSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const { code, lines, depositPercent, note, expiresInDays } = parsed.data;
+  const { code, lines, depositPercent, note, expiresInDays, stages } = parsed.data;
+  if (stages && (stages.length !== lines.length || stages.some((s,i) =>
+    s.label !== lines[i].label || s.amountCents !== lines[i].amountCents) || !await milestonesReady())) {
+    return { ok: false, error: "invalid" };
+  }
 
   const db = getDb();
   const order = await db.query.order.findFirst({
@@ -156,7 +165,7 @@ export async function issueQuote(input: z.input<typeof IssueSchema>): Promise<Is
 
   const now = new Date();
   const at = now.toISOString();
-  const quoteId = newId("quo");
+  const quoteId = newId(stages ? "mil" : "quo");
   const expiresAt =
     expiresInDays > 0 ? new Date(now.getTime() + expiresInDays * 86_400_000) : null;
 
@@ -172,7 +181,8 @@ export async function issueQuote(input: z.input<typeof IssueSchema>): Promise<Is
    * ⚠️ ห้ามใช้ "ออเดอร์เป็น quoted" แทน `status = from`: สองแท็บออกใบจาก reviewing พร้อมกัน
    * ตัวที่สองจะเห็น quoted ของตัวแรกแล้วเขียนทับไปเงียบ ๆ ทั้งที่หน้าจอของมันไม่เคยเห็นใบนั้น
    */
-  const stillFrom = sql`exists (select 1 from "order" o where o.id = ${order.id} and o.status = ${from})`;
+  const permission = stages ? canIssue(order.id, { userId: session.user.id, sessionId: session.session.id }) : sql`true`;
+  const stillFrom = sql`exists (select 1 from "order" o where o.id = ${order.id} and o.status = ${from}) and ${permission}`;
   /** แถวใบ id นี้มีอยู่ = batch นี้เป็นคนเพิ่มจริง (id เพิ่งสุ่มมา ไม่มีใครอื่นรู้) */
   const issuedHere = sql`exists (select 1 from order_quote q where q.id = ${quoteId})`;
 
@@ -255,10 +265,10 @@ export async function issueQuote(input: z.input<typeof IssueSchema>): Promise<Is
    */
   let issued: { id: string }[];
   try {
-    issued =
-      from !== "quoted"
-        ? (await db.batch([lock, supersede, insert, promote, event, check]))[5]
-        : (await db.batch([lock, supersede, insert, event, check]))[4];
+    const results = await db.batch([lock, supersede, insert,
+      ...(stages ? [db.execute(scheduleSql(quoteId, stages))] : []),
+      ...(from !== "quoted" ? [promote] : []), event, check]);
+    issued = results[results.length-1] as { id: string }[];
   } catch (err) {
     if (isUniqueViolation(err, "order_quote_live_idx")) return { ok: false, error: "conflict" };
     throw err;
@@ -294,6 +304,7 @@ export async function issueQuote(input: z.input<typeof IssueSchema>): Promise<Is
 const AcceptSchema = z.object({
   code: z.string().refine(isOrderCode, "bad_code"),
   quoteId: z.string().min(1).max(64),
+  agreement: z.string().max(64).optional(),
 });
 
 export type AcceptQuoteResult =
@@ -349,6 +360,21 @@ export async function acceptQuote(input: z.input<typeof AcceptSchema>): Promise<
   const now = new Date();
   if (quote.expiresAt && quote.expiresAt.getTime() <= now.getTime()) {
     return { ok: false, error: "expired" };
+  }
+
+  // Unlike a regular quote, a staged agreement needs consent to the schedule.
+  // This is the sole CAS; the DB trigger applies the quote and its terms together.
+  if (quote.id.startsWith("mil_")) {
+    if (parsed.data.agreement !== quote.id || !await milestonesReady()) return { ok: false, error: "invalid" };
+    if (!await milestoneLimit(session.user.id)) return { ok: false, error: "invalid" };
+    const viewer = { userId: session.user.id, sessionId: session.session.id };
+    const [, consent] = await db.batch([lockOrderForQuote(order.id), db.execute(consentSql(viewer,order.id,quoteId))]);
+    if (!consent.rows.length) return { ok: false, error: "superseded" };
+    await notify({ userId: order.page.userId, actorUserId: viewer.userId, type: "quote_accepted",
+      data: { code }, url: `/orders/${code}`, entityType: "order", entityId: order.id });
+    revalidateBothSides(code);
+    revalidatePath("/orders");
+    return { ok: true };
   }
 
   /**

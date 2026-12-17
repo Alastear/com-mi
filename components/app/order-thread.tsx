@@ -91,7 +91,8 @@ export function OrderThread({
     <Card className="gap-0 p-0">
       <p className="border-b px-5 py-3 font-medium">{t.order.timeline}</p>
 
-      <ol className="max-h-[28rem] space-y-4 overflow-y-auto px-5 py-4">
+      <ol tabIndex={0} aria-label={t.order.timeline}
+        className="max-h-[28rem] space-y-4 overflow-y-auto px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
         {shown.map((m) => {
           if (m.isSystemEvent) {
             const text = eventText(t, m.eventType, m.eventData, locale, currency);

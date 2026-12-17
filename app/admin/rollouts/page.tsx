@@ -20,7 +20,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
   const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export",
     themes: t.settings.themeTitle, hide_badge: t.compare.rows.badge, custom_brief: t.forms.title,
     reference_uploads: t.references.title, notification_outbox: t.outbox.name, discord: t.discord.title, web_push: t.push.title,
-    waitlist: t.waitlist.title, listings: t.sale.heading, auctions: t.auction.title };
+    waitlist: t.waitlist.title, listings: t.sale.heading, auctions: t.auction.title, milestones: t.mil.title };
   const reports = capability === "auctions" && await auctionsReady() ? await db.select({
     id: schema.auctionReport.id, reason: schema.auctionReport.reason, round: schema.auctionReport.auctionId,
     shop: schema.listing.creatorPageId, at: schema.auctionReport.createdAt,
@@ -39,6 +39,7 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
     <h1 className="text-xl font-semibold">{th ? `กลุ่มทดลอง: ${names[capability]}` : `${names[capability]} rollout`}</h1>
     {capability === "listings" && <p className="text-sm">{t.sale.pilot}</p>}
     {capability === "auctions" && <p className="text-sm">{t.auction.pilot}</p>}
+    {capability === "milestones" && <p className="text-sm">{t.mil.pilot}</p>}
     {reports.length > 0 && <section className="space-y-2">
       <h2 className="font-semibold">{t.auction.reports}</h2>
       <ul className="divide-y rounded-xl border">{reports.map(row => <li key={row.id} className="space-y-1 p-3 text-sm wrap-anywhere">

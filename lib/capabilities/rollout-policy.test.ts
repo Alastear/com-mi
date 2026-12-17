@@ -14,7 +14,7 @@ test("rollout defaults to unavailable and never grants live through the store", 
   assert.equal(access().allowed, false);
   assert.equal(access("live", "beta", "production").allowed, false);
   assert.equal(access("unknown", "internal", "staging").allowed, false);
-  const other = resolveRollout(CAPABILITIES.milestones, owner, "beta", "beta", "production");
+  const other = resolveRollout({ ...CAPABILITIES.milestones, implemented: false }, owner, "beta", "beta", "production");
   assert.equal(evaluateCapability(other.definition, other.context, "write").allowed, false);
 });
 test("internal requires a testing environment and explicit membership", () => {
@@ -46,8 +46,9 @@ test("admin inputs require a reason, bounded version and supported state", () =>
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "waitlist" }).success);
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "listings" }).success);
   assert.ok(RolloutInput.safeParse({ ...valid, capability: "auctions" }).success);
+  assert.ok(RolloutInput.safeParse({ ...valid, capability: "milestones" }).success);
   assert.equal("notification_outbox" in CAPABILITIES, false);
-  for (const change of [{ status: "live" }, { status: "planned" }, { capability: "milestones" }, { reason: " " }, { version: -1 }, { version: 1.5 }]) assert.equal(RolloutInput.safeParse({ ...valid, ...change }).success, false);
+  for (const change of [{ status: "live" }, { status: "planned" }, { capability: "unregistered" }, { reason: " " }, { version: -1 }, { version: 1.5 }]) assert.equal(RolloutInput.safeParse({ ...valid, ...change }).success, false);
 });
 
 test("pilot access governs presets; custom accents require the current plan and survive downgrade or pause", () => {

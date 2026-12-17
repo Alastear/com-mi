@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
+import { consentSql, scheduleSql } from "../lib/milestones/agreement";
+import { commandSql, issuanceSql } from "../lib/milestones/work";
+import type { Command } from "../lib/milestones/rules";
 import postgres from "postgres";
 import { claimDeliverySql, dispatchSql, enqueueOrderSql, requeueSql, settleSql, type Lease } from "../lib/notifications/outbox/sql";
 import { completeSql, connectSql, deferSql, disconnectSql, dispatchDiscordSql, reserveTestSql, toggleSql,
@@ -346,6 +349,89 @@ try {
   assert.equal((await pg`select * from notification where entity_type='auction'`).length, 1);
   assert.equal((await pg`select * from domain_event where kind='auction_closed'`).length, 1);
   console.log("Passed: 20 simultaneous bids, retries, extension vs close and 10 award workers racing late bids produce one winner, slot and receipt.");
+
+  await pg`insert into capability_rollout(capability,status) values('milestones','beta')`;
+  await pg`insert into capability_cohort(capability,creator_page_id,cohort) values('milestones','p','beta')`;
+  const code = "MH23FGKW", agreement = "mil_concurrent", job = "multi";
+  const terms = [1,2].map(day=>({label:`Phase ${day}`, scope:"Artwork", criteria:"Approved preview", day, revisions:1, amountCents:25000}));
+  await pg`insert into "order"(id,code,creator_page_id,client_user_id,status) values(${job},${code},'p','b','quoted')`;
+  await pg`insert into order_quote(id,order_id,created_by_user_id,lines,subtotal_cents,total_cents)
+    values(${agreement},${job},'a',${JSON.stringify(terms)}::jsonb,50000,50000)`;
+  await db.execute(scheduleSql(agreement,terms));
+  const locked = (query: SQL, money=false) => db.transaction(async tx => {
+    await tx.execute(sql`select id from "order" where id=${job} for update`);
+    const result=await tx.execute(query);
+    if (money) await tx.execute(sql`update "order" set amount_paid_cents=(select coalesce(sum(amount_cents),0)
+      from payment_record where order_id=${job} and verified_at is not null and voided_at is null and rejected_at is null) where id=${job}`);
+    return result;
+  });
+  assert.equal((await together(()=>locked(consentSql(client,job,agreement)))).flat().length,1);
+  const step = (x: Command, v=owner) => locked(commandSql(v,job,x,"sandbox"));
+  const base = {code,agreement,position:1};
+  await step({...base,version:0,action:"start"});
+  await pg`insert into media(id,owner_user_id,order_id,kind,access,pathname,url,content_type,status,is_watermarked)
+    values('preview-m','a',${job},'wip','private','mil/preview','','image/webp','linked',true),
+      ('file-m','a',${job},'milestone','private','mil/file','','image/png','linked',false)`;
+  await pg`insert into delivery(id,order_id,media_ids) values('msd_one',${job},'["file-m"]')`;
+  await step({...base,version:1,action:"submit",delivery:"msd_one",preview:"preview-m",files:["file-m"]});
+  const approve = () => step({...base,version:2,action:"approve",preview:"preview-m"},client);
+  assert.equal((await together(approve)).flat().length,1);
+  assert.equal((await step({...base,version:2,action:"recall"})).length,0);
+  const release = () => step({...base,version:3,action:"release"});
+  const report = (id:string) => locked(sql`insert into payment_record(id,order_id,amount_cents) values(${id},${job},25000)`);
+  const verify = (id:string) => locked(sql`update payment_record set verified_at=statement_timestamp(),verified_by_user_id='a'
+    where id=${id} and verified_at is null and rejected_at is null returning id`,true);
+  await report("mil-report");
+  const reject = () => locked(sql`update payment_record set rejected_at=statement_timestamp(),rejected_by_user_id='a'
+    where id='mil-report' and verified_at is null and rejected_at is null returning id`,true);
+  const [accepted, rejected] = await Promise.all([together(()=>verify("mil-report")),together(reject)]);
+  assert.equal(accepted.flat().length+rejected.flat().length,1);
+  const confirmed = accepted.flat().length ? "mil-report" : "mil-retry";
+  if (confirmed==="mil-retry") {
+    assert.equal((await release()).length,0);
+    await report(confirmed);
+    await verify(confirmed);
+  }
+  await assert.rejects(db.transaction(async tx => {
+    await tx.execute(sql`select id from "order" where id=${job} for update`);
+    const writes = await tx.execute(commandSql(owner,job,{...base,version:3,action:"release"},"sandbox"));
+    assert.equal(writes.length,1);
+    throw new Error("interrupted milestone release");
+  }), /interrupted milestone release/);
+  assert.equal((await pg`select * from milestone_delivery where order_id=${job}`).length,0);
+  assert.equal((await pg`select * from delivery where order_id=${job} and released_at is not null`).length,0);
+  assert.equal((await pg`select * from domain_event where order_id=${job} and kind='milestone'`).length,3);
+  const undo = () => locked(sql`update payment_record set voided_at=statement_timestamp()
+    where id=${confirmed} and voided_at is null returning id`,true);
+  const [voids, releases] = await Promise.all([together(undo),together(release)]);
+  assert.equal(voids.flat().length,1);
+  assert.ok(releases.flat().length<=1);
+  const download = () => locked(issuanceSql(client,job,"msd_one","file-m",new Date(Date.now()+900000).toISOString()));
+  assert.equal((await download()).length,0);
+  await report("mil-replacement");
+  const [repairs] = await Promise.all([together(()=>verify("mil-replacement")),together(release)]);
+  assert.equal(repairs.flat().length,1);
+  await together(release);
+  assert.equal((await pg`select * from milestone_delivery where order_id=${job}`).length,1);
+  assert.equal((await pg`select * from payment_allocation where order_id=${job}`).length,2);
+  assert.equal((await pg`select * from message where order_id=${job} and event_data->>'action'='release'`).length,1);
+  assert.equal((await pg`select * from domain_event e join notification_delivery r on r.event_id=e.id
+    where e.order_id=${job} and e.kind='milestone' and r.channel='in_app' and r.status='sent'`).length,4);
+  assert.equal((await pg`select * from "order" where id=${job} and amount_paid_cents=25000 and status='in_progress'`).length,1);
+  assert.equal((await download()).length,1);
+  // Start new URL requests while the correction holds the order lock. The old
+  // receipt must survive, but no queued reader can use the pre-void balance.
+  let queued: Promise<Awaited<ReturnType<typeof download>>[]> | undefined;
+  await db.transaction(async tx => {
+    await tx.execute(sql`select id from "order" where id=${job} for update`);
+    await tx.execute(sql`update payment_record set voided_at=statement_timestamp() where id='mil-replacement'`);
+    queued = together(download);
+    await tx.execute(sql`update "order" set amount_paid_cents=0 where id=${job}`);
+  });
+  assert.ok(queued);
+  assert.equal((await queued).flat().length,0);
+  assert.equal((await pg`select * from delivery_issuance where delivery_id='msd_one'`).length,1);
+  console.log("Passed: concurrent milestone consent, verify/reject, void vs release, replacement transfers and download fencing.");
 } finally {
   await pg.end();
 }

@@ -7,6 +7,7 @@ import { pushEn, pushTh } from "./push";
 import { waitlistEn, waitlistTh } from "./waitlist";
 import { saleEn, saleTh } from "./listings";
 import { auctionEn, auctionTh } from "./auctions";
+import { milestoneEn, milestoneTh } from "./milestones";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -108,9 +109,9 @@ const th = {
     reasonHint: "บันทึกไว้ในประวัติ ใครกดและกดเพราะอะไร",
     reasonRequired: "ต้องระบุเหตุผลอย่างน้อย 3 ตัวอักษร",
     confirm: "ยืนยัน",
-    suspendShopHint: "หยุดรับงานใหม่และหายจากหน้าค้นหา — ออเดอร์ที่ค้างอยู่เดินต่อได้ตามปกติ",
+    suspendShopHint: "ซ่อนร้านจากการค้นหาและหยุดรับงานใหม่ งานหลายงวดจะหยุดทำรายการและออกลิงก์ดาวน์โหลดใหม่จนกว่าจะปลดระงับ",
     suspendUserHint: "บัญชีจะออกจากระบบทันทีและล็อกอินใหม่ไม่ได้",
-    blockedPaidWork: "ระงับบัญชีนี้ไม่ได้ — ยังมีงานที่ลูกค้าจ่ายครบแล้วแต่ยังไม่ได้รับไฟล์ ถ้าระงับตอนนี้ลูกค้าจะเสียเงินฟรี ให้ระงับร้านก่อนเพื่อหยุดงานใหม่ แล้วรอให้ส่งงานที่ค้างจนจบ",
+    blockedPaidWork: "ระงับบัญชีนี้ไม่ได้ ลูกค้าจ่ายเงินแล้วแต่ยังไม่ได้รับไฟล์ครบทั้งงาน โปรดตรวจสอบงานและยอดที่ค้างก่อน",
     actionFailed: "ทำรายการไม่สำเร็จ",
   },
 
@@ -929,6 +930,7 @@ const th = {
   waitlist: waitlistTh,
   sale: saleTh,
   auction: auctionTh,
+  mil: milestoneTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -974,7 +976,7 @@ const th = {
     sendTooFast: "ส่งข้อความถี่เกินไป รอสักครู่แล้วลองใหม่",
     send: "ส่ง",
     milestones: "งวดงาน",
-    milestonesDesc: "แบ่งงานเป็นงวด กำหนดยอดมัดจำและวันครบกำหนดของแต่ละงวด",
+    milestonesDesc: "ตกลงราคา วันส่ง และเกณฑ์ตรวจรับรายงวด โดยนับมัดจำรวมในราคางาน",
     systemEvent: "ระบบ",
     noQuoteYet: "ยังไม่ได้เสนอราคา",
     needsQuote: "รอเสนอราคา",
@@ -1373,6 +1375,7 @@ const th = {
     auction_ending: "รายการที่คุณเสนอราคาใกล้ปิดประมูลแล้ว ตรวจสอบเวลาล่าสุด",
     auction_offered: "ร้านเสนอสิทธิ์ให้คุณในราคาที่คุณเคยเสนอ เปิดดูรายละเอียดก่อนตอบรับ",
     auction_won: "คุณได้สิทธิ์จากการประมูล ดูกำหนดแจ้งโอนในออเดอร์ #{code}",
+    milestone: "มีความคืบหน้าในงานหลายงวด #{code}",
     invite_confirmed: "ครีเอเตอร์เปิดออเดอร์ #{code} จากคำเชิญที่คุณกดรับแล้ว",
     quote_issued: "ครีเอเตอร์ส่งใบเสนอราคางาน #{code} มาแล้ว",
     quote_accepted: "ลูกค้ายอมรับใบเสนอราคางาน #{code} แล้ว",
@@ -1487,9 +1490,9 @@ const en: Dictionary = {
     reasonHint: "Recorded in the history — who acted and why",
     reasonRequired: "Give a reason of at least 3 characters",
     confirm: "Confirm",
-    suspendShopHint: "Stops new orders and hides the shop from search — orders already in flight carry on",
+    suspendShopHint: "Hides the shop from search and stops new orders. Milestone actions and new download links pause until the suspension is lifted.",
     suspendUserHint: "Signs the account out immediately and blocks it from signing back in",
-    blockedPaidWork: "Cannot suspend this account — work is fully paid but the files have not been released. Suspending now loses the client their money. Suspend the shop first to stop new orders, then let the outstanding work finish.",
+    blockedPaidWork: "Cannot suspend this account. A client has paid but the final files have not been released. Check outstanding work and payments first.",
     actionFailed: "That did not go through",
   },
 
@@ -2246,6 +2249,7 @@ const en: Dictionary = {
   waitlist: waitlistEn,
   sale: saleEn,
   auction: auctionEn,
+  mil: milestoneEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",
@@ -2291,7 +2295,7 @@ const en: Dictionary = {
     sendTooFast: "Too many messages — wait a moment and try again",
     send: "Send",
     milestones: "Milestones",
-    milestonesDesc: "Split the job into stages with their own deposits and due dates",
+    milestonesDesc: "Agree on a price, deadline and acceptance criteria for each stage. The deposit counts toward the total.",
     systemEvent: "System",
     noQuoteYet: "No quote sent yet",
     needsQuote: "Needs quote",
@@ -2676,6 +2680,7 @@ const en: Dictionary = {
     auction_ending: "An auction you bid on is ending soon. Check the latest closing time.",
     auction_offered: "You have a second chance at your original bid. Review the offer before accepting.",
     auction_won: "You secured an auction slot. Check order #{code} for the transfer deadline.",
+    milestone: "Milestone update for order #{code}",
     invite_confirmed: "The creator opened order #{code} from the invite you accepted",
     quote_issued: "The creator sent a quote for order #{code}",
     quote_accepted: "The client accepted your quote for order #{code}",

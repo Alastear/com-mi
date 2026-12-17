@@ -1,4 +1,5 @@
 import type { PaymentRow } from "@/components/app/payment-panel";
+import type { Agreement } from "@/lib/milestones/rules";
 import { paymentState } from "./money";
 
 type PaymentRecordRow = {
@@ -23,11 +24,12 @@ type PaymentRecordRow = {
  * เหตุผลที่ครีเอเตอร์เขียนตอนปฏิเสธ/ยกเลิก **ส่งไปทั้งสองฝั่งโดยตั้งใจ**
  * ช่องกรอกบอกครีเอเตอร์ไว้แล้วว่าลูกค้าจะเห็น
  */
-export function toPaymentRows(records: PaymentRecordRow[]): PaymentRow[] {
+export function toPaymentRows(records: PaymentRecordRow[], allocations?: Agreement["allocations"]): PaymentRow[] {
   return records.map((p) => {
     const state = paymentState(p);
     return {
       id: p.id,
+      allocations: allocations?.[p.id],
       amountCents: p.amountCents,
       method: p.method,
       paidAt: p.paidAt.toISOString(),

@@ -15,6 +15,7 @@ import { useLocale } from "@/lib/i18n/client";
 import { fill, type Dictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatRelative } from "@/lib/format";
 import { newId } from "@/lib/db/id";
+import type { Allocation } from "@/lib/milestones/rules";
 import {
   confirmPayment,
   recordPayment,
@@ -34,6 +35,7 @@ import { cn } from "@/lib/utils";
 
 export type PaymentRow = {
   id: string;
+  allocations?: Allocation[];
   amountCents: number;
   method: string;
   paidAt: string;
@@ -145,7 +147,9 @@ export function PaymentPanel({
   finalApproved = false,
   closed = false,
   listing = false,
+  milestone,
 }: {
+  milestone?: { agreement: string; target?: number; due: number };
   code: string;
   viewer: "creator" | "client";
   totalCents: number;
@@ -169,7 +173,7 @@ export function PaymentPanel({
   const order = { totalCents, amountPaidCents: paidCents, depositCents };
   const outstanding = outstandingCents(order);
   // ยังไม่ถึงมัดจำ = ยอดที่ควรโอนรอบนี้คือมัดจำ ไม่ใช่ยอดเต็ม
-  const dueNow = dueNowCents(order);
+  const dueNow = milestone?.due ?? dueNowCents(order);
   const dueIsDeposit = depositCents > 0 && paidCents < depositCents;
   // มีได้แถวเดียว — server ไม่รับแจ้งเพิ่มระหว่างที่ยังมีรายการรอตอบ
   const pendingReport = payments.find((p) => p.state === "pending");
@@ -242,15 +246,20 @@ export function PaymentPanel({
               {t.payment.reportedPendingHint}
             </p>}
           </div>
-        ) : !dueIsDeposit && !finalApproved ? (
+        ) : milestone && !dueNow ? (
+          <p className="text-sm text-muted-foreground">{t.mil.noDue}</p>
+        ) : !milestone && !dueIsDeposit && !finalApproved ? (
           <p className="rounded-lg border bg-muted/30 p-3 text-sm">{locale === "th" ? "กรุณาตรวจและยืนยันภาพตัวอย่างงานก่อนแจ้งชำระยอดสุดท้าย" : "Review and approve the preview before reporting the final payment."}</p>
         ) : hasPayout ? (
           <ReportForm
+            key={`${milestone?.agreement}:${milestone?.target}:${dueNow}`}
+            agreement={milestone?.agreement}
+            target={milestone?.target}
             code={code}
             currency={currency}
             qr={qr}
             dueNow={dueNow}
-            outstanding={outstanding}
+            outstanding={milestone ? dueNow : outstanding}
             money={money}
             channels={channels}
           />
@@ -275,7 +284,8 @@ export function PaymentPanel({
                 viewer={viewer}
                 // ยืนยันแถวนี้แล้วเกินราคางานไหม — server ปฏิเสธอยู่แล้ว แต่บอกก่อนกดดีกว่า
                 fits={fitsUnderTotal(p.amountCents, paidCents, totalCents)}
-                awaitingApproval={!finalApproved && p.amountCents + paidCents >= totalCents}
+                readOnly={!!milestone && !!pendingReport && p.state === "verified"}
+                awaitingApproval={!milestone && !finalApproved && p.amountCents + paidCents >= totalCents}
                 listing={listing}
                 money={money}
               />
@@ -297,11 +307,12 @@ export function PaymentPanel({
             {t.payment.recordBlockedPending}
           </p>
         ) : (
-          <RecordForm code={code} currency={currency} dueNow={dueNow} outstanding={Math.min(outstanding, depositCents - paidCents)} money={money} />
+          <RecordForm key={`${milestone?.agreement}:${dueNow}`} agreement={milestone?.agreement} target={milestone?.target}
+            code={code} currency={currency} dueNow={dueNow} outstanding={Math.min(outstanding, depositCents - paidCents)} money={money} />
         )
       ) : null}
 
-      {viewer === "creator" && outstanding > 0 && !dueIsDeposit && !pendingReport ? (
+      {!milestone && viewer === "creator" && outstanding > 0 && !dueIsDeposit && !pendingReport ? (
         <p className="rounded-lg border bg-muted/30 p-3 text-sm">
           {locale === "th" ? "รอลูกค้ากดแจ้งชำระยอดสุดท้ายก่อน จึงจะยืนยันรับเงินได้ ตรวจยอดเงินเข้าบัญชีจริงก่อนยืนยัน" : "Wait for the client's final payment report before confirming receipt. Check your account balance before confirming."}
         </p>
@@ -353,6 +364,8 @@ function useRequestId() {
 }
 
 function ReportForm({
+  agreement,
+  target,
   code,
   currency,
   qr,
@@ -361,6 +374,8 @@ function ReportForm({
   money,
   channels,
 }: {
+  agreement?: string;
+  target?: number;
   code: string;
   currency: string;
   qr: React.ReactNode;
@@ -382,6 +397,8 @@ function ReportForm({
     run(
       () =>
         recordPayment({
+          agreement,
+          target,
           code,
           amountCents,
           method: selected?.method ?? method,
@@ -405,7 +422,7 @@ function ReportForm({
         <Input
           id="pay-amount"
           value={amount.value}
-          onChange={(e) => amount.setValue(e.target.value.replace(/[^\d]/g, ""))}
+          onChange={(e) => amount.setValue(e.target.value)}
           inputMode="numeric"
           autoComplete="off"
           aria-invalid={amount.error ? true : undefined}
@@ -511,6 +528,11 @@ function PaymentItem({
         </span>
         <StateBadge state={row.state} />
       </div>
+      {row.allocations?.map(part => (
+        <p key={part.position} className={cn("mt-1 text-xs text-muted-foreground", struck && "line-through")}>
+          {t.mil.stage} {part.position} · {money(part.amountCents)}
+        </p>
+      ))}
       {/* เวลาสัมพัทธ์เดินระหว่างเรนเดอร์กับ hydrate — ต่างกันได้โดยไม่ผิด */}
       <p className="mt-0.5 text-xs text-muted-foreground" suppressHydrationWarning>
         {t.payment.recordedAt} {formatRelative(row.paidAt, locale)}
@@ -649,12 +671,16 @@ function PaymentItem({
  * เพดานของช่องกรอกยังเป็นยอดคงค้าง — ลูกค้าจ่ายเต็มก้อนเดียวก็บันทึกได้
  */
 function RecordForm({
+  agreement,
+  target,
   code,
   currency,
   dueNow,
   outstanding,
   money,
 }: {
+  agreement?: string;
+  target?: number;
   code: string;
   currency: string;
   dueNow: number;
@@ -691,6 +717,8 @@ function RecordForm({
     run(
       () =>
         recordPayment({
+          agreement,
+          target,
           code,
           amountCents,
           method: "other",
@@ -718,7 +746,7 @@ function RecordForm({
         <Input
           id="record-amount"
           value={amount.value}
-          onChange={(e) => amount.setValue(e.target.value.replace(/[^\d]/g, ""))}
+          onChange={(e) => amount.setValue(e.target.value)}
           inputMode="numeric"
           autoComplete="off"
           aria-invalid={amount.error ? true : undefined}

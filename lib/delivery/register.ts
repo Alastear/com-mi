@@ -1,6 +1,8 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { uploadGuard } from "@/lib/milestones/store";
+
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/id";
@@ -95,12 +97,12 @@ export async function registerDeliveryFile(
       ? { ok: false, error: "busy" }
       : { ok: false, error: "forbidden" };
   }
-  if ((intent.kind !== "final" && intent.kind !== "wip") || !intent.orderId || !intent.uploadId) {
+  if (!["final","milestone","wip"].includes(intent.kind) || !intent.orderId || !intent.uploadId) {
     return { ok: false, error: "forbidden" };
   }
 
   try {
-    const res = await registerClaimed(intent as ClaimedIntent, v.parts, userId, session.user.plan);
+    const res = await registerClaimed(intent as ClaimedIntent, v.parts, userId, session.session.id, session.user.plan);
     /**
      * ทุกผลที่ไม่ผ่านจาก `registerClaimed` เป็นล้มถาวร (ไฟล์ถูกทิ้งไปแล้ว) — ปิดคำขอด้วย
      * ถ้าคำตอบนี้หายกลางทาง ครั้งถัดไปจะได้ `forbidden` ทันที แทนที่จะได้ `busy` ไปอีกสิบกว่านาที
@@ -146,6 +148,7 @@ async function registerClaimed(
   intent: ClaimedIntent,
   rawParts: Array<{ partNumber: number; etag: string }>,
   userId: string,
+  sessionId: string,
   plan: string | null | undefined,
 ): Promise<RegisterDeliveryResult> {
   const { key, uploadId } = intent;
@@ -282,6 +285,7 @@ async function registerClaimed(
              ${intent.bytes}::int, ${intent.filename.slice(0, MAX_FILENAME_LENGTH)}::text,
              ${intent.kind === "wip" ? "linked" : "orphan"}::text, ${intent.kind === "wip"}::boolean
       where exists (select 1 from "order" o where o.id = ${intent.orderId} and o.status in (${statuses}))
+        and ${await uploadGuard(intent.orderId,intent.kind,{userId,sessionId},{intent:intent.id})}
         and not exists (select 1 from media m where m.pathname = ${key})
         and ${intentLive}
         and ${withinQuotaSql(userId, intent.bytes, planLimits(plan).storage_bytes)}
@@ -343,7 +347,7 @@ export async function listDeliveryFiles(code: string) {
   if (!order || order.page.userId !== session.user.id) return [];
 
   return db.query.media.findMany({
-    where: and(eq(schema.media.orderId, order.id), eq(schema.media.kind, "final")),
+    where: and(eq(schema.media.orderId, order.id), inArray(schema.media.kind, ["final","milestone"])),
     columns: { id: true, filename: true, bytes: true, contentType: true, status: true },
   });
 }

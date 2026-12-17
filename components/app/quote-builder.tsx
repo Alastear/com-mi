@@ -16,6 +16,8 @@ import { depositFor } from "@/lib/orders/pricing";
 import { issueQuoteFailure } from "@/lib/orders/labels";
 import { issueQuote, withdrawQuote } from "@/lib/orders/quote";
 import { cn } from "@/lib/utils";
+import { total, type Stage } from "@/lib/milestones/rules";
+import { StageEditor, useStageEditor } from "./milestone-terms";
 
 /**
  * ตัวเขียนใบเสนอราคาของครีเอเตอร์
@@ -45,7 +47,11 @@ export function QuoteBuilder({
   initialLines,
   initialDepositPercent,
   outstandingCents,
+  milestones,
+  draft,
 }: {
+  milestones?: boolean;
+  draft?: Stage[] | null;
   code: string;
   currency: string;
   /** บรรทัดตั้งต้น — ใบที่เปิดอยู่ถ้ามี ไม่งั้นใช้รายการที่ลูกค้าสั่ง */
@@ -66,6 +72,9 @@ export function QuoteBuilder({
       : [newRow()],
   );
   const [depositPercent, setDepositPercent] = useState(initialDepositPercent);
+  const [split, setSplit] = useState(!!draft);
+  const editor = useStageEditor(draft);
+  const { stages } = editor;
   const [expiresInDays, setExpiresInDays] = useState<number>(14);
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
@@ -78,7 +87,7 @@ export function QuoteBuilder({
    * ไม่งั้นครีเอเตอร์ที่ใส่ยอดแล้วยังไม่ได้พิมพ์ชื่อจะเห็นยอดรวมที่มากกว่าใบที่ออกจริง
    * แล้วกดส่งด้วยความเข้าใจว่าได้เงินเท่าที่เห็น — พรีวิวที่ไม่ตรงกับของจริงแย่กว่าไม่มีพรีวิว
    */
-  const totalBaht = rows.reduce((n, r) => {
+  const totalBaht = split ? total(stages)/100 : rows.reduce((n, r) => {
     if (r.label.trim() === "") return n;
     const v = Number(r.baht);
     return n + (Number.isFinite(v) ? Math.trunc(v) : 0);
@@ -94,7 +103,8 @@ export function QuoteBuilder({
     start(async () => {
       const res = await issueQuote({
         code,
-        lines: rows.map((r) => ({
+        stages: split ? stages : undefined,
+        lines: split ? stages.map(({label,amountCents})=>({label,amountCents})) : rows.map((r) => ({
           label: r.label,
           amountCents: Math.trunc(Number(r.baht) || 0) * 100,
         })),
@@ -155,6 +165,14 @@ export function QuoteBuilder({
         </div>
       ) : null}
 
+      {(milestones || draft) && <div className="flex flex-wrap gap-2">
+        <Button variant={split?"outline":"default"} aria-pressed={!split} onClick={()=>setSplit(false)}>{t.mil.single}</Button>
+        <Button variant={split?"default":"outline"} aria-pressed={split} disabled={!milestones && !draft} onClick={()=>setSplit(true)}>{t.mil.split}</Button>
+      </div>}
+      {split ? <>
+        {!milestones && <p className="text-sm text-muted-foreground">{t.mil.inactive}</p>}
+        <StageEditor editor={editor} currency={currency} />
+      </> : <>
       <div className="space-y-2">
         {rows.map((r) => (
           <div key={r.key} className="flex items-center gap-2">
@@ -162,6 +180,7 @@ export function QuoteBuilder({
               value={r.label}
               onChange={(e) => patch(r.key, { label: e.target.value })}
               placeholder={t.quote.linePlaceholder}
+              aria-label={t.quote.linePlaceholder}
               maxLength={120}
               className="flex-1"
             />
@@ -198,6 +217,7 @@ export function QuoteBuilder({
         <Plus className="size-4" />
         {t.quote.addLine}
       </Button>
+      </>}
 
       <Separator />
 
@@ -265,7 +285,7 @@ export function QuoteBuilder({
         />
       </div>
 
-      <Button onClick={submit} disabled={pending || totalBaht <= 0} className={cn("w-full")}>
+      <Button onClick={submit} disabled={pending || totalBaht <= 0 || (split && (!milestones || !editor.valid))} className={cn("w-full")}>
         {pending ? <Loader2 className="size-4 animate-spin" /> : null}
         {/* ส่งทับใบเดิมคือคนละเรื่องกับส่งครั้งแรก — ปุ่มต้องบอกว่ากำลังจะทับ */}
         {outstandingCents !== null ? t.quote.resend : t.quote.send}

@@ -11,6 +11,11 @@ import { deleteObjects, presignPrivateGet } from "@/lib/storage/r2";
 import { canUploadDelivery, DELIVERY_UPLOAD_STATUSES } from "@/lib/delivery/path";
 import { ATTACH_MAX, uniqueIds } from "@/lib/delivery/plan";
 import { lockOrder } from "@/lib/orders/lock";
+import { isStaged, milestonesReady, uploadGuard } from "@/lib/milestones/store";
+import { member, staged } from "@/lib/milestones/access";
+import { issuanceSql } from "@/lib/milestones/work";
+import { MAX_STAGE_FILES } from "@/lib/milestones/rules";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { affectedRows } from "@/lib/uploads/intent";
 import { isOrderCode } from "@/lib/orders/code";
 import { canRelease } from "@/lib/orders/release";
@@ -30,6 +35,8 @@ import type { OrderStatus } from "@/lib/types";
  */
 
 const AttachSchema = z.object({
+  kind: z.enum(["final","milestone"]).default("final"),
+  stageKey: z.string().min(1).max(90).optional(),
   code: z.string().refine(isOrderCode, "bad_code"),
   mediaIds: z.array(z.string().max(60)).min(1).max(ATTACH_MAX),
   note: z.string().trim().max(2000),
@@ -127,7 +134,7 @@ export async function attachDelivery(input: z.input<typeof AttachSchema>): Promi
       inArray(schema.media.id, ids),
       eq(schema.media.orderId, order.id),
       eq(schema.media.ownerUserId, userId),
-      eq(schema.media.kind, "final"),
+      eq(schema.media.kind, v.kind),
       eq(schema.media.access, "private"),
     ),
   });
@@ -144,12 +151,13 @@ export async function attachDelivery(input: z.input<typeof AttachSchema>): Promi
   const allUsable = sql`(
     select count(*) from media m
     where m.id in (${idList}) and m.order_id = ${order.id} and m.owner_user_id = ${userId}
-      and m.kind = 'final' and m.access = 'private'
+      and m.kind = ${v.kind} and m.access = 'private'
       and ${notInAnyRoundSql(order.id)}
   ) = ${ids.length}::bigint`;
-  const accepts = orderAcceptsFilesSql(order.id);
+  const accepts = sql`${orderAcceptsFilesSql(order.id)} and ${await uploadGuard(order.id,v.kind,
+    {userId,sessionId:session.session.id},{stageKey:v.stageKey})}`;
   const idsJson = JSON.stringify(ids);
-  const deliveryId = newId("dlv");
+  const deliveryId = newId(v.kind === "milestone" ? "msd" : "dlv");
 
   /**
    * batch เดียวใต้ lock ของออเดอร์ — การลบไฟล์ค้าง (`removeDeliveryFile`) และการบันทึกไฟล์ใหม่
@@ -169,6 +177,7 @@ export async function attachDelivery(input: z.input<typeof AttachSchema>): Promi
           order by d.created_at desc limit 1
         )
         and released_at is null
+        and (not ${staged(order.id)} or jsonb_array_length(media_ids)+${ids.length}::int<=${MAX_STAGE_FILES}::int)
         and ${accepts}
         and ${allUsable}
       returning id
@@ -254,13 +263,14 @@ export async function removeDeliveryFile(code: string, mediaId: string): Promise
       with gone as (
         delete from media m
         where m.id = ${mediaId} and m.order_id = ${order.id} and m.owner_user_id = ${userId}
-          and m.kind = 'final' and m.access = 'private'
+          and m.kind in ('final','milestone') and m.access = 'private'
+          and (not ${staged(order.id)} or ${member(order.id,{userId,sessionId:session.session.id},"creator")})
           and ${notInAnyRoundSql(order.id)}
-        returning m.pathname, m.bytes, m.content_type, m.filename
+        returning m.pathname, m.bytes, m.content_type, m.filename, m.kind
       )
       insert into upload_intent
         (id, user_id, bucket, key, kind, order_id, content_type, bytes, filename, expires_at, consumed_at)
-      select ${newId("upl")}::text, ${userId}::text, 'private', g.pathname, 'final', ${order.id}::text,
+      select ${newId("upl")}::text, ${userId}::text, 'private', g.pathname, g.kind, ${order.id}::text,
              g.content_type, g.bytes, g.filename, now(), now()
       from gone g
       on conflict (key) do update
@@ -329,6 +339,9 @@ export async function takeOutOfRound(code: string, mediaId: string): Promise<Rem
 
   const db = getDb();
   const idJson = JSON.stringify([mediaId]);
+  const editable = await isStaged(order.id) ? sql`${member(order.id,{userId,sessionId:session.session.id},"creator")}
+    and not exists(select from order_milestone m join "order" o on o.id=m.order_id
+    where m.order_id=${order.id} and m.phase in ('review','approved') and o.status<>'cancelled')` : sql`true`;
 
   /**
    * คำสั่งที่ 2 ตัด id ออก (`jsonb - text` ตัดทุกตัวที่ตรง) เฉพาะรอบที่ยังไม่ปล่อย
@@ -342,6 +355,7 @@ export async function takeOutOfRound(code: string, mediaId: string): Promise<Rem
       update delivery d set media_ids = d.media_ids - ${mediaId}::text
       where d.order_id = ${order.id} and d.released_at is null
         and d.media_ids @> ${idJson}::jsonb
+        and ${editable}
       returning d.id
     `),
     db.execute(sql`
@@ -373,6 +387,7 @@ export async function deliverAndRelease(code: string, deliveryId: string): Promi
 
   // อ่านเงินสด ๆ จาก DB ตรงนี้ ไม่ใช้ค่าที่หน้าเว็บถืออยู่
   if (!canRelease(order)) return { ok: false, error: "not_paid" };
+  if (await isStaged(order.id)) return { ok: false, error: "not_allowed" };
 
   const db = getDb();
   const dlv = await db.query.delivery.findFirst({
@@ -570,13 +585,21 @@ export async function requestDeliveryDownload(
    * (เช่น ยกเลิกการยืนยัน) ชั้นที่สองจะจับได้ทันทีโดยไม่ต้องไปไล่ล้าง releasedAt
    */
   if (dlv.releasedAt === null) return { ok: false, error: "not_released" };
-  if (!canRelease(order)) return { ok: false, error: "not_paid" };
+  const milestones = await isStaged(order.id);
+  if (milestones ? !await milestonesReady() : !canRelease(order)) return { ok: false, error: "not_paid" };
+  if (milestones) {
+    const limit = LIMITS.milestoneDownload;
+    if (!(await rateLimit(`mil-download:${session.user.id}`, limit.limit, limit.windowSeconds)).ok) {
+      return { ok: false, error: "rate_limited" };
+    }
+  }
 
   const media = await db.query.media.findFirst({
     where: and(
       eq(schema.media.id, mediaId),
       eq(schema.media.orderId, order.id),
-      eq(schema.media.kind, "final"),
+      inArray(schema.media.kind, milestones ? ["final","milestone"] : ["final"]),
+      eq(schema.media.access, "private"),
     ),
     columns: { pathname: true, filename: true, contentType: true },
   });
@@ -605,13 +628,16 @@ export async function requestDeliveryDownload(
    * บันทึกทุกครั้งที่ออก URL — ถังส่วนตัวไม่มี log การโหลดให้เราอ่าน
    * ถ้าวันหนึ่งมีข้อพิพาทว่างานหลุด นี่คือสิ่งเดียวที่ตอบได้ว่าออกให้ใครเมื่อไร
    */
-  await db.insert(schema.deliveryIssuance).values({
-    id: newId("iss"),
-    deliveryId: dlv.id,
-    mediaId,
-    userId: session.user.id,
-    validUntil: new Date(validUntil),
-  });
+  if (milestones) {
+    const v = { userId:session.user.id,sessionId:session.session.id };
+    const [, issued] = await db.batch([lockOrder(order.id),
+      db.execute(issuanceSql(v,order.id,dlv.id,mediaId,new Date(validUntil).toISOString()))]);
+    if (!issued.rows.length) return { ok:false, error:"not_paid" };
+  } else {
+    await db.insert(schema.deliveryIssuance).values({
+      id: newId("iss"), deliveryId: dlv.id, mediaId, userId: session.user.id, validUntil: new Date(validUntil),
+    });
+  }
 
   // บันทึกครั้งแรกที่ลูกค้าโหลดเท่านั้น — ครีเอเตอร์กดดูไฟล์ตัวเองไม่นับ
   if (!preview && dlv.downloadedAt === null && order.isClient) {

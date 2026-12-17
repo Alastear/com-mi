@@ -30,6 +30,9 @@ import { ListingContract } from "@/components/listing-contract";
 import { orderContract } from "@/lib/listings/server";
 import { orderVersion } from "@/lib/orders/version";
 import { QuoteCard } from "@/components/app/quote-card";
+import { Milestones } from "@/components/app/milestones";
+import { milestoneView } from "@/lib/milestones/store";
+import { milestonePanels } from "@/lib/milestones/rules";
 import { ClientReviewCard } from "@/components/app/order-review";
 import { getReviewForOrder } from "@/lib/queries/reputation";
 import { paidOnce, reviewEligibility } from "@/lib/reputation/review-rules";
@@ -75,13 +78,15 @@ export default async function ClientRequestPage({ params }: Props) {
   // ใบเสนอราคาที่ยังกดได้ — ดึงเฉพาะตอนอยู่ในสถานะที่กดได้จริง ไม่งั้นเสีย query เปล่า
   const liveQuote = order.status === "quoted" ? await getLiveQuote(order.id) : null;
   // ยอดใน QR ต้องเป็นตัวเดียวกับที่แผงชำระเงินโชว์ — ใช้ฟังก์ชันเดียวกัน ไม่คำนวณซ้ำสองที่
-  const amountDue = dueNowCents(order);
+  const mil = await milestoneView(order.id, session.user.id, liveQuote?.id);
+  const panels = milestonePanels(mil.plan,order);
+  const amountDue = panels?.payment.due ?? dueNowCents(order);
   const payout = payoutChannels(order.currency, order.page);
   const status = contract?.elapsed ? "expired" : order.status as OrderStatus;
   const mode = paymentMode(status);
   const closed = contract && status === "expired" ? { title: t.sale.expired, body: t.sale.expiredBody }
     : closedText(t, status, completionOf(order.messages));
-  const payments = toPaymentRows(order.payments);
+  const payments = toPaymentRows(order.payments, mil.plan?.allocations);
   // Only a newly submitted request is waiting for the first response.
   const title = closed?.title ?? (status === "requested" ? t.order.sent : t.order.details);
   const hint = closed?.body ?? (status === "requested" ? t.order.sentHint : null);
@@ -95,7 +100,7 @@ export default async function ClientRequestPage({ params }: Props) {
    */
   const due = contract && !order.depositMetAt ? null : dueLabel(
     t,
-    withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents),
+    withOpenQuoteDeposit({ ...order, status }, liveQuote?.depositCents, mil.draft?.at(-1)?.day),
     new Date(),
     "client",
   );
@@ -184,7 +189,7 @@ export default async function ClientRequestPage({ params }: Props) {
 
       {contract && <ListingContract value={contract} locale={locale} />}
       <Card className="mt-4 gap-3 p-6">
-        <h2 className="font-medium">{t.order.breakdown}</h2>
+        <h2 className="font-medium">{mil.draft ? t.mil.original : t.order.breakdown}</h2>
         <ul className="space-y-2 text-sm">
           {order.items.map((item) => (
             <li key={item.id} className="flex justify-between gap-3">
@@ -234,7 +239,9 @@ export default async function ClientRequestPage({ params }: Props) {
         ฝั่งหนึ่งกดได้อีกฝั่งกดไม่ได้เพราะเขียนรายการปุ่มไว้คนละที่
       */}
       <div className="mt-4 space-y-4">
-        <WorkPreviewPanel code={order.code} viewer="client" status={order.status as OrderStatus} />
+        {mil.plan && <Milestones key={panels?.key} plan={mil.plan} code={code} creator={false} currency={order.currency}
+          paid={order.amountPaidCents} deposit={order.depositCents} status={status} round={openRound}/>}
+        <WorkPreviewPanel key={`preview:${panels?.key}`} milestone={panels?.preview} code={order.code} viewer="client" status={order.status as OrderStatus} />
         <OrderThread
           code={order.code}
           currency={order.currency}
@@ -256,6 +263,9 @@ export default async function ClientRequestPage({ params }: Props) {
       {liveQuote ? (
         <div className="mt-4">
           <QuoteCard
+            key={liveQuote.id}
+            stages={mil.draft}
+            enabled={mil.enabled}
             code={order.code}
             currency={order.currency}
             expired={liveQuote.expired}
@@ -308,6 +318,7 @@ export default async function ClientRequestPage({ params }: Props) {
       <Card id="payment" className="mt-4 scroll-mt-24 gap-3 p-6">
         <h2 className="font-medium">{t.payment.title}</h2>
         <PaymentPanel
+          milestone={panels?.payment}
           listing={!!contract}
           finalApproved={Boolean(order.approvedPreviewId) || ["accepted", "delivered", "completed"].includes(order.status)}
           code={order.code}
@@ -329,7 +340,7 @@ export default async function ClientRequestPage({ params }: Props) {
             ...(payout.wallet ? [{ method: "true_wallet" as const, label: "TrueMoney Wallet", details: <div className="rounded-lg border p-4"><p className="font-medium">TrueMoney Wallet</p><p className="mt-1 select-all text-lg font-semibold tabular-nums">{payout.wallet}</p><p className="text-sm">{order.page.trueWalletName}</p></div> }] : []),
           ]}
           qr={
-            payout.promptpay ? (
+            payout.promptpay && amountDue>0 ? (
               <PromptPayQR
                 type={(order.page.promptpayType ?? "phone") as PromptPayType}
                 id={payout.promptpay}
@@ -346,6 +357,7 @@ export default async function ClientRequestPage({ params }: Props) {
       {releasedRound || openRound ? (
         <Card className="mt-4 gap-3 p-6">
           <DeliveryPanel
+            milestone={panels?.delivery}
             code={order.code}
             viewer="client"
             openRound={openRound}
@@ -362,6 +374,7 @@ export default async function ClientRequestPage({ params }: Props) {
 
       <Card className="mt-4 p-4 empty:hidden">
         <OrderActions
+          milestone={panels?.actions}
           listing={contract ? { pending: contract.pending, paid: canRelease(order) } : undefined}
           code={order.code}
           status={status}

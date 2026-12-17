@@ -15,7 +15,7 @@ export const CAPABILITIES = {
   hide_badge: { roadmap: "BDG", implemented: true, status: "planned", entitlement: "hide_badge" },
   custom_brief: { roadmap: "BRF", implemented: true, status: "planned", entitlement: "custom_form" },
   reference_uploads: { roadmap: "REF", implemented: true, status: "planned", entitlement: null },
-  milestones: { roadmap: "MIL", implemented: false, status: "planned", entitlement: "milestones" },
+  milestones: { roadmap: "MIL", implemented: true, status: "planned", entitlement: "milestones" },
   web_push: { roadmap: "PUSH", implemented: true, status: "planned", entitlement: "push_notifications" },
   discord: { roadmap: "DSC", implemented: true, status: "planned", entitlement: "discord_webhook" },
   listings: { roadmap: "LST", implemented: true, status: "planned", entitlement: null },

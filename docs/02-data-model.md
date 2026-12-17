@@ -20,10 +20,11 @@ usage_counter
                               ──────────
                     order ──┬─ order_item      (snapshot ราคา)
                             ├─ order_answer    (คำตอบฟอร์มบรีฟ)
-                            ├─ milestone
-                            ├─ revision
+                            ├─ order_quote ── milestone_agreement_version
+                            ├─ order_milestone ── milestone_delivery
                             ├─ message ── media
-                            ├─ payment_record
+                            ├─ payment_record ── payment_allocation
+                            ├─ milestone_refund
                             ├─ delivery
                             └─ review
 
@@ -204,13 +205,17 @@ Index: `(creatorPageId, status, createdAt)`, `(clientUserId, createdAt)`, `code`
 
 เก็บ `fieldLabel` ด้วยเหตุผลเดียวกับข้างบน — ครีเอเตอร์แก้ฟอร์มได้ แต่ออเดอร์เก่าต้องอ่านรู้เรื่อง
 
-### `milestone`
-| id | orderId | title | amountCents | dueAt | status (`pending`\|`submitted`\|`approved`) | sortOrder | approvedAt |
+### [งานหลายงวด](../lib/db/schema/milestone.ts) — 0039
 
-เช่น sketch 30% → lineart 30% → final 40%
+| ตาราง | เงื่อนไข |
+|---|---|
+| `milestone_agreement_version` | ตรึงเงื่อนไข 2–8 งวด สกุลเงิน ยอดรวม มัดจำ และผู้เสนอ ตัดสินได้ครั้งเดียว ฉบับปัจจุบันคือ `accepted` รุ่นสูงสุด มีข้อเสนอแก้ไขค้างได้หนึ่งฉบับ |
+| `order_milestone` | คีย์ `(order_id, position)` เก็บขั้นงาน รุ่น จำนวนแก้ที่ใช้ และภาพ/รายการไฟล์ที่เข้าสู่การตรวจ |
+| `payment_allocation` | คีย์ `(payment_id, position)` หนึ่งยอดข้ามงวดได้ เก็บรุ่นที่ใช้จัดสรร ไม่เปลี่ยนแถวเดิมเมื่อ void |
+| `milestone_delivery` | ผูกหนึ่งชุดที่ปล่อยจริงกับงวดและรุ่นที่ตกลง ไม่ซ้ำทั้งรหัสการส่งและคู่งาน/งวด |
+| `milestone_refund` | UUID กันส่งซ้ำ ระบุผู้บันทึก จำนวนและหลักฐานอ้างอิงการคืนภายนอกหลังยกเลิก ไม่ลดยอดรับหรือออกคำสั่งโอน |
 
-### `revision`
-| id | orderId | milestoneId nullable | requestedByUserId | note | attachmentMediaIds text[] | status (`open`\|`addressed`\|`rejected`) | isBillable | createdAt |
+[มุมมอง `milestone_balance`](../lib/db/migrations/0039_order_milestones.sql) อ่านยอดที่ยังยืนยันจริงของแต่ละงวด แยกจากการเคยได้รับจัดสรรที่ใช้ล็อกเงื่อนไข แม้ void แล้วก็ยังเก็บหลักฐานไว้ การขอแก้ใช้จำนวนครั้งต่อช่วงและ event ใน `message` ดู[กติกา](MILESTONES.md)
 
 ### `message` — เธรดผูกกับออเดอร์
 | id | orderId | senderUserId | body | attachmentMediaIds text[] | isSystemEvent | createdAt | readByCreatorAt | readByClientAt |
@@ -222,7 +227,6 @@ Index: `(creatorPageId, status, createdAt)`, `(clientUserId, createdAt)`, `code`
 |---|---|---|
 | id | text PK | |
 | orderId | text FK | |
-| milestoneId | text FK nullable | |
 | **method** | text | `promptpay` `bank_transfer` `paypal` `stripe_link` `kofi` `other` |
 | amountCents | int | |
 | paidAt | timestamptz | |

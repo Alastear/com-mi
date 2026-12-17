@@ -118,15 +118,16 @@ export function NotificationBell() {
     } finally { setSaving(false); }
   }
 
+  const badgeCount = unread > 99 ? "99+" : unread;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="relative"
-          aria-label={unread > 0 ? fill(t.notification.unread, { count: unread }) : t.notification.title}>
+          aria-label={unread > 0 ? fill(t.notification.unread, { count: badgeCount }) : t.notification.title}>
           <Bell className="size-4" />
           {unread > 0 ? (
             <span aria-hidden className="tabular absolute -top-0.5 -right-0.5 grid min-w-5 h-5 px-1 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-              {unread > 9 ? "9+" : unread}
+              {badgeCount}
             </span>
           ) : null}
         </Button>

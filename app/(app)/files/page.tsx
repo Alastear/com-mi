@@ -18,10 +18,10 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const q = (params.q ?? "").slice(0, 100);
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.page ?? "1") || 1));
-  const kinds = ["avatar", "banner", "portfolio", "service_cover", "listing", "wip", "final"];
+  const kinds = ["avatar", "banner", "portfolio", "service_cover", "listing", "wip", "milestone", "final"];
   const kindLabels: Record<string, string> = th
-    ? { avatar: "รูปโปรไฟล์", banner: "แบนเนอร์", portfolio: "ผลงานหน้าร้าน", service_cover: "ปกเมนู", listing: "ปก Adopts / YCH", wip: "ตัวอย่างงาน", final: "ไฟล์ส่งมอบ" }
-    : { avatar: "Profile photo", banner: "Banner", portfolio: "Portfolio", service_cover: "Service cover", listing: "Listing cover", wip: "Work preview", final: "Delivery" };
+    ? { avatar: "รูปโปรไฟล์", banner: "แบนเนอร์", portfolio: "ผลงานหน้าร้าน", service_cover: "ปกเมนู", listing: "ปก Adopts / YCH", wip: "ตัวอย่างงาน", milestone: "ไฟล์งวดย่อย", final: "ไฟล์ส่งมอบ" }
+    : { avatar: "Profile photo", banner: "Banner", portfolio: "Portfolio", service_cover: "Service cover", listing: "Listing cover", wip: "Work preview", milestone: "Milestone files", final: "Delivery" };
   const kind = kinds.includes(params.kind ?? "") ? params.kind : undefined;
   const db = getDb();
   const where = and(eq(schema.media.ownerUserId, user.id), q ? ilike(schema.media.filename, `%${q.replace(/[\\%_]/g, "\\$&")}%`) : undefined, kind ? eq(schema.media.kind, kind) : undefined);

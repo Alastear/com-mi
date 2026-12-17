@@ -172,6 +172,12 @@ export function eventText(
     return t.orderEvent[paymentEvent].replace("{amount}", shown).trim();
   }
   if (eventType === "order_created" && data?.source === "auction") return t.auction.booked;
+  if (eventType === "milestone" && data && Object.hasOwn(t.mil.event, data.action)) {
+    const name = t.mil.event[data.action as keyof typeof t.mil.event];
+    const stage = data.position ? `${t.mil.stage} ${data.position} · ` : "";
+    const amount = data.amount ? ` · ${formatMoney(Number(data.amount),currency,locale)}` : "";
+    return `${stage}${name}${amount}${data.reason ? ` · ${data.reason}` : ""}`;
+  }
   if (eventType === "order_created") return data?.source === "listing" ? t.sale.booked : t.orderEvent.order_created;
   if (eventType === "work_preview_uploaded") return t.orderEvent.work_preview_uploaded;
   if (eventType === "work_preview_approved") return t.orderEvent.work_preview_approved;

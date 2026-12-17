@@ -14,6 +14,7 @@ import { canEnrollPush } from "@/lib/notifications/push/server";
 import { canEnrollWaitlist } from "@/lib/waitlist/server";
 import { listingsReady } from "@/lib/listings/server";
 import { canEnrollAuctions } from "@/lib/auctions/store";
+import { milestonesReady } from "@/lib/milestones/store";
 
 export async function updateRollout(input: unknown) {
   const session = await requireAdmin();
@@ -21,6 +22,8 @@ export async function updateRollout(input: unknown) {
   if (!parsed.success) return { ok: false, error: "invalid" } as const;
   const v = parsed.data;
   const db = getDb();
+  if (v.capability === "milestones" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
+    && !await milestonesReady()) return { ok: false, error: "milestone_store" } as const;
   if (v.capability === "auctions" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
     && !await canEnrollAuctions(v.kind === "cohort" ? v.creatorPageId : undefined)) return { ok: false, error: "auction_store" } as const;
   if (v.capability === "listings" && (v.kind === "release" ? v.status !== "paused" : v.cohort !== "revoked")
@@ -56,6 +59,9 @@ export async function updateRollout(input: unknown) {
   } else if (v.capability === "listings" || v.capability === "auctions") {
     revalidatePath("/listings");
     revalidatePath("/(public)/[handle]", "layout");
+  } else if (v.capability === "milestones") {
+    revalidatePath("/orders", "layout");
+    revalidatePath("/my/requests", "layout");
   } else if (v.capability === "themes" || v.capability === "hide_badge") {
     revalidatePath("/settings");
     revalidatePath("/(public)/[handle]", v.capability === "themes" ? "layout" : "page");

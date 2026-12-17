@@ -74,7 +74,8 @@ export default async function MyRequestsPage() {
                     </p>
                   </div>
                   <span className="tabular text-sm">
-                    {formatMoney(o.totalCents, o.currency, locale)}
+                    {formatMoney(o.status === "quoted" && o.quotes[0]?.id.startsWith("mil_")
+                      ? o.quotes[0].totalCents : o.totalCents, o.currency, locale)}
                   </span>
                   <OrderStatusPill status={o.status as OrderStatus} />
                 </Link>

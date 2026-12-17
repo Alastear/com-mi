@@ -24,6 +24,7 @@ export const NOTIFICATION_TYPES = [
   "auction_ending",
   "auction_offered",
   "auction_won",
+  "milestone",
   /**
    * ครีเอเตอร์ยืนยันคำเชิญ ออเดอร์เกิดแล้ว — **ถึงลูกค้า**
    *
@@ -76,6 +77,7 @@ export type NotificationData = {
   auction_ending: Record<string, never>;
   auction_offered: Record<string, never>;
   auction_won: { code: string };
+  milestone: { code: string };
   invite_confirmed: { code: string };
   quote_issued: { code: string };
   quote_accepted: { code: string };

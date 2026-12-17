@@ -15,6 +15,7 @@ import { moneyGateSql } from "./release-sql";
 import { insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
 import { consumesRevision, revisionQuota } from "./revisions";
 import { lockOrder } from "./lock";
+import { member, noPending, staged } from "@/lib/milestones/access";
 import { orderVersion, versionIso } from "./version";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/types";
 
@@ -301,6 +302,11 @@ export async function transitionOrder(input: {
           consuming ? lt(schema.order.revisionsUsed, schema.order.revisionsAllowed) : undefined,
           moneyGateSql(to),
           moneyCas,
+          // Board moves, old clients and the "close using earlier files" shortcut
+          // must not skip a milestone. Only the final delivery is completable.
+          sql`(not ${staged(order.id)} or (${to === "cancelled" || (from === "delivered" && to === "completed")}
+            and ${member(order.id,{userId:session.user.id,sessionId:session.session.id},actor)}
+            and ${noPending(order.id)} and (${to !== "completed"} or ${schema.order.amountPaidCents}=${schema.order.totalCents})))`,
           afterRelease ? releasedSql : undefined,
         ),
       )

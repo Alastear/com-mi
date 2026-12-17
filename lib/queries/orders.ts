@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { isOrderCode } from "@/lib/orders/code";
 import { isInviteToken } from "@/lib/orders/invite-token";
@@ -105,6 +105,10 @@ export async function listOrdersForClient(clientUserId: string) {
     with: {
       service: { columns: { title: true } },
       items: { where: eq(schema.orderItem.kind, "base"), limit: 1, columns: { label: true } },
+      quotes: {
+        where: and(isNull(schema.orderQuote.supersededAt), isNull(schema.orderQuote.acceptedAt)),
+        columns: { id: true, totalCents: true }, limit: 1,
+      },
       page: { columns: { displayName: true }, with: { user: { columns: { handle: true } } } },
     },
   });
@@ -128,9 +132,13 @@ export async function listOrdersForBoard(creatorUserId: string) {
   });
   if (!page) return [];
 
-  return db.query.order.findMany({
+  const rows = await db.query.order.findMany({
     where: eq(schema.order.creatorPageId, page.id),
     orderBy: [desc(schema.order.priority), desc(schema.order.createdAt)],
+    extras: (o) => ({
+      staged: sql<boolean>`exists(select from order_quote mq where mq.order_id=${o.id}
+        and mq.accepted_at is not null and left(mq.id,4)='mil_')`.as("has_milestones"),
+    }),
     columns: {
       id: true,
       code: true,
@@ -157,17 +165,26 @@ export async function listOrdersForBoard(creatorUserId: string) {
       client: { columns: { name: true, image: true } },
       /**
        * มัดจำของใบที่ยังเปิดอยู่ — ป้ายกำหนดส่งของ `quoted` ต้องดูตัวนี้ ไม่ใช่มัดจำเมนูบนแถว
-       * (เหตุผลที่ `withOpenQuoteDeposit`) เงื่อนไขเดียวกับ `getLiveQuote` เอาแค่คอลัมน์เดียว
+       * (เหตุผลที่ `withOpenQuoteDeposit`) เงื่อนไขเดียวกับ `getLiveQuote`
        * ออเดอร์ที่ตอบรับแล้วไม่มีใบเปิด (ใบถูกยอมรับ) จึงไม่ได้แถวเกินมา
        */
       quotes: {
         where: and(isNull(schema.orderQuote.supersededAt), isNull(schema.orderQuote.acceptedAt)),
         orderBy: [desc(schema.orderQuote.createdAt)],
         limit: 1,
-        columns: { depositCents: true },
+        columns: { id: true, totalCents: true, depositCents: true },
       },
     },
   });
+  // Only fetch proposed deadlines for shops with open MIL quotes. An ordinary
+  // board must still load before the optional milestone migration is installed.
+  const ids = rows.flatMap(o => o.status === "quoted" && o.quotes[0]?.id.startsWith("mil_") ? [o.quotes[0].id] : []);
+  const agreement = schema.milestoneAgreement;
+  const days = ids.length ? await db.select({
+    id: agreement.id, day: sql<number>`(${agreement.stages}->-1->>'day')::int`,
+  }).from(agreement).where(inArray(agreement.id, ids)) : [];
+  const deadlines = new Map(days.map(({ id, day }) => [id, day]));
+  return rows.map(o => ({ ...o, quotedDay: deadlines.get(o.quotes[0]?.id) }));
 }
 
 /** ออเดอร์ที่ผู้ใช้คนนี้เป็น "ครีเอเตอร์" — เห็นทุกอย่างรวมโน้ตส่วนตัว */

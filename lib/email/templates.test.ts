@@ -48,6 +48,7 @@ const CALLER_DATA: { [T in NotificationType]: NotificationData[T] } = {
   auction_ending: {},
   auction_offered: {},
   auction_won: { code: CODE },
+  milestone: { code: CODE },
   invite_confirmed: { code: CODE },
   quote_issued: { code: CODE },
   quote_accepted: { code: CODE },

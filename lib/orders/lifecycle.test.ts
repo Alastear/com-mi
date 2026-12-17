@@ -504,9 +504,11 @@ describe("เลยกำหนด (คำนวณตอนแสดง)", () =
     const menuNoDeposit = due({ status: "quoted", depositCents: 0 });
     assert.equal(dueState(menuNoDeposit, now).kind, "after_accept", "แถวดิบ = ป้ายผิดแบบเดิม");
     assert.deepEqual(dueState(withOpenQuoteDeposit(menuNoDeposit, 30_000), now), { kind: "after_deposit", days: 7 });
+    assert.deepEqual(dueState(withOpenQuoteDeposit(menuNoDeposit, 30_000, 21), now), { kind: "after_deposit", days: 21 });
     // กลับกัน: เมนูมีมัดจำ ใบไม่มี → เริ่มนับตอนตอบรับ
     const menuDeposit = due({ status: "quoted", depositCents: 50_000 });
     assert.deepEqual(dueState(withOpenQuoteDeposit(menuDeposit, 0), now), { kind: "after_accept", days: 7 });
+    assert.deepEqual(dueState(withOpenQuoteDeposit(menuDeposit, 0, 5), now), { kind: "after_accept", days: 5 });
     // ไม่มีใบเปิด = ใช้แถวตามเดิม
     assert.equal(withOpenQuoteDeposit(menuDeposit, null), menuDeposit);
     assert.equal(withOpenQuoteDeposit(menuDeposit, undefined), menuDeposit);

@@ -84,14 +84,14 @@ describe("ยอมรับใบเสนอราคาที่แพ้ก�
 
   it("ออกใบใหม่ล็อกออเดอร์ก่อนแตะแถวใบ ทั้งสองเส้น", () => {
     const issue = src.slice(src.indexOf("export async function issueQuote"), src.indexOf("/* ── ยอมรับใบ"));
-    assert.match(issue, /db\.batch\(\[lock, supersede, insert, promote, event, check\]\)\)\[5\]/);
-    assert.match(issue, /db\.batch\(\[lock, supersede, insert, event, check\]\)\)\[4\]/);
+    assert.match(issue, /db\.batch\(\[lock, supersede, insert,\s+\.\.\.\(stages \? \[db.execute\(scheduleSql\(quoteId, stages\)\)\] : \[\]\),\s+\.\.\.\(from !== "quoted" \? \[promote\] : \[\]\), event, check\]\)/);
+    assert.match(issue, /issued = results\[results.length\s*-\s*1\]/);
   });
 
   it("ออกใบที่แพ้การแข่ง (ถอนใบ/ยกเลิกระหว่างทาง) ไม่เขียนอะไรเลย และไม่แจ้งเตือน", () => {
     const issue = src.slice(src.indexOf("export async function issueQuote"), src.indexOf("/* ── ยอมรับใบ"));
     // ด่านคือสถานะที่อ่านมา ไม่ใช่แค่ "ยัง quoted" — สองแท็บออกจาก reviewing พร้อมกันต้องแพ้หนึ่ง
-    assert.match(issue, /o\.status = \$\{from\}\)`/);
+    assert.match(issue, /o\.status = \$\{from\}\) and \$\{permission\}`/);
     // ปิดใบเก่า + เพิ่มใบใหม่ ผูกกับสถานะ, เปลี่ยนสถานะ + event ผูกกับใบที่ batch นี้เพิ่ม
     assert.match(issue, /isNull\(schema\.orderQuote\.acceptedAt\),\n\s+stillFrom,/);
     assert.match(issue, /insert into order_quote[\s\S]*where \$\{stillFrom\}/);
@@ -119,7 +119,9 @@ describe("ยอมรับใบเสนอราคาที่แพ้ก�
 
   it("ไม่มีแถวไหนถูกเขียน = ไม่แจ้งเตือน (ซึ่งส่งอีเมลด้วย)", () => {
     const bail = accept.indexOf("acceptedQuote.length === 0 || updatedOrder.length === 0");
-    const notifyAt = accept.indexOf("await notify(");
+    const consent = accept.indexOf("if (!consent.rows.length) return");
+    const notifyAt = accept.lastIndexOf("await notify(");
+    assert.ok(consent > 0 && accept.indexOf("await notify(") > consent && accept.indexOf("await notify(") < bail);
     assert.ok(bail > 0, "ต้องเช็คผลของ batch");
     assert.ok(notifyAt > bail, "notify ต้องอยู่หลังด่าน");
   });

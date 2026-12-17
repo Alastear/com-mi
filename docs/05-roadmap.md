@@ -176,7 +176,9 @@ sign-out ล้าง session ใน DB แล้วคุกกี้เดิ�
 - [x] **[Discord webhook](ROLLOUT-IMPLEMENTATION.md#dsc)**: เข้ารหัส `discord_connection.encrypted_target` สำหรับกลุ่มทดลอง
 - [ ] ยืนยันการส่งจริงและเวลาส่งกับกลุ่มที่ยินยอม รวม Web Push บนอุปกรณ์จริง ก่อนเปิดทั่วไป
 - [ ] อีเมลทันที (Pro) vs digest รายวัน (Free) + `notification_pref`
-- [ ] Milestone + ใบเสนอราคา/ใบเสร็จ PDF
+- [x] [งานหลายงวด (MIL-01/02)](ROLLOUT-IMPLEMENTATION.md#mil) แบ่งยอดในใบเสนอราคา ตรวจรับและปล่อยไฟล์รายงวดสำหรับกลุ่มทดลอง
+- [ ] MIL-03 ทดสอบครบวงจรบน staging และซ้อมกู้คืน
+- [ ] ใบเสนอราคา/ใบเสร็จ PDF
 - [ ] Cron ทั้ง 4 ตัว + `CRON_SECRET`
 - [ ] Trial 14 วันไม่ผูกบัตร + จุดกระตุ้นอัปเกรดตาม `03-plans §6`
 - [ ] Vercel Analytics + Speed Insights

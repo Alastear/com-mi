@@ -1,6 +1,8 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import { ScheduleTerms } from "./milestone-terms";
+import type { Stage } from "@/lib/milestones/rules";
 import { useRouter } from "next/navigation";
 import { Check, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +27,8 @@ export function QuoteCard({
   code,
   currency,
   expired,
+  stages,
+  enabled,
   quote,
 }: {
   code: string;
@@ -35,6 +39,8 @@ export function QuoteCard({
    * HTML สองฝั่งไม่ตรงกัน — และด่านจริงอยู่ที่ `acceptQuote()` อยู่แล้ว
    */
   expired: boolean;
+  stages?: Stage[] | null;
+  enabled?: boolean;
   quote: {
     id: string;
     lines: Array<{ label: string; amountCents: number }>;
@@ -47,10 +53,11 @@ export function QuoteCard({
   const { t, locale } = useLocale();
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [agreed,setAgreed] = useState(false);
 
   function accept() {
     start(async () => {
-      const res = await acceptQuote({ code, quoteId: quote.id });
+      const res = await acceptQuote({ code, quoteId: quote.id, agreement: stages && agreed ? quote.id : undefined });
       if (res.ok) {
         toast.success(t.quote.accepted);
         router.refresh();
@@ -70,7 +77,7 @@ export function QuoteCard({
         <p className="font-medium">{t.quote.cardTitle}</p>
       </div>
 
-      <ul className="space-y-1.5 text-sm">
+      {stages ? <ScheduleTerms rows={stages} currency={currency} /> : <ul className="space-y-1.5 text-sm">
         {quote.lines.map((l, i) => (
           <li key={i} className="flex justify-between gap-3">
             <span className="text-muted-foreground">{l.label}</span>
@@ -79,7 +86,7 @@ export function QuoteCard({
             </span>
           </li>
         ))}
-      </ul>
+      </ul>}
 
       <Separator />
 
@@ -115,7 +122,11 @@ export function QuoteCard({
       ) : null}
 
       {/* หมดอายุแล้วกดยังไงก็ไม่ผ่าน — ปุ่มที่กดไม่ได้ผลคือปุ่มที่ไม่ควรกดได้ */}
-      <Button onClick={accept} disabled={pending || expired} className="w-full">
+      {stages && !expired && (enabled ? <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={agreed} onChange={e=>setAgreed(e.target.checked)} />
+        {t.mil.consent}
+      </label> : <p>{t.mil.inactive}</p>)}
+      <Button onClick={accept} disabled={pending || expired || (!!stages && (!enabled || !agreed))} className="w-full">
         {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
         {expired ? t.quote.expiredCta : t.quote.accept}
       </Button>

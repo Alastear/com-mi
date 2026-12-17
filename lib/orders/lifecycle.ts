@@ -358,10 +358,14 @@ export function isOverdue(o: DueOrder, now: Date = new Date(), viewer: DueViewer
  * หรือใบถูกยอมรับไปแล้ว (มัดจำของใบอยู่บนแถวแล้ว)
  * ⚠️ ใบที่หมดอายุก็ยังใช้มัดจำของใบ — หน้าจอยังโชว์ใบนั้นอยู่ และเป็นเงื่อนไขที่ใกล้ความจริงที่สุด
  */
-export function withOpenQuoteDeposit<T extends Pick<DueOrder, "status" | "depositCents">>(
-  o: T,
+export function withOpenQuoteDeposit(
+  o: DueOrder,
   openQuoteDepositCents: number | null | undefined,
-): T {
+  finalMilestoneDay?: number,
+): DueOrder {
   if (o.status !== "quoted" || openQuoteDepositCents == null) return o;
-  return { ...o, depositCents: openQuoteDepositCents };
+  // ก่อนตกลง แถวออเดอร์ยังเก็บระยะเวลาจากเมนู ใบหลายงวดใช้วันส่งของงวดสุดท้าย
+  const dueAt = finalMilestoneDay == null ? o.dueAt
+    : new Date(toDate(o.createdAt).getTime() + finalMilestoneDay * DAY_MS);
+  return { ...o, dueAt, depositCents: openQuoteDepositCents };
 }

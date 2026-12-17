@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth-guard";
 import { isOrderCode } from "@/lib/orders/code";
 import { presignPrivateGet } from "@/lib/storage/r2";
 import { lockOrder } from "@/lib/orders/lock";
+import { member, staged } from "@/lib/milestones/access";
 import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { affectedRows } from "@/lib/uploads/intent";
@@ -23,7 +24,10 @@ export async function listWorkPreviews(code: string) {
   });
   if (!order || (order.clientUserId !== session.user.id && order.page.userId !== session.user.id)) return [];
   const files = await db.query.media.findMany({
-    where: and(eq(schema.media.orderId, order.id), eq(schema.media.kind, "wip"), eq(schema.media.isWatermarked, true)),
+    where: and(eq(schema.media.orderId, order.id), eq(schema.media.kind, "wip"), eq(schema.media.isWatermarked, true),
+      eq(schema.media.access,"private"), eq(schema.media.ownerUserId,order.page.userId),
+      sql`(not ${staged(order.id)} or ${member(order.id,{userId:session.user.id,sessionId:session.session.id},
+        order.page.userId === session.user.id ? "creator" : "client")})`),
     columns: { id: true, filename: true, pathname: true, createdAt: true },
     orderBy: [desc(schema.media.createdAt), desc(schema.media.id)], limit: 30,
   });
@@ -45,6 +49,7 @@ export async function approveWorkPreview(code: string, mediaId: string): Promise
     lockOrder(order.id),
     db.execute(sql`with approved as (update "order" o set approved_preview_id = ${mediaId}, updated_at = now()
       where o.id = ${order.id} and o.client_user_id = ${session.user.id} and o.status = 'in_review'
+      and not ${staged(order.id)}
       and o.approved_preview_id is distinct from ${mediaId}
       and ${mediaId} = (select m.id from media m where m.order_id = o.id and m.kind = 'wip' and m.is_watermarked = true order by m.created_at desc, m.id desc limit 1)
       returning o.id)
