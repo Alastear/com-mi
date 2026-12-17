@@ -14,6 +14,8 @@ import { getDb, schema } from "@/lib/db";
 
 export type RateLimitResult = {
   ok: boolean;
+  /** One audit event per blocked window, even under concurrent requests. */
+  firstBlocked: boolean;
   remaining: number;
   /** วินาทีที่ต้องรอจนกว่าหน้าต่างจะรีเซ็ต */
   retryAfterSeconds: number;
@@ -58,6 +60,7 @@ export async function rateLimit(
 
   return {
     ok: count <= limit,
+    firstBlocked: count === limit + 1,
     remaining: Math.max(0, limit - count),
     retryAfterSeconds: Math.max(0, Math.ceil(windowSeconds - elapsed)),
   };
@@ -75,6 +78,8 @@ export const LIMITS = {
   waitlistConfirm: { limit: 5, windowSeconds: 600 },
   waitlistRound: { limit: 20, windowSeconds: 3600 },
   listing: { limit: 60, windowSeconds: 3600 },
+  auctionBid: { limit: 30, windowSeconds: 60 },
+  auctionReport: { limit: 5, windowSeconds: 3600 },
   /**
    * ออกใบเสนอราคา: 20 ครั้งต่อชั่วโมง
    *

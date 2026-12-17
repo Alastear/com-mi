@@ -30,6 +30,7 @@ export function RolloutControls({ capability, kind, version, current, shopId }: 
         if (!res.ok && res.error === "push_store") { setMessage(t.push.setup); return; }
         if (!res.ok && res.error === "waitlist_store") { setMessage(t.waitlist.setup); return; }
         if (!res.ok && res.error === "listing_store") { setMessage(t.sale.setup); return; }
+        if (!res.ok && res.error === "auction_store") { setMessage(t.auction.setup); return; }
         setMessage(res.ok ? (th ? "บันทึกพร้อมประวัติแล้ว" : "Saved with audit record") : (th ? "บันทึกไม่ได้ ข้อมูลอาจเปลี่ยนหรือเหตุผลไม่ครบ กรุณาโหลดล่าสุด" : "Could not save. Check input or reload the latest version."));
         if (res.ok) { form.reset(); router.refresh(); }
       } catch { setMessage(th ? "ยังยืนยันผลไม่ได้ กรุณาโหลดล่าสุดก่อนลองอีกครั้ง" : "Result unconfirmed. Reload before retrying."); }

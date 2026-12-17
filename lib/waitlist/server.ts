@@ -5,6 +5,7 @@ import { active, recipients, type Viewer } from "@/lib/notifications/outbox/acce
 import { outboxMode, type Mode } from "@/lib/notifications/outbox/policy";
 import { canEnroll, wakeDelivery } from "@/lib/notifications/outbox/server";
 import { lockCapacitySql } from "@/lib/orders/capacity";
+import { auctionCapacityReady } from "@/lib/auctions/store";
 import { access, readySql, recipients as waitlistRecipients } from "./access";
 import { clientSql, studioSql, type ClientRow, type StudioRow } from "./read";
 import { expireSql, issueSql, refillableSql, type Issued, type Menu } from "./sql";
@@ -34,7 +35,7 @@ export async function clientWaitlist(v: Viewer | null, menu?: Menu) {
 
 export async function studioWaitlist(v: Viewer) {
   if (!await waitlistReady()) return [];
-  return (await getDb().execute<StudioRow>(studioSql(v, outboxMode()))).rows;
+  return (await getDb().execute<StudioRow>(studioSql(v, outboxMode(), await auctionCapacityReady()))).rows;
 }
 
 export function wakeIssued(receipts: Issued[]) {
@@ -46,13 +47,13 @@ export async function refill(shop: string, opening: string, mode: Mode, owner?: 
   const [, , result] = await db.batch([
     db.execute(lockCapacitySql(shop)),
     db.execute(expireSql(shop, opening)),
-    db.execute<Issued>(issueSql(shop, opening, mode, owner)),
+    db.execute<Issued>(issueSql(shop, opening, mode, owner, undefined, await auctionCapacityReady())),
   ]);
   return result.rows;
 }
 
 export async function refillWaitlists(mode: Mode) {
   if (!await waitlistReady()) return;
-  const { rows } = await getDb().execute<{ shop: string; opening: string }>(refillableSql(mode));
+  const { rows } = await getDb().execute<{ shop: string; opening: string }>(refillableSql(mode, await auctionCapacityReady()));
   for (const row of rows) await refill(row.shop, row.opening, mode);
 }

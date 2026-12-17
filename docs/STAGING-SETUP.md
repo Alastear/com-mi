@@ -77,6 +77,8 @@ VAPID_SUBJECT=
 
 สำหรับ [Adopts/YCH ราคาคงที่](ROLLOUT-IMPLEMENTATION.md#lst) ลง migration ถึง 0037 ใช้ถัง R2 สาธารณะของ staging สำหรับภาพตัวอย่าง ตั้ง `CRON_SECRET` แล้วทดลองกับร้านที่เปิดรับงานและมีช่องทางรับเงินทดสอบ ใช้ REL แบบ `sandbox` เพื่อตรวจใบรับการส่ง ตรวจการจองพร้อมกันอย่างน้อย 20 บัญชีผ่าน Neon และกรณีแจ้งโอนชนเวลาหมดสิทธิ์ แยกรหัสงานสำหรับ cron แบบ `dry` และรอบเขียนจริง สคริปต์ `check-outbox-concurrency.mts` ใช้เฉพาะ PostgreSQL ว่างที่สร้างทิ้งในเครื่องหรือ CI
 
+สำหรับ[ประมูล](ROLLOUT-IMPLEMENTATION.md#auc) ลงต่อถึง 0038 เปิด LST และ REL `sandbox` ก่อน AUC ใช้ `GET /api/cron/auctions?dry=1` กับ `CRON_SECRET` ของ staging แล้วตั้งรอบเขียนทุกนาทีโดยเอา `?dry=1` ออก ตัวนี้ทำงานทั้งฐาน ต้องใช้ฐานแยก ตรวจ bid 20 คนพร้อมกัน ส่งซ้ำ ปิดแข่งกับต่อเวลา การตายของ worker การระงับร้าน และข้อเสนอส่วนตัวหลังคืนช่อง คงงาน `cleanup` ไว้เพื่อตรวจหมดเวลาแจ้งโอน
+
 production baseline ต้องมี `APP_ENV=production` และค่าจริงของ DB, app origin,
 auth/cron secrets, R2 account/buckets/credentials/public origin เพื่อพิสูจน์ว่าไม่ซ้ำ
 preflight ตรวจ config เท่านั้น ไม่ยืนยัน network permissions, OAuth, restore หรือ browser flow

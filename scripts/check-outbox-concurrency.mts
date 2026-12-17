@@ -16,6 +16,9 @@ import { claimSql, claimedOrderSql, expireSql, isLostInvitation, issueSql, joinS
 import { isNotNullViolation } from "../lib/db/pg-error";
 import { admittedListingSql, expireSql as expireListing, publicSql, reserveSql, saveSql, type PublicOffer } from "../lib/listings/sql";
 import type { Offer } from "../lib/listings/rules";
+import { lockRoundSql } from "../lib/auctions/access";
+import { bidSql, startSql } from "../lib/auctions/sql";
+import { admittedAwardSql, awardSql, closeWithoutAwardSql, reserveAwardSql, type Award } from "../lib/auctions/settlement";
 
 // Run only against the disposable pg_virtualenv cluster, never DATABASE_URL.
 const host = process.env.PGHOST ?? "";
@@ -275,6 +278,74 @@ try {
   assert.equal((await together(expire)).flat().length, 2); // one bell per party
   assert.equal((await pg`select id from message where order_id=${held} and event_type='status_changed'`).length, 1);
   console.log("Passed: 20 concurrent publications, 20 Adopt buyers and 20 YCH buyers; pending money blocks expiry and cancellation.");
+
+  await pg`insert into capability_rollout(capability,status) values('auctions','beta')`;
+  await pg`insert into capability_cohort(capability,creator_page_id,cohort) values('auctions','p','beta')`;
+  await publish({ ...fixed, id: "piece", status: "draft" });
+  const round = "auction";
+  const opened = await together(() => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
+    return tx.execute(startSql(owner, "p", { action: "open", listing: "piece", revision: 1, start: 50, step: 5, hours: 1 }, round, "sandbox"));
+  }));
+  assert.equal(opened.flat().length, 1);
+  const bid = (n: number, version: number, request = crypto.randomUUID()) =>
+    bidSql({ userId: `fan-${n}`, sessionId: `s-fan-${n}` },
+      { id: round, version, amount: 100+10*version, request, agreed: true }, "sandbox");
+  const compete = (n: number, version: number, request?: ReturnType<typeof crypto.randomUUID>) => db.transaction(async tx => {
+    await tx.execute(lockRoundSql(round));
+    return tx.execute(bid(n, version, request));
+  });
+  const bids = (await Promise.all(Array.from({ length: 20 }, (_, n) => compete(n+1, 0)))).flat();
+  assert.equal(bids.filter(b => b.result === "accepted").length, 1);
+  assert.equal(bids.filter(b => b.result === "changed").length, 19);
+  const [{ client_user_id: leader }] = await pg`select client_user_id from bid where result='accepted'`;
+  const challenger = leader === "fan-1" ? 2 : 1;
+  const retry = crypto.randomUUID();
+  assert.equal((await together(() => compete(challenger, 1, retry))).flat().length, 1);
+  const moveClock = (seconds: number) => pg.begin(async tx => {
+    await tx`alter table auction disable trigger auction_clock`;
+    await tx`update auction set opened_at=now()-interval '1 hour',
+      original_ends_at=now()+make_interval(secs=>${seconds}),ends_at=now()+make_interval(secs=>${seconds})`;
+    await tx`alter table auction enable trigger auction_clock`;
+  });
+  await moveClock(5);
+  const close = () => db.transaction(async tx => {
+    await tx.execute(lockRoundSql(round));
+    return tx.execute(closeWithoutAwardSql(round, "sandbox"));
+  });
+  let competingClose: ReturnType<typeof close> | undefined;
+  await db.transaction(async tx => {
+    await tx.execute(lockRoundSql(round));
+    competingClose = close();
+    assert.equal((await tx.execute(bid(3, 2)))[0].result, "accepted");
+  });
+  assert.equal((await competingClose)?.length, 0);
+  assert.equal((await pg`select id from auction where version=3 and ends_at>now()+interval '110 seconds'`).length, 1);
+  await moveClock(-1);
+  const [winner] = await db.execute<Award>(awardSql(round));
+  assert.equal(winner.buyer, "fan-3");
+  const resolve = () => db.transaction(async tx => {
+    const id = crypto.randomUUID();
+    await tx.execute(lockCapacitySql("p"));
+    await tx.execute(sql`insert into "order"(id,code,creator_page_id,client_user_id,status,total_cents,deposit_cents,created_at)
+      values(${id},${id},${admittedAwardSql(winner)},${winner.buyer},'accepted',${winner.price},${winner.price},statement_timestamp())`);
+    await tx.execute(enqueueOrderSql(id, "sandbox"));
+    return tx.execute(reserveAwardSql(id, winner, "sandbox"));
+  }).catch(error => {
+    if (!isNotNullViolation(error, "order", "creator_page_id")) throw error;
+    return [];
+  });
+  const [awards, late, empty] = await Promise.all([together(resolve), together(() => compete(4, 3)), together(close)]);
+  assert.equal(awards.flat().length, 1);
+  assert.equal(late.flat().filter(b => b.result === "closed").length, 10);
+  assert.equal(empty.flat().length, 0);
+  assert.equal((await pg`select * from auction_resolution where outcome='won'`).length, 1);
+  assert.equal((await pg`select * from listing_reservation where listing_id='piece'`).length, 1);
+  assert.equal((await pg`select o.id from "order" o join listing_reservation r on r.order_id=o.id
+    where r.listing_id='piece' and r.reserved_at=o.created_at and r.expires_at=o.created_at+interval '24 hours'`).length, 1);
+  assert.equal((await pg`select * from notification where entity_type='auction'`).length, 1);
+  assert.equal((await pg`select * from domain_event where kind='auction_closed'`).length, 1);
+  console.log("Passed: 20 simultaneous bids, retries, extension vs close and 10 award workers racing late bids produce one winner, slot and receipt.");
 } finally {
   await pg.end();
 }

@@ -1,15 +1,18 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { isUniqueViolation, isNotNullViolation } from "@/lib/db/pg-error";
 import { newId } from "@/lib/db/id";
 import { admittedBuyerSql, lockCapacitySql } from "./capacity";
 import { admittedListingSql, reserveSql, type Checkout } from "@/lib/listings/sql";
+import { admittedAwardSql, awardConsentSql, reserveAwardSql, type Award } from "@/lib/auctions/settlement";
+import { auctionCapacityReady } from "@/lib/auctions/store";
+import type { Viewer } from "@/lib/notifications/outbox/access";
 import { claimSql, isLostInvitation } from "@/lib/waitlist/sql";
 import { waitlistReady } from "@/lib/waitlist/server";
 import { generateOrderCode } from "./code";
 import { assertTransition } from "./state-machine";
 import { admittedShopSql, claimedAtSql, currentTotalSql, lockInviteSql, type Invitation, type MenuQuote } from "./intake-sql";
-import { insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
+import { EVENT_AFTER, insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
 import type { PriceLine } from "./pricing";
 import type { OrderBrief } from "@/lib/briefs/server";
 import { insertBriefSnapshotSql } from "@/lib/briefs/sql";
@@ -102,52 +105,65 @@ export async function insertNewOrder(input: {
   brief?: OrderBrief;
   referenceClaim?: { ids: string[]; sessionId: string };
   isPublicInQueue: boolean;
-  sessionId: string;
 } & (
-  | { listing?: never; invite: Invitation; waitlist?: never; service: Pick<MenuQuote, "id" | "deliveryDays" | "revisionsIncluded"> }
-  | { listing?: never; invite?: never; waitlist?: string; service: MenuQuote }
-  | { listing: Checkout & { deliveryDays: number }; invite?: never; waitlist?: never; service: null;
+  | { sessionId: string; award?: never; listing?: never; invite: Invitation; waitlist?: never; service: Pick<MenuQuote, "id" | "deliveryDays" | "revisionsIncluded"> }
+  | { sessionId: string; award?: never; listing?: never; invite?: never; waitlist?: string; service: MenuQuote }
+  | { sessionId: string; award?: never; listing: Checkout & { deliveryDays: number }; invite?: never; waitlist?: never; service: null;
+      isPublicInQueue: false; referenceClaim?: never; brief?: never }
+  | { award: Award; viewer?: Viewer; listing?: never; invite?: never; waitlist?: never; service: null;
       isPublicInQueue: false; referenceClaim?: never; brief?: never }
 )): Promise<
   { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" | "shop_closed" | "seat_lost" | "changed" }
 > {
   const db = getDb();
-  const { page, service, quote, invite, listing } = input;
-  if (listing) assertTransition("requested", "accepted", "system");
+  const { page, service, quote, invite, listing, award } = input;
+  const booking = listing ?? award;
+  if (booking) assertTransition("requested", "accepted", "system");
+  if (award && (award.buyer !== input.clientUserId || award.page !== page.id || award.owner !== input.owner.id
+    || award.price !== quote.totalCents || award.price !== quote.depositCents || award.currency !== page.currency
+    || award.invited !== !!input.viewer)) return { ok: false, error: "invalid" };
   const answers = input.answers ?? [];
 
   const orderId = newId("ord");
   const mode = outboxMode();
   // A private quote invitation has its own recipient. A waitlist claim is a normal
   // public brief, with the additional requirement that the matching seat is consumed.
-  const [withOutbox, withHolds] = await Promise.all([invite ? null : orderOutboxReady(page.id), waitlistReady()]);
+  const [withOutbox, withHolds, withAuctions] = await Promise.all([
+    invite ? null : orderOutboxReady(page.id), waitlistReady(), award ? true : auctionCapacityReady(),
+  ]);
   if (input.waitlist && (!withHolds || !withOutbox || !mode)) return { ok: false, error: "seat_lost" };
   const now = new Date();
-  const dueAt = new Date(now.getTime() + (listing ?? service).deliveryDays * 86_400_000);
+  // Auction orders can wait behind a closing worker. Start both clocks at the
+  // guarded INSERT, not when the application first read the winning bid.
+  const createdAt = award ? sql`statement_timestamp()` : now;
+  const dueAt = award ? sql`statement_timestamp()+make_interval(hours=>${award.delivery_days * 24})`
+    : new Date(now.getTime() + (listing ?? service).deliveryDays * 86_400_000);
+  const firstEventAt = award ? sql`(select created_at from "order" where id=${orderId})` : now;
 
   const values = {
     id: orderId,
-    creatorPageId: listing ? admittedListingSql({ userId: input.clientUserId, sessionId: input.sessionId },
+    creatorPageId: award ? admittedAwardSql(award, input.viewer) : listing ? admittedListingSql({ userId: input.clientUserId, sessionId: input.sessionId },
       listing, page.id, input.owner.id) : admittedShopSql({
       pageId: page.id, serviceId: service.id, ownerId: input.owner.id, buyerId: input.clientUserId,
       sessionId: input.sessionId, ...(invite ? { invite } : { currency: page.currency, waitlist: input.waitlist }),
     }),
-    clientUserId: admittedBuyerSql(page.id, input.clientUserId, withHolds, input.waitlist),
+    // The award converts the capacity already held by this exact unresolved round.
+    clientUserId: award ? award.buyer : admittedBuyerSql(page.id, input.clientUserId, withHolds, input.waitlist, undefined, withAuctions),
     serviceId: service?.id ?? null,
-    status: listing ? "accepted" : "requested",
+    status: booking ? "accepted" : "requested",
     currency: page.currency,
     subtotalCents: quote.subtotalCents,
     addonsCents: quote.addonsCents,
-    totalCents: input.invite || input.listing ? quote.totalCents : currentTotalSql(input.service, page.tos, quote.totalCents),
+    totalCents: invite || listing || award ? quote.totalCents : currentTotalSql(input.service, page.tos, quote.totalCents),
     depositCents: quote.depositCents ?? 0,
     revisionsAllowed: service?.revisionsIncluded ?? 0,
     // แช่ TOS ฉบับที่ลูกค้าเห็นตอนกดยอมรับ — ครีเอเตอร์แก้ทีหลังไม่ย้อนหลังมาที่ออเดอร์นี้
     tosSnapshot: page.tos,
-    acceptedTosAt: invite ? claimedAtSql(invite) : now,
+    acceptedTosAt: award ? awardConsentSql(award) : invite ? claimedAtSql(invite) : now,
     dueAt,
     isPublicInQueue: input.isPublicInQueue,
-    createdAt: now,
-    updatedAt: now,
+    createdAt,
+    updatedAt: createdAt,
   };
 
   // โอกาส code ชนต่ำมาก (30^8) แต่ไม่ใช่ศูนย์ — ชนแล้วลองใหม่อีกครั้งหนึ่ง
@@ -180,8 +196,8 @@ export async function insertNewOrder(input: {
       senderUserId: invite ? input.owner.id : input.clientUserId,
       isSystemEvent: true,
       eventType: invite ? "invite_confirmed" : "order_created",
-      eventData: listing ? { actor: "client", source: "listing" } : undefined,
-      createdAt: now,
+      eventData: award ? { actor: "system", source: "auction" } : listing ? { actor: "client", source: "listing" } : undefined,
+      createdAt: firstEventAt,
     });
 
     try {
@@ -201,13 +217,13 @@ export async function insertNewOrder(input: {
       const references = claim && service ? [db.execute(lockBuyerSql(input.clientUserId)),
         db.execute(claimReferencesSql(orderId, service.id, claim.ids, {userId:input.clientUserId, sessionId:claim.sessionId}))] : [];
       const seat = input.waitlist && mode ? [db.execute(claimSql(orderId, input.waitlist, mode))] : [];
-      // Publishing a fixed offer pre-authorizes acceptance at its exact price.
+      // A fixed offer or a winning bid pre-authorizes acceptance at its exact price.
       // The full amount is due before work; the normal deposit clock starts on verification.
-      const sale = listing ? [
-        db.execute(reserveSql(orderId, input.clientUserId, listing)),
+      const sale = listing || award ? [
+        db.execute(award ? reserveAwardSql(orderId, award, mode) : reserveSql(orderId, input.clientUserId, listing)),
         db.insert(schema.message).values({ id: newId("msg"), orderId, isSystemEvent: true,
           eventType: "status_changed", eventData: { from: "requested", to: "accepted", actor: "system" },
-          createdAt: new Date(now.getTime() + 1) }),
+          createdAt: award ? sql`${firstEventAt} + ${EVENT_AFTER}` : new Date(now.getTime() + 1) }),
       ] : [];
       const details = [...seat, insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent, ...sale] as const;
       const lock = db.execute(lockCapacitySql(page.id));
@@ -236,7 +252,7 @@ export async function insertNewOrder(input: {
       }
       return { ok: true, orderId, code };
     } catch (err) {
-      if (listing && (isNotNullViolation(err, "listing_reservation", "slot") ||
+      if (booking && (isNotNullViolation(err, "listing_reservation", "slot") ||
         ["listing_live_slot", "listing_live_client", "listing_retry"].some(name => isUniqueViolation(err, name)))) {
         return { ok: false, error: "seat_lost" };
       }

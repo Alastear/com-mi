@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth-guard";
+import { auctionsReady } from "@/lib/auctions/store";
 import { getDb, schema } from "@/lib/db";
 import { getLocale } from "@/lib/i18n/server";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -19,7 +20,13 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
   const names = { crm: "CRM", analytics: th ? "สถิติงาน" : "Order analytics", csv_export: th ? "ส่งออก CSV" : "CSV export",
     themes: t.settings.themeTitle, hide_badge: t.compare.rows.badge, custom_brief: t.forms.title,
     reference_uploads: t.references.title, notification_outbox: t.outbox.name, discord: t.discord.title, web_push: t.push.title,
-    waitlist: t.waitlist.title, listings: t.sale.heading };
+    waitlist: t.waitlist.title, listings: t.sale.heading, auctions: t.auction.title };
+  const reports = capability === "auctions" && await auctionsReady() ? await db.select({
+    id: schema.auctionReport.id, reason: schema.auctionReport.reason, round: schema.auctionReport.auctionId,
+    shop: schema.listing.creatorPageId, at: schema.auctionReport.createdAt,
+  }).from(schema.auctionReport).innerJoin(schema.auction, eq(schema.auctionReport.auctionId, schema.auction.id))
+    .innerJoin(schema.listing, eq(schema.auction.listingId, schema.listing.id))
+    .orderBy(desc(schema.auctionReport.createdAt)).limit(30) : [];
   const shopFilter = typeof search === "string" ? search.trim().slice(0, 150) : "";
   const [release] = await db.select().from(schema.capabilityRollout).where(eq(schema.capabilityRollout.capability, capability)).limit(1);
   const members = await db.select({ shopId: schema.capabilityCohort.creatorPageId, cohort: schema.capabilityCohort.cohort, version: schema.capabilityCohort.version })
@@ -31,6 +38,14 @@ export default async function RolloutsPage({ searchParams }: PageProps<"/admin/r
       <Link key={id} href={dynamicHref(`/admin/rollouts?capability=${id}`)} aria-current={id === capability ? "page" : undefined} className="rounded-md border px-3 py-2 aria-[current=page]:bg-accent">{names[id]}</Link>)}</nav>
     <h1 className="text-xl font-semibold">{th ? `กลุ่มทดลอง: ${names[capability]}` : `${names[capability]} rollout`}</h1>
     {capability === "listings" && <p className="text-sm">{t.sale.pilot}</p>}
+    {capability === "auctions" && <p className="text-sm">{t.auction.pilot}</p>}
+    {reports.length > 0 && <section className="space-y-2">
+      <h2 className="font-semibold">{t.auction.reports}</h2>
+      <ul className="divide-y rounded-xl border">{reports.map(row => <li key={row.id} className="space-y-1 p-3 text-sm wrap-anywhere">
+        <p>{row.shop} · {row.round}</p><p className="whitespace-pre-wrap">{row.reason}</p>
+        <time className="text-muted-foreground">{row.at.toLocaleString(th ? "th-TH" : "en-US", { timeZone: "Asia/Bangkok" })}</time>
+      </li>)}</ul>
+    </section>}
     {capability === "notification_outbox" && <p className="text-sm">{t.outbox.pilotHint}{" "}
       <Link className="underline" href="/admin/notifications">{t.outbox.adminTitle}</Link></p>}
     {(capability === "discord" || capability === "web_push" || capability === "waitlist") && <p className="text-sm">

@@ -14,10 +14,11 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { getShopByHandle } from "@/lib/queries/creator";
 import { getSession } from "@/lib/auth-guard";
-import { listingHref, serviceHref, shopHref } from "@/lib/routes";
+import { auctionHref, listingHref, serviceHref, shopHref } from "@/lib/routes";
+import { publicAuctions } from "@/lib/auctions/server";
 import { publicListings } from "@/lib/listings/server";
 import { publicWaitlist } from "@/lib/waitlist/server";
-import { formatMoney } from "@/lib/format";
+import { auctionTime, formatMoney } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { fill, getDictionary } from "@/lib/i18n/dictionaries";
 import { shopUrl } from "@/lib/site";
@@ -65,10 +66,11 @@ export default async function CreatorPage({ params }: Props) {
    * ประวัติร้านยิงพร้อมกับ session — ไม่ขึ้นต่อกัน รอทีละตัวคือเสีย round trip เปล่า ๆ
    * ร้านที่ยังไม่เผยแพร่แล้วคนดูไม่ใช่เจ้าของ ผลนี้ถูกทิ้งไป — คิวรีเดียวที่ถูก ไม่คุ้มจะรอ session ก่อน
    */
-  const [session, reputation, hideCredit, queue, listings] = await Promise.all([
+  const [session, reputation, hideCredit, queue, listings, auctions] = await Promise.all([
     getSession(), getShopReputation(shop.id), publicShopCreditHidden(shop),
     shop.status === "waitlist" ? publicWaitlist(shop.id) : null,
     shop.status === "open" && shop.isPublished && !shop.isDemo ? publicListings(shop.id) : [],
+    shop.status === "open" && shop.isPublished && !shop.isDemo ? publicAuctions(shop.id) : [],
   ]);
   const isOwner = session?.user.id === shop.userId;
   if (!shop.isPublished && !isOwner) notFound();
@@ -157,6 +159,7 @@ export default async function CreatorPage({ params }: Props) {
           {shop.portfolio.length > 0 && <Button asChild variant="outline" size="sm"><a href="#portfolio">{t.creator.portfolioTitle}</a></Button>}
           {hasServices && <Button asChild size="sm"><a href="#menu">{t.creator.viewMenu}</a></Button>}
           {listings.length > 0 && <Button asChild variant="outline" size="sm"><a href="#listings">{t.nav.listings}</a></Button>}
+          {auctions.length > 0 && <Button asChild variant="outline" size="sm"><a href="#auctions">{t.auction.title}</a></Button>}
           {(shop.about || shop.tos.length > 0) && <Button asChild variant="ghost" size="sm"><a href="#terms">{shop.tos.length ? t.creator.tosTitle : t.creator.aboutArtist}</a></Button>}
         </nav>
 
@@ -165,7 +168,28 @@ export default async function CreatorPage({ params }: Props) {
           ก่อนจะเลือกเมนู ตัวเลขนี้คือสิ่งที่แทน escrow (นิยามอยู่ที่ lib/queries/reputation.ts)
         */}
         {shop.portfolio.length > 0 && <div className="mt-8"><ShopPortfolio shop={shop} handle={ownerHandle} t={t} /></div>}
-        {(hasServices || listings.length > 0) && <ShopTrackRecord record={trackRecord} t={t} locale={locale} isOwner={isOwner} />}
+        {(hasServices || listings.length > 0 || auctions.length > 0) && <ShopTrackRecord record={trackRecord} t={t} locale={locale} isOwner={isOwner} />}
+        {auctions.length > 0 && <section id="auctions" className="mt-8 scroll-mt-20 border-t pt-6">
+          <h2 className="text-xl font-semibold tracking-tight">{t.auction.live}</h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {auctions.map(item => <Link key={item.id} href={auctionHref(ownerHandle, item.id)}
+              className="group min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+              <Card className="h-full gap-3 p-3 transition-colors group-hover:border-primary/60">
+                <ArtImage src={item.url} alt="" ratio={4 / 3} className="w-full" />
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant="secondary">{t.sale[item.kind]}</Badge>
+                  {fill(t.auction.count, { n: item.version })}
+                  {item.extended && <Badge>{t.auction.extended}</Badge>}
+                </div>
+                <h3 className="font-semibold wrap-anywhere">{item.title}</h3>
+                <p className="mt-auto flex flex-wrap items-center gap-x-2 text-sm">{item.version ? t.auction.price : t.auction.start}
+                  <strong className="text-lg text-primary tabular-nums">{formatMoney(item.price, item.currency, locale)}</strong>
+                </p>
+                <p className="text-xs text-muted-foreground">{fill(t.auction.timing, { when: auctionTime(item.ends, locale) })}</p>
+              </Card>
+            </Link>)}
+          </div>
+        </section>}
         {listings.length > 0 && <section id="listings" className="mt-8 scroll-mt-20 border-t pt-6">
           <h2 className="text-xl font-semibold tracking-tight">{t.sale.heading}</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

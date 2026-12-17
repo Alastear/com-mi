@@ -77,6 +77,12 @@ export function formatYearMonth(ym: string, locale: Locale = "th"): string {
   }).format(new Date(Date.UTC(Number(m[1]), month - 1, 15)));
 }
 
+export function auctionTime(date: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: "Asia/Bangkok", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).format(new Date(date));
+}
+
 export function formatDateTime(date: Date | string, locale: Locale = "th"): string {
   const d = typeof date === "string" ? new Date(date) : date;
   return new Intl.DateTimeFormat(intlLocale(locale), {

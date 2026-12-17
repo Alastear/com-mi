@@ -35,10 +35,10 @@ export async function orderContract(order: { id: string; tosSnapshot: string[]; 
 }
 
 export async function reconcileListings(opts: {
-  limit: number; codes?: readonly string[] | null; listing?: string; dryRun?: boolean;
+  limit: number; codes?: readonly string[] | null; listing?: string; page?: string; dryRun?: boolean;
 }) {
   const db = getDb();
-  const { rows } = await db.execute<{ id: string; code: string }>(dueSql(opts.limit, opts.codes, opts.listing));
+  const { rows } = await db.execute<{ id: string; code: string }>(dueSql(opts.limit, opts.codes, opts.listing, opts.page));
   const expired: string[] = [], skipped: string[] = [];
   for (const row of rows) {
     if (opts.dryRun) { expired.push(row.code); continue; }

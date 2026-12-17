@@ -6,6 +6,7 @@ import { discordEn, discordTh } from "./discord";
 import { pushEn, pushTh } from "./push";
 import { waitlistEn, waitlistTh } from "./waitlist";
 import { saleEn, saleTh } from "./listings";
+import { auctionEn, auctionTh } from "./auctions";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -927,6 +928,7 @@ const th = {
   push: pushTh,
   waitlist: waitlistTh,
   sale: saleTh,
+  auction: auctionTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -1221,7 +1223,7 @@ const th = {
     recentActivity: "ความเคลื่อนไหวล่าสุด",
     quotaTitle: "การใช้งานแพ็กเกจ {plan}",
     quotaOrders: "ช่องรับงานที่ใช้",
-    quotaReserved: "รวม {n} ช่องที่จองไว้ให้ผู้ได้รับเชิญจากรายชื่อรอ",
+    quotaReserved: "รวม {n} ช่องที่กันไว้ให้คำเชิญหรือการประมูล",
     quotaStorage: "พื้นที่เก็บไฟล์",
     quotaServices: "เมนูรับงาน",
     shopLink: "ลิงก์หน้าร้านของคุณ",
@@ -1367,6 +1369,10 @@ const th = {
     payment_voided: "ครีเอเตอร์ยกเลิกการยืนยันรับเงินงาน #{code}",
     invite_claimed: "มีลูกค้ากดรับคำเชิญของคุณแล้ว รอคุณยืนยัน",
     waitlist_invited: "ถึงคิวของคุณแล้ว เปิดรายชื่อรอเพื่อดูเวลาส่งบรีฟ",
+    auction_outbid: "มีผู้เสนอราคาสูงกว่าคุณ ดูราคาล่าสุดในรายการประมูลของฉัน",
+    auction_ending: "รายการที่คุณเสนอราคาใกล้ปิดประมูลแล้ว ตรวจสอบเวลาล่าสุด",
+    auction_offered: "ร้านเสนอสิทธิ์ให้คุณในราคาที่คุณเคยเสนอ เปิดดูรายละเอียดก่อนตอบรับ",
+    auction_won: "คุณได้สิทธิ์จากการประมูล ดูกำหนดแจ้งโอนในออเดอร์ #{code}",
     invite_confirmed: "ครีเอเตอร์เปิดออเดอร์ #{code} จากคำเชิญที่คุณกดรับแล้ว",
     quote_issued: "ครีเอเตอร์ส่งใบเสนอราคางาน #{code} มาแล้ว",
     quote_accepted: "ลูกค้ายอมรับใบเสนอราคางาน #{code} แล้ว",
@@ -2239,6 +2245,7 @@ const en: Dictionary = {
   push: pushEn,
   waitlist: waitlistEn,
   sale: saleEn,
+  auction: auctionEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",
@@ -2522,7 +2529,7 @@ const en: Dictionary = {
     recentActivity: "Recent activity",
     quotaTitle: "{plan} plan usage",
     quotaOrders: "Commission slots in use",
-    quotaReserved: "Includes {n} reserved for the waitlist",
+    quotaReserved: "Includes {n} slots reserved for invitations or auctions",
     quotaStorage: "File storage",
     quotaServices: "Menu items",
     shopLink: "Your shop link",
@@ -2665,6 +2672,10 @@ const en: Dictionary = {
     payment_voided: "The creator undid a payment confirmation on order #{code}",
     invite_claimed: "Someone accepted your invite — waiting for you to confirm",
     waitlist_invited: "It’s your turn. Check your waitlist for the submission deadline.",
+    auction_outbid: "You’ve been outbid. Check My auctions for the latest price.",
+    auction_ending: "An auction you bid on is ending soon. Check the latest closing time.",
+    auction_offered: "You have a second chance at your original bid. Review the offer before accepting.",
+    auction_won: "You secured an auction slot. Check order #{code} for the transfer deadline.",
     invite_confirmed: "The creator opened order #{code} from the invite you accepted",
     quote_issued: "The creator sent a quote for order #{code}",
     quote_accepted: "The client accepted your quote for order #{code}",

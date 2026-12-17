@@ -64,7 +64,7 @@ export default nextConfig
 | `/@[handle]/s/[slug]` | `use cache` + `cacheTag('service:'+id)` | `hours` | `updateTag()` |
 | `/@[handle]/queue` คิวสาธารณะ | `use cache` + `cacheTag('queue:'+creatorId)` | `minutes` | `updateTag()` ตอนสถานะ order เปลี่ยน |
 | `/explore` | `use cache` | `hours` | cron รายวัน |
-| `/listings/[id]` ประมูล | static shell (ภาพ/รายละเอียด) + `<Suspense>` ครอบราคาปัจจุบัน | shell = `hours` | `updateTag('auction:'+id)` ทุกครั้งที่มีบิด |
+| `/@[handle]/a/[id]` ประมูล | dynamic ตรวจสิทธิ์และราคาจาก DB แยกผู้ชม | — | รีเฟรชหลังเสนอราคา เมื่อถึงเวลาปิด และทุก 15 วินาทีที่เปิดดู |
 | `/dashboard/**` backoffice | dynamic ทั้งหมด ไม่ cache | — | — |
 | `/my/**` ฝั่งลูกค้า | dynamic | — | — |
 
@@ -287,15 +287,14 @@ HTTP driver คือ stateless one-shot ต่อ query ไม่ต้อง�
 ผลคือไม่มี idle connection ค้างไว้ → Neon ตัดสินใจ scale-to-zero ได้เร็ว → ประหยัด CU-hours จริง
 
 **เมื่อไหร่ที่ต้องใช้ WebSocket driver:** เฉพาะจุดที่ต้อง interactive transaction จริง ๆ
-ในระบบนี้มี 2 จุด: **ปิดประมูล** และ **แปลง proposal → order**
-วิธีเลี่ยง: เขียนเป็น CTE เดียวหรือใช้ `db.batch()` แทน ถ้าเลี่ยงไม่ได้จริงค่อยแยก client ตัวที่สอง
+การปิดประมูลและการแปลงคำเชิญเป็นออเดอร์ใช้ `db.batch()` กับ CTE ผ่าน HTTP ได้แล้ว ให้แยก client ตัวที่สองเฉพาะกรณีที่เลี่ยง interactive transaction ไม่ได้
 
-**การจัดสรรช่อง CAP-01:** [คำขอหน้าร้านและใบเชิญ](../lib/orders/new-order.ts) กับ[รอบรายชื่อรอ](../lib/waitlist/sql.ts) ใช้ Neon HTTP `db.batch()` เริ่มด้วย `SELECT ... FOR NO KEY UPDATE` ที่ `creator_page` เดียวกันเสมอ ให้อ่านโควตาและสิทธิ์ด้วยคำสั่งถัดไปในธุรกรรม `READ COMMITTED` จึงเห็นผลของงานที่เพิ่งปล่อยล็อก ใช้ `statement_timestamp()` หลังรอล็อกตัดสินวันหมดอายุ ไม่ใช้เวลาที่ส่งมาจากเครื่องลูกค้าหรือเวลาเริ่มธุรกรรม การใช้ช่องไม่สำเร็จทำให้ยกเลิกทั้งชุดรวมบรีฟ รูปอ้างอิงและการแจ้งเตือน [ทดสอบหลาย session](../scripts/check-outbox-concurrency.mts)
+**การจัดสรรช่อง CAP-01:** [คำขอหน้าร้าน ใบเชิญ และการจอง](../lib/orders/new-order.ts) [รอบรายชื่อรอ](../lib/waitlist/sql.ts) และ[การประมูล](../lib/auctions/sql.ts) ใช้ Neon HTTP `db.batch()` เริ่มด้วย `SELECT ... FOR NO KEY UPDATE` ที่ `creator_page` เดียวกันเสมอ ให้อ่านโควตาและสิทธิ์ด้วยคำสั่งถัดไปในธุรกรรม `READ COMMITTED` จึงเห็นผลของงานที่เพิ่งปล่อยล็อก ใช้ `statement_timestamp()` หลังรอล็อกตัดสินวันหมดอายุ ไม่ใช้เวลาที่ส่งมาจากเครื่องลูกค้าหรือเวลาเริ่มธุรกรรม การใช้ช่องไม่สำเร็จทำให้ยกเลิกทั้งชุดรวมบรีฟ รูปอ้างอิงและการแจ้งเตือน [ทดสอบหลาย session](../scripts/check-outbox-concurrency.mts)
 
 ### Migration
 - `drizzle-kit generate` → ได้ไฟล์ `.sql` ที่ commit ลง git อ่านรีวิวได้
-- `drizzle-kit migrate` รันใน CI ก่อน deploy (ไม่รันตอน build เพราะ build จะซ้ำหลายรอบ)
-- ใช้ **Neon branch** ต่อ Vercel preview deployment — ได้ DB แยกต่อ PR โดยไม่เสียเงินเพิ่ม (branch ใช้ copy-on-write)
+- [CI](../.github/workflows/quality.yml) ทดสอบ migration บน PostgreSQL ชั่วคราว การ deploy ไม่รัน migration บนฐานปลายทาง ต้องยืนยันสภาพแวดล้อมตาม[ขั้นตอน staging](STAGING-SETUP.md) ก่อนลง schema และเปิดกลุ่ม
+- แยก **Neon branch** สำหรับทดสอบจาก production ตรวจปลายทางและข้อมูลใน branch ก่อนใช้งาน
 
 > `drizzle-kit` และ `tsx` **ไม่โหลด `.env.local` ให้อัตโนมัติ** (มีแต่ Next.js ที่ทำ) ต้องใช้ `dotenv-cli`:
 > ```bash
@@ -451,7 +450,7 @@ Vercel Fluid Compute คิดเงินตาม **active CPU + provisioned m
 
 | ชั้น | เทคนิค | ใช้กับ | ต้นทุน |
 |---|---|---|---|
-| **Instant (นอกแท็บ)** | **Web Push (VAPID)** | ออเดอร์ใหม่, ลูกค้าตอบกลับ, ประมูลใกล้ปิด | ~0 (browser push service ฟรี) |
+| **Instant (นอกแท็บ)** | **Web Push (VAPID)** | ออเดอร์ใหม่ของร้านที่เข้ากลุ่มและอุปกรณ์ที่สมัครไว้ | ~0 (browser push service ฟรี) |
 | **Near-real-time (ในแท็บ)** | **Polling แบบฉลาด** | badge จำนวนแจ้งเตือน, เธรดที่เปิดอยู่ | ต่ำมาก |
 | **สรุป** | **Email (Resend)** | digest รายวัน, ใบเสร็จ, เตือน deadline | ฟรี 3k/เดือน |
 
@@ -479,39 +478,21 @@ if (document.visibilityState !== 'visible') return  // ไม่ยิงเล�
 **Vercel Hobby รัน cron ได้แค่วันละครั้ง** และเวลาคลาดเคลื่อนได้ถึง 1 ชั่วโมง
 Pro ถึงจะได้ per-minute ([Vercel limits](https://vercel.com/docs/limits))
 
-### ทางออก: Lazy evaluation แทน scheduled job
+### ปิดประมูลทั้งตอนมีผู้ชมและด้วยงานตามเวลา
 
-```ts
-// ปิดประมูลตอนมีคนเปิดดู ไม่ต้องรอ cron
-export async function getAuction(id: string) {
-  const auction = await db.query.auction.findFirst({ where: eq(auction.id, id) })
+หน้า GET และ prefetch อ่านข้อมูลอย่างเดียว [นาฬิกาบนหน้า](../components/auction-clock.tsx) ใช้เวลาคงเหลือจาก DB เมื่อถึงเวลาเรียก Server Action ให้[ตรวจรอบ](../lib/auctions/server.ts) เช่นเดียวกับคำขอเสนอราคาที่มาช้า เวลาจากเครื่องผู้ใช้ไม่ตัดสินผล การสร้างออเดอร์ตรวจ `statement_timestamp()` และราคานำอีกครั้งหลังล็อกร้าน
 
-  if (auction.status === 'open' && auction.endsAt < new Date()) {
-    await closeAuction(id)          // idempotent + guard ด้วย WHERE status='open'
-    return getAuction(id)
-  }
-  return auction
-}
-```
-บวกกับ cron รายวันเป็น backstop สำหรับประมูลที่ไม่มีใครเปิดดูเลย
+ตั้ง `GET /api/cron/auctions` ทุกนาทีเพื่อตรวจรอบที่ไม่มีผู้ชมและเตือนในเว็บ หากใช้ cron รายวันอย่างเดียว ยังไม่ผ่านเงื่อนไขเปิด[กลุ่มประมูล](ROLLOUT-IMPLEMENTATION.md#auc) การหมดเวลาแจ้งโอนใช้ lifecycle ของรายการขาย
 
-### รายการ cron (Hobby = วันละครั้ง, ปรับเป็นถี่ขึ้นเมื่อขึ้น Pro)
+### งานตามเวลา
 
-```ts
-// vercel.ts
-import { type VercelConfig } from '@vercel/config/v1'
+| Route | หน้าที่ | ตารางใน [vercel.json](../vercel.json) (UTC) |
+|---|---|---|
+| `/api/cron/cleanup` | เก็บกวาดไฟล์และตรวจวงจรออเดอร์ รวมกำหนดแจ้งโอนของการจองและประมูล | `0 19 * * *` |
+| `/api/cron/notifications` | ส่งคิว REL และจัดสรรสิทธิ์รายชื่อรอที่คืนมา | `0 7 * * *` เป็นรอบสำรอง |
+| `/api/cron/auctions` | ปิดรอบและเตือนก่อนปิด | ยังไม่ได้ตั้ง ต้องมีรอบทุกนาทีก่อนเปิดกลุ่ม |
 
-export const config: VercelConfig = {
-  framework: 'nextjs',
-  crons: [
-    { path: '/api/cron/daily-digest',   schedule: '0 1 * * *' },  // สรุปงานเข้า + deadline
-    { path: '/api/cron/sweep-auctions', schedule: '0 2 * * *' },  // backstop ปิดประมูล
-    { path: '/api/cron/gc-blobs',       schedule: '0 3 * * *' },  // ลบไฟล์กำพร้า
-    { path: '/api/cron/expire-quotes',  schedule: '0 4 * * *' },  // ใบเสนอราคาหมดอายุ
-  ],
-}
-```
-ทุก cron route ต้องเช็ค `Authorization: Bearer ${CRON_SECRET}`
+ทุก route ตรวจ `Authorization: Bearer ${CRON_SECRET}` เรียกด้วย `?dry=1` เพื่อตรวจโดยไม่เขียนข้อมูล
 
 ---
 

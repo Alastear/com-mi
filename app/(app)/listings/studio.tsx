@@ -21,10 +21,13 @@ import { manageListing } from "@/lib/listings/actions";
 import { HOLD_HOURS } from "@/lib/listings/rules";
 import type { StudioListing } from "@/lib/listings/sql";
 import { listingHref } from "@/lib/routes";
+import type { SellerRound } from "@/lib/auctions/read";
+import { AuctionControls } from "./auction-controls";
 
-type Props = { rows: StudioListing[]; currency: string; handle: string; limit: number; editable: boolean; visible: boolean };
+type Props = { rows: StudioListing[]; currency: string; handle: string; limit: number; editable: boolean; visible: boolean;
+  auctions: { enabled: boolean; rounds: SellerRound[] } };
 
-export function Studio({ rows, handle, currency, limit, editable, visible }: Props) {
+export function Studio({ rows, handle, currency, limit, editable, visible, auctions }: Props) {
   const { t, locale } = useLocale();
   const s = t.sale;
   const router = useRouter();
@@ -32,7 +35,8 @@ export function Studio({ rows, handle, currency, limit, editable, visible }: Pro
   const [confirmArchive, setConfirmArchive] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const active = rows.filter(x => x.status === "published").length;
+  const rounds = new Map(auctions.rounds.map(a => [a.listing, a]));
+  const active = rows.filter(x => x.status === "published" || (x.status === "auction" && !x.sold)).length;
   const full = active >= limit;
   const change = (next?: typeof editing) => {
     setEditing(next);
@@ -55,8 +59,9 @@ export function Studio({ rows, handle, currency, limit, editable, visible }: Pro
   return <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 lg:py-8">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="max-w-xl">
-        <h1 className="text-xl font-semibold tracking-tight">{s.heading}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{auctions.enabled || rounds.size ? t.auction.studio : s.heading}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{s.intro}</p>
+        {auctions.enabled && <p className="mt-1 text-sm">{t.auction.hint}</p>}
         <p className="mt-2 text-sm tabular-nums">{s.active} · {active} / {formatLimit(limit, t.compare.values.unlimited)}</p>
       </div>
       {editable && !editing && <Button disabled={pending} onClick={() => change({ id: newId("lst") })}>
@@ -85,10 +90,12 @@ export function Studio({ rows, handle, currency, limit, editable, visible }: Pro
                   {s[x.kind]}
                 </div>
                 <h2 className="font-semibold">{x.title}</h2>
-                <p className="text-sm tabular-nums">{formatMoney(x.price_cents, x.currency, locale)}</p>
-                <p className="text-sm text-muted-foreground">{fill(s.inventory, {
-                  free: x.available, held: x.slots - x.available - x.sold, sold: x.sold,
-                })}</p>
+                {x.status !== "auction" && <>
+                  <p className="text-sm tabular-nums">{formatMoney(x.price_cents, x.currency, locale)}</p>
+                  <p className="text-sm text-muted-foreground">{fill(s.inventory, {
+                    free: x.available, held: x.slots - x.available - x.sold, sold: x.sold,
+                  })}</p>
+                </>}
               </div>
             </div>
             {x.status === "published" && x.currency !== currency && <p className="text-sm">{s.mismatch}</p>}
@@ -98,7 +105,7 @@ export function Studio({ rows, handle, currency, limit, editable, visible }: Pro
                 <p>{x.description}</p><p>{x.rights}</p><p>{fill(s.timing, { n: x.delivery_days })}</p>
               </div>
             </details>
-            {editable && x.status !== "archived" && <div className="flex flex-wrap items-center gap-2">
+            {editable && x.status !== "archived" && x.status !== "auction" && <div className="flex flex-wrap items-center gap-2">
               {x.status === "published" && visible && x.currency === currency && <Button asChild variant="outline">
                 <Link href={listingHref(handle, x.id)}>{s.view}<ArrowUpRight aria-hidden /></Link>
               </Button>}
@@ -112,6 +119,9 @@ export function Studio({ rows, handle, currency, limit, editable, visible }: Pro
                   <Button disabled={pending} onClick={() => save({ id: x.id, revision: x.revision, status: "archived" })}>{t.common.confirm}</Button>
                 </div>}
             </div>}
+            {(x.status === "auction" || (x.status === "draft" && x.slots === 1)) &&
+              <AuctionControls key={x.revision} item={x} handle={handle} round={rounds.get(x.id)}
+                enabled={editable && visible && auctions.enabled && x.currency === currency} />}
           </Card>
         </li>)}
       </ul>

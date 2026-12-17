@@ -171,6 +171,7 @@ export function eventText(
     const shown = Number.isFinite(amount) ? formatMoney(amount, currency, locale) : "";
     return t.orderEvent[paymentEvent].replace("{amount}", shown).trim();
   }
+  if (eventType === "order_created" && data?.source === "auction") return t.auction.booked;
   if (eventType === "order_created") return data?.source === "listing" ? t.sale.booked : t.orderEvent.order_created;
   if (eventType === "work_preview_uploaded") return t.orderEvent.work_preview_uploaded;
   if (eventType === "work_preview_approved") return t.orderEvent.work_preview_approved;

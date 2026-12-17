@@ -267,6 +267,13 @@
       "when": 1797488407388,
       "tag": "0037_fixed_listings",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797492431322,
+      "tag": "0038_auction_rounds",
+      "breakpoints": true
     }
   ]
 }

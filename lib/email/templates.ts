@@ -107,6 +107,10 @@ const KIND_OF: { [T in NotificationType]: KindRule<T> } = {
   payment_voided: "payment_voided",
   invite_claimed: "invite_claimed",
   waitlist_invited: null, // REL only, after double opt-in
+  auction_outbid: null, // auction alerts are transactional in-app receipts
+  auction_ending: null,
+  auction_offered: null,
+  auction_won: null,
   invite_confirmed: "invite_confirmed",
   quote_issued: "quote_issued",
   quote_accepted: "quote_accepted",

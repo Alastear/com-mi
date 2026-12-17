@@ -1,6 +1,7 @@
 import { and, count, eq, isNull, sum } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { capacityUsageSql } from "@/lib/orders/capacity";
+import { auctionCapacityReady } from "@/lib/auctions/store";
 import { waitlistReady } from "@/lib/waitlist/server";
 
 /** Optional suggestions for unpublished studios, based on what their artist has already set up. */
@@ -97,8 +98,8 @@ export async function getCreatorStats(userId: string, pageId: string): Promise<C
       .select({ n: sum(schema.media.bytes) })
       .from(schema.media)
       .where(eq(schema.media.ownerUserId, userId)),
-    waitlistReady().then(ready => db.execute<{ orders: number; reserved: number }>(
-      capacityUsageSql(pageId, userId, ready),
+    Promise.all([waitlistReady(), auctionCapacityReady(true)]).then(([ready, auctions]) => db.execute<{ orders: number; reserved: number }>(
+      capacityUsageSql(pageId, userId, ready, auctions),
     )),
   ]);
 

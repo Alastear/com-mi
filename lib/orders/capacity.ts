@@ -37,19 +37,26 @@ function holds(withHolds: boolean, converting?: string) {
       ${converting ? sql`and i.id<>${converting}` : sql``})` : sql`0`;
 }
 
+// The capacity lock serializes opening a round and replacing its hold with an order.
+// Keep counting commitments even when the shop pauses or downgrades.
+function rounds(enabled: boolean) {
+  return enabled ? sql`(select count(*) from auction a join listing l on l.id=a.listing_id
+    where l.creator_page_id=p.id and not exists(select 1 from auction_resolution x where x.auction_id=a.id))` : sql`0`;
+}
+
 /** Same snapshot for both counts, including on unlimited plans. A claim replaces a hold. */
-export function capacityUsageSql(shop: string, owner: string, withHolds: boolean) {
-  return sql`select ${orders}::int as orders,${holds(withHolds)}::int as reserved
+export function capacityUsageSql(shop: string, owner: string, withHolds: boolean, auctions = false) {
+  return sql`select ${orders}::int as orders,(${holds(withHolds)}+${rounds(auctions)})::int as reserved
     from creator_page p where p.id=${shop} and p.user_id=${owner}`;
 }
 
-export function remainingCapacity(withHolds: boolean, converting?: string, beta = BETA_FREE_PRO) {
+export function remainingCapacity(withHolds: boolean, converting?: string, beta = BETA_FREE_PRO, auctions = false) {
   const max = activeLimitSql("active_orders", beta);
-  return max ? sql`(${max} - ${orders} - ${holds(withHolds, converting)})` : sql`${unlimited}::int`;
+  return max ? sql`(${max} - ${orders} - ${holds(withHolds, converting)} - ${rounds(auctions)})` : sql`${unlimited}::int`;
 }
 
 // A NULL client_user_id rolls the entire batch back, distinct from a closed shop.
-export function admittedBuyerSql(shop: string, buyer: string, withHolds: boolean, converting?: string, beta = BETA_FREE_PRO) {
+export function admittedBuyerSql(shop: string, buyer: string, withHolds: boolean, converting?: string, beta = BETA_FREE_PRO, auctions = false) {
   return sql`(select ${buyer}::text from creator_page p join "user" u on u.id=p.user_id
-    where p.id=${shop} and ${remainingCapacity(withHolds, converting, beta)}>0 for share of u)`;
+    where p.id=${shop} and ${remainingCapacity(withHolds, converting, beta, auctions)}>0 for share of u)`;
 }

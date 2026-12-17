@@ -28,13 +28,13 @@ app/
 │   ├── @[handle]/
 │   │   ├── page.tsx                  /@nong — หน้าร้าน
 │   │   ├── s/[serviceSlug]/page.tsx  /@nong/s/full-body — รายละเอียด + สั่ง
+│   │   ├── l/[id]/page.tsx           /@nong/l/lst_… — จองราคาคงที่
+│   │   ├── a/[id]/page.tsx           /@nong/a/auc_… — ประมูล
 │   │   ├── queue/page.tsx            /@nong/queue — คิวสาธารณะ
 │   │   ├── portfolio/[id]/page.tsx
 │   │   ├── tos/page.tsx
 │   │   └── @modal/(.)portfolio/[id]  ── intercepting route → lightbox
-│   └── listings/
-│       ├── page.tsx                  /listings — adopts & YCH
-│       └── [id]/page.tsx             /listings/xxx
+│   └── my/requests/                 ออเดอร์ รายชื่อรอ การประมูลและข้อเสนอส่วนตัว
 │
 ├── (auth)/
 │   ├── sign-in/page.tsx
@@ -59,16 +59,12 @@ app/
 │   └── settings/
 │       ├── profile/ · payments/ · notifications/ · billing/ · danger/
 │
-├── (client)/                         ── ฝั่งลูกค้า
-│   ├── my/requests/page.tsx
-│   └── my/requests/[code]/page.tsx   ใช้ component ร่วมกับ (app)/orders/[code]
-│
 └── api/
     ├── auth/[...all]/route.ts
     ├── blob/upload/route.ts
     ├── stripe/webhook/route.ts
     ├── notifications/poll/route.ts
-    ├── cron/{daily-digest,sweep-auctions,gc-blobs,expire-quotes}/route.ts
+    ├── cron/{cleanup,notifications,auctions}/route.ts
     └── og/[...slug]/route.tsx        OG image ด้วย next/og
 ```
 
@@ -264,7 +260,7 @@ Scale: `text-xs 12 · sm 14 · base 15 · lg 18 · xl 22 · 2xl 28 · 3xl 36`
 | `<KanbanBoard>` | drag & drop (`@dnd-kit`) + optimistic |
 | `<StatusPill>` | สถานะออเดอร์ สีสม่ำเสมอทั้งระบบ |
 | `<PromptPayQR>` | สร้าง EMVCo payload + render QR ฝั่ง client |
-| `<CountdownTimer>` | นับถอยหลังประมูล (sync กับ server time ตอนโหลด) |
+| `<AuctionClock>` | นับถอยหลังจากเวลาฐานข้อมูล ตรวจผลเมื่อถึงกำหนดหรือกลับมาเปิดแท็บ |
 | `<LockedFeature>` | ครอบฟีเจอร์ Pro → เบลอ + ปุ่มอัปเกรด |
 | `<EmptyState>` | ทุกหน้าว่างต้องมี illustration + CTA ไม่ใช่หน้าโล่ง |
 

@@ -20,7 +20,7 @@ export const listing = pgTable("listing", {
 }, t => [
   index("listing_shop_idx").on(t.creatorPageId, t.status, t.createdAt),
   check("listing_stock", sql`(${t.kind}='adopt' and ${t.slots}=1) or (${t.kind}='ych' and ${t.slots} between 1 and 20)`),
-  check("listing_status", sql`${t.status} in ('draft','published','paused','archived')`),
+  check("listing_status", sql`${t.status} in ('draft','published','paused','archived','auction')`),
 ]);
 
 export const listingVersion = pgTable("listing_version", {

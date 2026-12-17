@@ -3,6 +3,7 @@ import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, u
 import { user } from "./auth";
 import { order } from "./order";
 import { waitlistEntry } from "./waitlist";
+import { auction } from "./auction";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -12,13 +13,16 @@ export const domainEvent = pgTable("domain_event", {
   kind: text("kind").notNull(),
   orderId: text("order_id").references(() => order.id, { onDelete: "cascade" }),
   entryId: text("entry_id").references(() => waitlistEntry.id, { onDelete: "cascade" }),
+  auctionId: text("auction_id").references(() => auction.id),
   version: integer("version").notNull(),
   createdAt: time("created_at").notNull().defaultNow(),
 }, t => [
   unique("event_order_version").on(t.orderId, t.kind, t.version),
   unique("event_entry_version").on(t.entryId, t.kind, t.version),
-  check("event_subject", sql`(${t.orderId} is not null and ${t.entryId} is null) or
-    (${t.entryId} is not null and ${t.orderId} is null and ${t.kind} in ('waitlist_confirm','waitlist_invited'))`),
+  unique("event_auction_version").on(t.auctionId, t.kind, t.version),
+  check("event_subject", sql`num_nonnulls(${t.orderId},${t.entryId},${t.auctionId})=1 and
+    (${t.orderId} is not null or (${t.entryId} is not null and ${t.kind} in ('waitlist_confirm','waitlist_invited'))
+      or (${t.auctionId} is not null and ${t.kind} in ('auction_bid','auction_ending','auction_offered','auction_closed')))`),
 ]);
 
 export const notificationPreference = pgTable("notification_preference", {

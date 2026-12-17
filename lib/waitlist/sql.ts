@@ -60,13 +60,13 @@ export const lastOpening = sql`(select prev.id from waitlist_opening prev where 
   order by prev.opened_at desc,prev.id desc limit 1)`;
 
 // Prevent stale submissions (even after open → close) from starting a second campaign.
-export function openSql(v: Viewer, round: Round & { previous: string | null; capacity: number; hours: number }, mode: Mode) {
+export function openSql(v: Viewer, round: Round & { previous: string | null; capacity: number; hours: number }, mode: Mode, auctions = false) {
   return sql`insert into waitlist_opening(id,creator_page_id,service_id,owner_user_id,audience_hash,capacity,ttl_hours,opened_at)
     select ${round.opening},p.id,s.id,u.id,${generation(mode)},${round.capacity},${round.hours},statement_timestamp()
     from creator_page p ${recipients} join service s on s.creator_page_id=p.id
     where p.id=${round.shop} and s.id=${round.service} and u.id=${v.userId} and ${live(v)}
       and ${accepting(mode)} and ${lastOpening} is not distinct from ${round.previous}::text
-      and ${remainingCapacity(true)}>=${round.capacity} and exists(
+      and ${remainingCapacity(true, undefined, undefined, auctions)}>=${round.capacity} and exists(
         select 1 from waitlist_entry w join "user" b on b.id=w.client_user_id where ${waiting(mode)})
     for share of s,u on conflict do nothing returning id`;
 }
@@ -91,11 +91,11 @@ const inBatch = (mode: Mode) => sql`${waiting(mode)} and w.joined_at<=h.opened_a
 
 /** Only the people already waiting at opening time are eligible. No arbitrary recipient
  * input, no skipping the line. Both the bell and optional email are REL receipts. */
-export function issueSql(shop: string, opening: string, mode: Mode, owner?: Viewer, beta?: boolean) {
+export function issueSql(shop: string, opening: string, mode: Mode, owner?: Viewer, beta?: boolean, auctions = false) {
   // One independent ULID prefix per insert, one distinct final character per slot (1..20).
   const key = (prefix: string) => sql`${newId(prefix).slice(0, -1)}::text||substr('0123456789ABCDEFGHJK',slot,1)`;
   return sql`with round as (
-    select h.*,least(h.capacity,${remainingCapacity(true, undefined, beta)}) as room
+    select h.*,least(h.capacity,${remainingCapacity(true, undefined, beta, auctions)}) as room
     from waitlist_opening h join service s on s.id=h.service_id join creator_page p on p.id=h.creator_page_id ${recipients}
     where p.id=${shop} and h.id=${opening} and ${openRound(mode)}
       ${owner ? sql`and u.id=${owner.userId} and ${live(owner)}` : sql``}
@@ -137,10 +137,10 @@ export function issueSql(shop: string, opening: string, mode: Mode, owner?: View
 }
 
 // The scheduler can only replace an expired or surrendered hold, never start a round.
-export function refillableSql(mode: Mode) {
+export function refillableSql(mode: Mode, auctions = false) {
   return sql`select h.creator_page_id as shop,h.id as opening
     from waitlist_opening h join service s on s.id=h.service_id join creator_page p on p.id=h.creator_page_id ${recipients}
-    where h.closed_at is null and ${openRound(mode)} and ${remainingCapacity(true)}>0
+    where h.closed_at is null and ${openRound(mode)} and ${remainingCapacity(true, undefined, undefined, auctions)}>0
       and h.capacity>(select count(*) from waitlist_invitation i join waitlist_entry w on w.id=i.entry_id
         where i.opening_id=h.id and (i.claimed_at is not null or (${held} and w.ended_at is null)))
       and exists(select 1 from waitlist_entry w join "user" b on b.id=w.client_user_id where ${inBatch(mode)})

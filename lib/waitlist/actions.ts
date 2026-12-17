@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import { newId } from "@/lib/db/id";
 import { outboxMode } from "@/lib/notifications/outbox/policy";
 import { lockCapacitySql } from "@/lib/orders/capacity";
+import { auctionCapacityReady } from "@/lib/auctions/store";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { CONSENT_VERSION } from "./access";
 import { confirmationCode } from "./delivery";
@@ -89,8 +90,9 @@ export async function changeOpening(input: unknown) {
   if (!await allowed(user.id, "waitlistRound")) return "limited" as const;
   if (op.kind === "open") {
     const round = { ...op, opening: newId("wop") };
-    const [, opened, sent] = await db.batch([lock, db.execute(openSql(v, round, mode)),
-      db.execute<Issued>(issueSql(op.shop, round.opening, mode, v))]);
+    const auctions = await auctionCapacityReady();
+    const [, opened, sent] = await db.batch([lock, db.execute(openSql(v, round, mode, auctions)),
+      db.execute<Issued>(issueSql(op.shop, round.opening, mode, v, undefined, auctions))]);
     wakeIssued(sent.rows);
     refresh();
     return opened.rows.length ? "opened" as const : "changed" as const;

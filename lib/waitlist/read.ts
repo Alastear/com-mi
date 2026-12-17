@@ -45,12 +45,12 @@ export type StudioRow = Menu & {
 };
 
 /** Aggregate only. No list of people, addresses or controls to jump the FIFO. */
-export function studioSql(v: Viewer, mode: Mode | null) {
+export function studioSql(v: Viewer, mode: Mode | null, auctions = false) {
   return sql`select p.id as shop,s.id as service,s.title,coalesce(${access(mode)},false) as enabled,
       coalesce(${accepting(mode)} and (h.id is null or ${openRound(mode)}),false) as accepting,
       ${lastOpening} as previous,h.id as opening,h.capacity,h.ttl_hours as hours,
       seats.reserved,seats.claimed,seats.next,line.waiting,line.eligible,
-      greatest(0,least(20,${remainingCapacity(true)}))::int as available
+      greatest(0,least(20,${remainingCapacity(true, undefined, undefined, auctions)}))::int as available
     from creator_page p ${recipients} join service s on s.creator_page_id=p.id
     left join waitlist_opening h on h.service_id=s.id and h.creator_page_id=p.id and h.closed_at is null
     cross join lateral (

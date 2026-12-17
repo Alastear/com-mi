@@ -19,7 +19,7 @@ export const CAPABILITIES = {
   web_push: { roadmap: "PUSH", implemented: true, status: "planned", entitlement: "push_notifications" },
   discord: { roadmap: "DSC", implemented: true, status: "planned", entitlement: "discord_webhook" },
   listings: { roadmap: "LST", implemented: true, status: "planned", entitlement: null },
-  auctions: { roadmap: "AUC", implemented: false, status: "planned", entitlement: "auctions" },
+  auctions: { roadmap: "AUC", implemented: true, status: "planned", entitlement: "auctions" },
   waitlist: { roadmap: "WTL", implemented: true, status: "planned", entitlement: "waitlist_broadcast" },
   crm: { roadmap: "CRM", implemented: true, status: "planned", entitlement: "crm" },
   analytics: { roadmap: "ANL", implemented: true, status: "planned", entitlement: "analytics" },

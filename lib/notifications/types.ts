@@ -20,6 +20,10 @@ export const NOTIFICATION_TYPES = [
   "payment_voided",
   "invite_claimed",
   "waitlist_invited",
+  "auction_outbid",
+  "auction_ending",
+  "auction_offered",
+  "auction_won",
   /**
    * ครีเอเตอร์ยืนยันคำเชิญ ออเดอร์เกิดแล้ว — **ถึงลูกค้า**
    *
@@ -68,6 +72,10 @@ export type NotificationData = {
   payment_voided: { code: string; amount: number };
   invite_claimed: Record<string, never>;
   waitlist_invited: Record<string, never>;
+  auction_outbid: Record<string, never>;
+  auction_ending: Record<string, never>;
+  auction_offered: Record<string, never>;
+  auction_won: { code: string };
   invite_confirmed: { code: string };
   quote_issued: { code: string };
   quote_accepted: { code: string };

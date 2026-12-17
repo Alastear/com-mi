@@ -28,7 +28,7 @@ export function active(mode: Mode | null) {
     and ((r.status='beta' and c.cohort='beta') or (${mode === "sandbox"} and r.status in ('internal','beta') and c.cohort='internal')))`;
 }
 
-type ExternalChannel = "discord" | "web_push" | "waitlist";
+type ExternalChannel = "discord" | "web_push" | "waitlist" | "auctions";
 
 export function externalRecipients(channel: ExternalChannel) {
   return sql`${recipients}
@@ -38,9 +38,9 @@ export function externalRecipients(channel: ExternalChannel) {
 
 // Both the outbox and the specific channel have to be active. Recheck plan expiry in
 // the statement making the write or handing a single destination to the worker.
-export function externalAccess(channel: ExternalChannel, mode: Mode | null) {
+export function externalAccess(channel: ExternalChannel, mode: Mode | null, beta?: boolean) {
   const capability = CAPABILITIES[channel];
-  const allowed = (plan: "free" | "pro" | "studio") => can(effectivePlan(plan), capability.entitlement);
+  const allowed = (plan: "free" | "pro" | "studio") => can(effectivePlan(plan, beta), capability.entitlement);
   return sql`(${capability.implemented} and ${active(mode)}
     and ((dr.status='beta' and dc.cohort='beta')
       or (${mode === "sandbox"} and dr.status in ('internal','beta') and dc.cohort='internal'))

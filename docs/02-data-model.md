@@ -303,33 +303,19 @@ export function assertTransition(from: Status, to: Status, actor: Actor) { ... }
 
 [Trigger](../lib/db/migrations/0037_fixed_listings.sql) ป้องกันแก้สัญญา ปฏิเสธเงินใหม่ที่เลยกำหนดโดยยังไม่มียอด และบันทึกการขายหรือคืนช่องพร้อมการเปลี่ยนออเดอร์ หลังล็อกออเดอร์ต้องตรวจยอดและรายการรอตรวจในคำสั่งถัดไปก่อนหมดอายุ ดู[กรณีเงินค้าง](ROLLOUT-IMPLEMENTATION.md#lst)
 
-### แบบร่างสำหรับการประมูล (ยังไม่อยู่ใน 0037)
+### [ประมูล](../lib/db/schema/auction.ts) — 0038
 
-### `auction`
-| id | listingId unique | startPriceCents | minIncrementCents | autobuyPriceCents nullable | startsAt | **endsAt** | antiSnipeSeconds default 300 | currentBidCents | currentBidderId | bidCount | status (`scheduled`\|`open`\|`closed`\|`cancelled`) |
+| ตาราง | ข้อมูลและข้อบังคับ |
+|---|---|
+| `auction` | หนึ่งรอบต่อ `(listing_id, revision)` ของรายการ `auction` หนึ่งช่อง ราคาเริ่มต้นอยู่ที่ `listing_version` เก็บผู้ขาย เงื่อนไขร้าน `policy=1` ยอดเพิ่ม เวลาเริ่ม เวลาปิดเดิมและเวลาปิดล่าสุด `version` คือจำนวนราคาที่รับ `offered_bid_id` มีค่าเฉพาะข้อเสนอส่วนตัวรอบใหม่ |
+| `bid` | เพิ่มอย่างเดียว เก็บผู้เสนอ ยอดเป็นหน่วยย่อย ผล เวลา และเวลาปิดหลังตัดสิน `(client_user_id, request_id)` กันส่งซ้ำ และ `(auction_id, version)` ไม่ซ้ำเมื่อ `accepted` แถวที่รับล่าสุดเป็นราคานำ |
+| `auction_resolution` | เพิ่มอย่างเดียว รอบละหนึ่งแถว `won` มี `bid_id` และ `order_id` ไม่ซ้ำ กรณี `empty`, `cancelled`, `blocked`, `lapsed` ไม่มีทั้งสองค่า |
+| `auction_report` | รหัสรอบ ผู้รายงาน เหตุผลและเวลารายงาน หนึ่งรายงานต่อคนต่อรอบ อ่านได้เฉพาะผู้ดูแล |
+| `domain_event` | อ้างถึงออเดอร์ รายชื่อรอ หรือรอบประมูลอย่างใดอย่างหนึ่งเท่านั้น คีย์ `(auction_id, kind, version)` กันเหตุการณ์ซ้ำ กระดิ่งและใบรับเขียนพร้อมการเปลี่ยนแปลง |
 
-### `bid`
-| id | auctionId | userId | amountCents | createdAt | isAutobuy |
+[เสนอราคา](../lib/auctions/sql.ts) ล็อก `creator_page` ก่อนตรวจผู้ใช้ รุ่น ยอดและเวลา `statement_timestamp()` ในคำสั่งถัดไป เมื่อรับราคา [trigger](../lib/db/migrations/0038_auction_rounds.sql) เพิ่มรุ่นพร้อมเปลี่ยนเวลาปิดเป็น `min(original + 30 นาที, max(ends, placed + 2 นาที))` การส่งซ้ำไม่เลื่อนเวลา
 
-**การวางบิดต้อง atomic** — เขียนเป็น UPDATE เดียวที่มี guard ครบ:
-```sql
-UPDATE auction
-SET current_bid_cents = $amount,
-    current_bidder_id = $user,
-    bid_count         = bid_count + 1,
-    ends_at = CASE WHEN ends_at - now() < make_interval(secs => anti_snipe_seconds)
-                   THEN now() + make_interval(secs => anti_snipe_seconds)
-                   ELSE ends_at END          -- anti-snipe ต่อเวลาอัตโนมัติ
-WHERE id = $id
-  AND status = 'open'
-  AND ends_at > now()
-  AND $amount >= current_bid_cents + min_increment_cents
-RETURNING *;
-```
-ถ้าไม่มีแถวกลับมา = บิดไม่ผ่าน (ช้าไป / ต่ำไป / ปิดแล้ว) แสดง error ตรง ๆ
-
-**การปิดประมูล** ทำแบบ lazy (ดู `01-architecture §7`) + cron backstop รายวัน
-ปิดแล้วสร้าง `order` ให้ผู้ชนะอัตโนมัติที่สถานะ `accepted` พร้อมยอด = ราคาปิด
+[ปิดรอบ](../lib/auctions/settlement.ts) ตรวจซ้ำหลังล็อก เปลี่ยนช่องที่กันไว้เป็นออเดอร์และ `listing_reservation` ในธุรกรรมเดียว ยอดจริงมาจากราคาใน `bid` เก็บเวลาเสนอเป็นเวลาตกลง ผู้ชนะมีเวลาแจ้งโอน 24 ชั่วโมงนับจาก `order.created_at` ที่ DB กำหนดหลังล็อก สำหรับผู้ได้อันดับถัดไปเก็บเวลาตอบรับและยึดเวลาสิ้นสุดข้อเสนอเดิม ดู[ขั้นตอนทดลอง](ROLLOUT-IMPLEMENTATION.md#auc)
 
 ---
 

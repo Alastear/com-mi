@@ -17,18 +17,19 @@ export const storeSql = sql`select to_regclass('public.listing') is not null
       or (tgname='listing_payment_window' and tgrelid=to_regclass('public.payment_record'))
       or (tgname='listing_settlement' and tgrelid=to_regclass('public."order"'))))=3 as ready`;
 
-const shop = sql`creator_page p join "user" u on u.id=p.user_id
+export const shop = sql`creator_page p join "user" u on u.id=p.user_id
   join capability_rollout g on g.capability='listings'
   join capability_cohort c on c.capability=g.capability and c.creator_page_id=p.id`;
 const valid = sql`not p.is_demo and u.suspended_at is null and p.suspended_at is null`;
-function access() {
+export function access() {
   const internal = process.env.APP_ENV === "development" || process.env.APP_ENV === "staging";
   return sql`(${CAPABILITIES.listings.implemented} and ${valid} and
     ((g.status='beta' and c.cohort='beta') or (${internal} and g.status in ('internal','beta') and c.cohort='internal')))`;
 }
-const open = sql`p.is_published and p.status='open' and (nullif(p.bank_account_number,'') is not null
+export const payout = sql`(nullif(p.bank_account_number,'') is not null
   or (p.currency='THB' and coalesce(nullif(p.promptpay_id,''),nullif(p.true_wallet_phone,'')) is not null))`;
-const image = sql`m.owner_user_id=u.id and m.access='public' and m.kind='listing' and m.content_type='image/webp' and m.order_id is null`;
+export const open = sql`p.is_published and p.status='open' and ${payout}`;
+export const image = sql`m.owner_user_id=u.id and m.access='public' and m.kind='listing' and m.content_type='image/webp' and m.order_id is null`;
 const current = sql`join listing l on l.creator_page_id=p.id
   join listing_version v on v.listing_id=l.id and v.revision=l.revision`;
 const sold = sql`(select count(*)::int from listing_reservation r where r.listing_id=l.id and r.sold_at is not null)`;
@@ -45,13 +46,13 @@ export function saveSql(owner: Viewer, page: string, x: Offer, beta?: boolean) {
   const limit = activeLimitSql("active_listings", beta);
   const quota = limit && x.status === "published" ? sql`and (
     exists(select 1 from listing where id=${x.id} and creator_page_id=p.id and status='published')
-    or (select count(*) from listing l where l.creator_page_id=p.id and l.status='published' and ${sold}<l.slots)<${limit})` : sql``;
+    or (select count(*) from listing l where l.creator_page_id=p.id and l.status in ('published','auction') and ${sold}<l.slots)<${limit})` : sql``;
   const write = x.revision === 0 ? sql`
     insert into listing as l(id,creator_page_id,kind,slots,status)
     select ${x.id},id,${x.kind},${x.slots},${x.status} from allowed on conflict (id) do nothing` : sql`
     update listing l set revision=l.revision+1,status=${x.status},updated_at=statement_timestamp()
     from allowed a where l.id=${x.id} and l.creator_page_id=a.id and l.revision=${x.revision}
-      and l.kind=${x.kind} and l.slots=${x.slots} and ${sold}<l.slots and l.status<>'archived'
+      and l.kind=${x.kind} and l.slots=${x.slots} and ${sold}<l.slots and l.status not in ('archived','auction')
       and (${x.status}<>'draft' or l.status='draft') and (${x.status}<>'paused' or l.status='paused')`;
   return sql`with allowed as (
     select p.id from ${shop} join media m on m.id=${x.cover}
@@ -70,7 +71,7 @@ export function stopSql(owner: Viewer, page: string, x: ChangeStatus) {
     for share of u,g,c
   ), written as (
     update listing l set status=${x.status},revision=l.revision+1,updated_at=statement_timestamp()
-    from allowed a where l.id=${x.id} and l.creator_page_id=a.id and l.revision=${x.revision} and l.status<>'archived'
+    from allowed a where l.id=${x.id} and l.creator_page_id=a.id and l.revision=${x.revision} and l.status not in ('archived','auction')
       and (${x.status}='archived' or (l.status='published' and ${sold}<l.slots)) returning l.id,l.revision
   ) insert into listing_version(listing_id,revision,title,description,rights,cover_media_id,currency,price_cents,delivery_days)
     select w.id,w.revision,v.title,v.description,v.rights,v.cover_media_id,v.currency,v.price_cents,v.delivery_days
@@ -95,7 +96,7 @@ export function syncCoversSql(owner: string) {
 // These predicates are also used to project availability between scheduled sweeps.
 const pending = sql`exists(select 1 from payment_record pay where pay.order_id=o.id
   and pay.verified_at is null and pay.rejected_at is null and pay.voided_at is null)`;
-const due = sql`(r.released_at is null and r.sold_at is null and r.expires_at<=statement_timestamp()
+export const due = sql`(r.released_at is null and r.sold_at is null and r.expires_at<=statement_timestamp()
   and o.status='accepted' and o.amount_paid_cents=0 and not ${pending}
   and not exists(select 1 from payment_record pay where pay.order_id=o.id and pay.verified_at is not null
     and pay.rejected_at is null and pay.voided_at is null))`;
@@ -109,13 +110,13 @@ export type Listing = {
   rights: string; currency: string; price_cents: number; delivery_days: number; url: string; available: number;
 };
 export type StudioListing = Omit<Listing, "url"> & {
-  url: string | null; cover_media_id: string; sold: number; status: "draft" | "published" | "paused" | "archived" | "sold";
+  url: string | null; cover_media_id: string; sold: number; status: "draft" | "published" | "paused" | "archived" | "sold" | "auction";
 };
 export type PublicOffer = Listing & { owner: string; page: string; handle: string; tos: string[]; terms: string };
 
 export function studioSql(owner: Viewer, page: string) {
   return sql`select ${fields},v.cover_media_id,${sold} as sold,
-      case when l.status<>'archived' and ${sold}>=l.slots then 'sold' else l.status end as status
+      case when l.status not in ('archived','auction') and ${sold}>=l.slots then 'sold' else l.status end as status
     from ${shop} ${current} left join media m on m.id=v.cover_media_id and ${image}
     where u.id=${owner.userId} and p.id=${page} and ${live(owner)} and ${valid}
     order by (l.status='archived'),l.updated_at desc,l.id desc`;
@@ -175,9 +176,10 @@ export function contractSql(order: string, viewer: string) {
     where o.id=${order} and (o.client_user_id=${viewer} or p.user_id=${viewer})`;
 }
 
-export function dueSql(limit: number, codes?: readonly string[] | null, listing?: string) {
+export function dueSql(limit: number, codes?: readonly string[] | null, listing?: string, page?: string) {
   return sql`select o.id,o.code from listing_reservation r join "order" o on o.id=r.order_id
     where ${due} ${listing ? sql`and r.listing_id=${listing}` : sql``}
+    ${page ? sql`and o.creator_page_id=${page}` : sql``}
     ${codes?.length ? sql`and o.code in (${sql.join(codes.map(c => sql`${c}`), sql`,`)})` : sql``}
     order by r.expires_at,o.id limit ${limit}`;
 }
