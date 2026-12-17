@@ -20,7 +20,8 @@ import { receiptLabel } from "@/lib/analytics/report";
 import { daysUntil, formatBytes, formatMoney, formatRelative } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { fill, getDictionary } from "@/lib/i18n/dictionaries";
-import { formatLimit, isUnlimited, planDisplay, PLANS, type PlanId } from "@/lib/billing/plans";
+import { formatLimit, isUnlimited, planDisplay, PLANS } from "@/lib/billing/plans";
+import { currentPlan } from "@/lib/capabilities/policy";
 import { cn } from "@/lib/utils";
 import { orderHref, shopHref } from "@/lib/routes";
 import { shopUrl } from "@/lib/site";
@@ -65,7 +66,7 @@ export default async function DashboardPage() {
     .slice(0, 5);
 
   const storageUsed = usage.storageBytes;
-  const plan = planDisplay((user.plan ?? "free") as PlanId);
+  const plan = planDisplay(currentPlan(user.plan ?? "free", user.planUntil ?? null, new Date()));
   const freeLimits = PLANS[plan.shown].limits;
 
   const stats = [
@@ -212,17 +213,22 @@ export default async function DashboardPage() {
         {/* ขวา: โควตา + ความเคลื่อนไหว */}
         <aside className="space-y-6">
           <Disclosure className="glass-panel rounded-lg border px-4" title={fill(t.dashboard.quotaTitle, { plan: t.plan[plan.shown] })}
-            open={usage.activeOrders > freeLimits.active_orders || usage.services > freeLimits.services || storageUsed > freeLimits.storage_bytes || undefined}>
+            open={usage.usedSlots > freeLimits.active_orders || usage.services > freeLimits.services || storageUsed > freeLimits.storage_bytes || undefined}>
             {/* ชื่อแพ็กเกจตามที่ใช้จริง — ช่วงเบต้าลิมิตข้างล่างเป็นของ Pro ถ้าหัวข้อยังเขียนว่า Free จะขัดกันเอง */}
             <div className="space-y-4">
 
-            <Quota
-              label={t.dashboard.quotaOrders}
-              used={usage.activeOrders}
-              max={freeLimits.active_orders}
-              display={`${usage.activeOrders} / ${formatLimit(freeLimits.active_orders, t.compare.values.unlimited)}`}
-              overLabel={t.dashboard.overQuota}
-            />
+            <div>
+              <Quota
+                label={t.dashboard.quotaOrders}
+                used={usage.usedSlots}
+                max={freeLimits.active_orders}
+                display={`${usage.usedSlots} / ${formatLimit(freeLimits.active_orders, t.compare.values.unlimited)}`}
+                overLabel={t.dashboard.overQuota}
+              />
+              {usage.reservedSlots > 0 && <p className="mt-1 text-xs text-muted-foreground">
+                {fill(t.dashboard.quotaReserved, { n: usage.reservedSlots })}
+              </p>}
+            </div>
             <Quota
               label={t.dashboard.quotaServices}
               used={usage.services}
@@ -320,6 +326,9 @@ function Quota({
       </div>
       <Progress
         value={percent}
+        aria-label={label}
+        aria-valuetext={display}
+        aria-hidden={isUnlimited(max)}
         className={cn("mt-1.5 h-1.5", over && "*:bg-destructive")}
       />
       {over ? <p className="mt-1 text-xs text-destructive">{overLabel}</p> : null}

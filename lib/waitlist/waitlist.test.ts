@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { newId } from "@/lib/db/id";
-import { admittedBuyerSql, lockCapacitySql } from "@/lib/orders/capacity";
+import { admittedBuyerSql, capacityUsageSql, lockCapacitySql } from "@/lib/orders/capacity";
 import { admittedShopSql } from "@/lib/orders/intake-sql";
 import { claimDeliverySql, deadLettersSql, enqueueOrderSql, requeueSql, settleSql, type Lease } from "@/lib/notifications/outbox/sql";
 import { runOutbox } from "@/lib/notifications/outbox/worker";
@@ -28,7 +28,10 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
   const query = async <T extends Record<string, unknown>>(s: SQL) => (await db.execute(s)).rows as T[];
   const dir = new URL("../db/migrations/", import.meta.url);
   for (const name of (await readdir(dir)).filter(f => f.endsWith(".sql")).sort()) {
-    if (name.startsWith("0036")) assert.equal((await query(readySql))[0].ready, false);
+    if (name.startsWith("0036")) {
+      assert.equal((await query(readySql))[0].ready, false);
+      assert.deepEqual(await query(capacityUsageSql("shop", "artist", false)), []);
+    }
     await pg.exec(await readFile(new URL(name, dir), "utf8"));
   }
   assert.equal((await query(readySql))[0].ready, true);
@@ -44,6 +47,7 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
   const join = (v: typeof owner, email = false) => query<Issued>(joinSql(v, menu, email, mode));
   const row = async (v: typeof owner) => (await query<ClientRow>(clientSql(v, mode, menu)))[0];
   const summary = async () => (await query<StudioRow>(studioSql(owner, mode)))[0];
+  const usage = async () => (await query(capacityUsageSql("shop", "artist", true)))[0];
   const sent: Mail[] = [];
   const worker = { mode, query, wait: async () => {}, send: async (mail: Mail) => {
     sent.push(mail); return { status: "sent" } as const;
@@ -79,6 +83,8 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
     assert.deepEqual(await join(buyer), []);
     assert.equal((await row(other)).entry, null);
     assert.deepEqual(await query(studioSql(other,mode)), []);
+    assert.deepEqual(await query(capacityUsageSql("shop", "other", true)), []);
+    assert.deepEqual(await usage(), { orders: 0, reserved: 0 });
     assert.equal((await summary()).waiting, 1);
     assert.doesNotMatch(JSON.stringify(await summary()), /buyer|@example|email_hash/);
     assert.equal((await query(sql`select id from "order"`)).length, 0);
@@ -113,6 +119,7 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
     assert.equal((await row(buyer)).state, "invited");
     assert.equal((await row(other)).state, "waiting");
     assert.equal((await summary()).reserved, 1);
+    assert.deepEqual(await usage(), { orders: 0, reserved: 1 });
     assert.deepEqual(await query(withdrawSql(other,"shop",entry,true)), []);
     await query(withdrawSql(buyer,"shop",entry,false));
     const report = await runOutbox(worker);
@@ -128,6 +135,7 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
     assert.deepEqual(await query(refillableSql(mode)), []);
     await pg.exec(`update waitlist_invitation set expires_at=now()`);
     assert.equal((await row(buyer)).state, "expired");
+    assert.deepEqual(await usage(), { orders: 0, reserved: 0 });
     await assert.rejects(claim(buyer,first,"ABCDEFGH"),isLostInvitation);
     assert.equal((await query(refillableSql(mode))).length, 1);
     await query(expireSql("shop",round.opening));
@@ -154,7 +162,11 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
     assert.deepEqual(await query(claimedOrderSql(buyer,"art",invitation)), []);
     assert.deepEqual(await query(claimedOrderSql(third,"art",invitation)), [{ code:"ABCDEFGN" }]);
     assert.equal((await summary()).claimed,1);
+    assert.deepEqual(await usage(), { orders: 1, reserved: 0 });
+    await pg.exec("update \"order\" set status='delivered'");
+    assert.deepEqual(await usage(), { orders: 1, reserved: 0 });
     await pg.exec("update \"order\" set status='cancelled'");
+    assert.deepEqual(await usage(), { orders: 0, reserved: 0 });
     assert.deepEqual(await issue(), []);
     assert.deepEqual(await query(closeSql(other, round)), []);
     assert.equal((await query(closeSql(owner, round))).length, 1);
@@ -167,6 +179,7 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
     const allowed = async (beta = false, converting?: string) =>
       (await query(sql`select ${admittedBuyerSql("shop","buyer",true,converting,beta)} as buyer`))[0].buyer;
     assert.equal(await allowed(), null);
+    assert.deepEqual(await usage(), { orders: 5, reserved: 0 });
     assert.equal(await allowed(true), "buyer");
     await pg.exec(`update "user" set plan='pro' where id='artist'`);
     assert.equal(await allowed(), "buyer");
@@ -178,6 +191,7 @@ test("WTL: FIFO, private consent, REL and transactional claims", async t => {
     assert.deepEqual(await allocate(), []);
     await pg.exec("update payment_record set rejected_at=now()");
     assert.equal((await allocate()).length, 1);
+    assert.deepEqual(await usage(), { orders: 4, reserved: 1 });
     assert.equal(await allowed(), null);
     assert.equal(await allowed(false,(await row(viewer("last"))).invitation!), "buyer");
   });

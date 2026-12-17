@@ -168,12 +168,12 @@ export function PricingClient() {
       {/* ตารางเปรียบเทียบ */}
       <Disclosure title={t.studio.compare} className="mx-auto mt-8 max-w-3xl border-y">
         <div tabIndex={0} role="region" aria-label={t.studio.compare} className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-separate border-spacing-0 text-sm">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-sm wrap-anywhere max-[360px]:text-[13px] sm:table-auto">
             <thead>
               <tr>
                 <th className="sticky left-0 bg-background pb-3 text-left font-medium"><span className="sr-only">{t.studio.compare}</span></th>
-                <th className="w-28 pb-3 text-center font-medium">{t.plan.free}</th>
-                <th className="w-28 pb-3 text-center font-medium text-primary">{t.plan.pro}</th>
+                <th className="w-1/4 pb-3 text-center font-medium sm:w-28">{t.plan.free}</th>
+                <th className="w-1/4 pb-3 text-center font-medium text-primary sm:w-28">{t.plan.pro}</th>
               </tr>
             </thead>
             <tbody>
@@ -226,7 +226,7 @@ function ComparisonRows({
       */}
       {group.rows.map((row) => (
         <tr key={row.key} className="border-t">
-          <td className="sticky left-0 bg-background border-t py-2.5 pr-4">
+          <td className="sticky left-0 bg-background border-t py-2.5 pr-2 sm:pr-4">
             <span
               className={cn(
                 "flex flex-wrap items-center gap-x-2 gap-y-1",

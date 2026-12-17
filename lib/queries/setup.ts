@@ -1,6 +1,7 @@
-import { and, count, eq, inArray, isNull, sum } from "drizzle-orm";
+import { and, count, eq, isNull, sum } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { ACTIVE_STATUSES } from "@/lib/types";
+import { capacityUsageSql } from "@/lib/orders/capacity";
+import { waitlistReady } from "@/lib/waitlist/server";
 
 /** Optional suggestions for unpublished studios, based on what their artist has already set up. */
 
@@ -77,7 +78,8 @@ export async function getSetupProgress(userId: string): Promise<SetupProgress | 
  * (พื้นที่ 96 MB, เมนู 5 รายการ) ซึ่งไม่ตรงกับของจริงของใครเลย
  */
 export type CreatorStats = {
-  activeOrders: number;
+  usedSlots: number;
+  reservedSlots: number;
   services: number;
   storageBytes: number;
 };
@@ -85,7 +87,7 @@ export type CreatorStats = {
 export async function getCreatorStats(userId: string, pageId: string): Promise<CreatorStats> {
   const db = getDb();
 
-  const [[services], [storage], [active]] = await Promise.all([
+  const [[services], [storage], capacity] = await Promise.all([
     db
       .select({ n: count() })
       .from(schema.service)
@@ -95,19 +97,15 @@ export async function getCreatorStats(userId: string, pageId: string): Promise<C
       .select({ n: sum(schema.media.bytes) })
       .from(schema.media)
       .where(eq(schema.media.ownerUserId, userId)),
-    db
-      .select({ n: count() })
-      .from(schema.order)
-      .where(
-        and(
-          eq(schema.order.creatorPageId, pageId),
-          inArray(schema.order.status, [...ACTIVE_STATUSES]),
-        ),
-      ),
+    waitlistReady().then(ready => db.execute<{ orders: number; reserved: number }>(
+      capacityUsageSql(pageId, userId, ready),
+    )),
   ]);
 
+  const { orders, reserved } = capacity.rows[0] ?? { orders: 0, reserved: 0 };
   return {
-    activeOrders: active.n,
+    usedSlots: orders + reserved,
+    reservedSlots: reserved,
     services: services.n,
     // sum() คืน null เมื่อไม่มีแถว และคืนเป็น string เพราะ bigint
     storageBytes: Number(storage.n ?? 0),

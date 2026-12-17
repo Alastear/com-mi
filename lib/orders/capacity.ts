@@ -16,21 +16,32 @@ const limit = (plan: PlanId, beta: boolean) => {
 
 // p = shop, u = artist. Count delivered work through the revision window. A pending
 // transfer freezes capacity even if the order reached a terminal state in a race.
-export function remainingCapacity(withHolds: boolean, converting?: string, beta = BETA_FREE_PRO) {
-  const free = limit("free", beta), pro = limit("pro", beta), studio = limit("studio", beta);
-  if ([free, pro, studio].every(n => n === unlimited)) return sql`${unlimited}::int`;
-  const holds = withHolds ? sql`(select count(*) from waitlist_opening h
+const orders = sql`(select count(*) from "order" o where o.creator_page_id=p.id and
+  (o.status in (${sql.join([...ACTIVE_STATUSES, "delivered"].map(status => sql`${status}`), sql`,`)})
+  or exists(select 1 from payment_record pay where pay.order_id=o.id and pay.verified_at is null
+    and pay.rejected_at is null and pay.voided_at is null)))`;
+
+function holds(withHolds: boolean, converting?: string) {
+  return withHolds ? sql`(select count(*) from waitlist_opening h
     join waitlist_invitation i on i.opening_id=h.id
     join waitlist_entry w on w.id=i.entry_id
     where h.creator_page_id=p.id and h.closed_at is null and w.ended_at is null
       and i.claimed_at is null and i.released_at is null and i.expires_at>statement_timestamp()
       ${converting ? sql`and i.id<>${converting}` : sql``})` : sql`0`;
+}
+
+/** Same snapshot for both counts, including on unlimited plans. A claim replaces a hold. */
+export function capacityUsageSql(shop: string, owner: string, withHolds: boolean) {
+  return sql`select ${orders}::int as orders,${holds(withHolds)}::int as reserved
+    from creator_page p where p.id=${shop} and p.user_id=${owner}`;
+}
+
+export function remainingCapacity(withHolds: boolean, converting?: string, beta = BETA_FREE_PRO) {
+  const free = limit("free", beta), pro = limit("pro", beta), studio = limit("studio", beta);
+  if ([free, pro, studio].every(n => n === unlimited)) return sql`${unlimited}::int`;
   return sql`(case when u.plan_until<=statement_timestamp() then ${free}::int
       when u.plan='studio' then ${studio}::int when u.plan='pro' then ${pro}::int else ${free}::int end
-    - (select count(*) from "order" o where o.creator_page_id=p.id and
-      (o.status in (${sql.join([...ACTIVE_STATUSES, "delivered"].map(status => sql`${status}`), sql`,`)})
-      or exists(select 1 from payment_record pay where pay.order_id=o.id and pay.verified_at is null
-        and pay.rejected_at is null and pay.voided_at is null))) - ${holds})`;
+    - ${orders} - ${holds(withHolds, converting)})`;
 }
 
 // A NULL client_user_id rolls the entire batch back, distinct from a closed shop.
