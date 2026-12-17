@@ -1,8 +1,8 @@
 # FND — ผลเริ่ม implementation และวิธีทำงานต่อ
 
-อัปเดต 7 ตุลาคม 2026: เพิ่ม FND-03 private store, admin controls และ audit แล้ว
-ดู [สถานะ rollout ล่าสุด](ROLLOUT-IMPLEMENTATION.md) โค้ด CRM เป็น implemented=true/planned
-แต่ยังไม่มีการเปิดใช้จริง ส่วนรายละเอียดรอบแรกด้านล่างเป็นประวัติก่อนการเปลี่ยนแปลงนี้
+**17 ธันวาคม 2026:** มีโค้ด FND-03 สำหรับจัดการกลุ่มและ audit แล้ว [ทั้ง 13 ฟีเจอร์](ROLLOUT-IMPLEMENTATION.md) มี implementation โดยยังคง `planned` ไว้ทั้งหมด รายการรอบแรกเดือนตุลาคมด้านล่างเป็นประวัติ
+
+**FND-01 ยังรอ staging จริง** เพิ่ม [ด่านตรวจปลายทาง](../lib/environment/fixture-preflight.ts) ให้คำสั่ง DB, migration, R2 และการเทียบข้อมูลกู้คืน [ซ้อมในเครื่อง](STAGING-SETUP.md#local-drill) ด้วย `pnpm beta:drill` ผ่าน PostgreSQL 18.3 สองร้าน สองลูกค้า 10 ไฟล์ งานที่ส่งเฉพาะงวดย่อยยังไม่เริ่ม retention และยังโหลดต้นฉบับไม่ได้ ขั้นต่อไปคือ[ตรวจ Neon/R2 และ MIL-03](STAGING-SETUP.md#provider-drill)
 
 ## เพิ่มคำสั่ง integration check — 5 ตุลาคม 2026
 
@@ -17,7 +17,7 @@ Tests ของ capability/environment ผ่าน 26 ข้อ; TypeScript แ
 
 ปรับปรุง 4 ตุลาคม 2026 · ต่อจาก [COMING-SOON-PLAN.md](COMING-SOON-PLAN.md)
 
-## ส่งมอบรอบแรก
+## ส่งมอบรอบแรก (ประวัติ 4 ตุลาคม)
 
 - **FND-02: โครงกลางและ unit tests เสร็จ; รอ integration บน staging** มี registry 13 ขอบเขต และสถานะ `planned / internal / beta / live / paused` แยก `implemented` ออกจากสถานะและสิทธิ์แพ็กเกจ เปลี่ยนสถานะอย่างเดียวเปิดของที่ยังไม่มีไม่ได้
 - เมนู desktop/mobile, ตารางราคา 11 แถว, ข้อดี Pro, Settings, For creators และหน้า preview ใช้ mapping เดียวกัน ป้ายรองรับไทย/อังกฤษ; internal ไม่เปิดเผยรายชื่อผู้ทดสอบ
@@ -69,8 +69,7 @@ target ต้องระบุ `APP_ENV=staging` (หรือ `development` �
 เครื่องมือนี้เป็น preflight แบบเรียกเอง; ตั้งแต่ 5 ตุลาคม 2026 สคริปต์ seed-session,
 seed-orders, seed-demo และ reset-creator บังคับใช้ preflight เดียวกันก่อนสร้าง DB client
 รวม `--clean` และการรันไฟล์โดยตรงด้วย โดยไม่อ่าน fallback จาก shell หรือ `.env.local`
-คำสั่ง migrate, storage migration และ admin ยังเป็นเครื่องมือดูแลระบบแยกต่างหาก
-ไม่ได้ครอบด้วย guard นี้ และไม่ควรถือว่าผ่าน staging โดยอัตโนมัติ
+ตั้งแต่ 17 ธันวาคม `db:check`, `db:migrate`, `r2:check`, `storage:migrate` และ `beta:restore-check` บังคับระบุไฟล์ทั้งคู่เช่นกัน คำสั่ง migration ตรวจอย่างเดียวจนระบุ `--apply` ส่วน `--confirmed-local-test` จำกัดเฉพาะ `db:fixtures`, `db:fixtures-check` และ `db:rollout-check` ในโหมด DB-only เดิม เครื่องมือผู้ดูแล `admin:grant`/`admin:revoke`, `db:studio` และ `db:stats` ยังแยกต่างหาก ไม่ใช้ในขั้นตอน staging นี้
 
 ```sh
 pnpm db:seed-session --target-env .env.staging.local --production-env .env.production.audit.local
@@ -98,12 +97,9 @@ create/clean อยู่ใน transaction และตรวจ ownership ก�
 cleanup ใช้ ID ตรงจาก manifest และปฏิเสธเมื่อพบร้าน/service/order เพิ่มนอกชุดหรือ media/upload intent
 ต้องจัดการไฟล์ตาม lifecycle ก่อนล้างบัญชี เพื่อไม่ทิ้ง object ใน storage
 
-Tests offline ผ่าน 15 ข้อ, lint และ TypeScript ผ่าน; ทดสอบ CLI ที่ไม่ระบุ env แล้วหยุดก่อนเชื่อม DB
-ยังไม่ได้พิสูจน์ transaction/rollback/concurrency บน PostgreSQL หรือรัน seed/reset จริง
-เพราะยังไม่มีหลักฐาน staging isolation งานต่อไปคือ integration ดังกล่าว ตามด้วย session
-สำหรับ QA สองบัญชีและไฟล์จำลองผ่าน upload lifecycle จริง
+ดูผล fixture และ QA ในเครื่องตามลำดับเวลาที่ [FND-RELEASE-CHECKLIST.md](FND-RELEASE-CHECKLIST.md) และผล concurrency/restore ล่าสุดที่ [SYSTEM-AUDIT.md](SYSTEM-AUDIT.md)
 
-### ผลตรวจเครื่องที่ใช้พัฒนาในรอบนี้
+### ผลตรวจเครื่องที่ใช้พัฒนาในรอบแรก (ตุลาคม ก่อนบังคับระบุสองไฟล์)
 
 `pnpm beta:check` ที่อ่านเฉพาะ `.env.development.local`: **ผ่าน 6/32 ข้อ และจบด้วย exit code 1 ตามที่ควรเป็น** รายงานไม่มีค่า secret
 
@@ -114,7 +110,7 @@ Tests offline ผ่าน 15 ข้อ, lint และ TypeScript ผ่าน;
 
 ผ่าน config ทุกข้อก็ **ยังไม่ใช่การรับรองพร้อม beta** ต้องพิสูจน์ resource permission, OAuth callback, restore DB/ไฟล์, cron, การแยกข้อมูลระหว่างร้าน และงานรับเงิน/ส่งไฟล์ต่อไป
 
-## การตรวจรอบนี้
+## การตรวจรอบแรก (ตุลาคม)
 
 - ชุดทดสอบ 499 ข้อผ่าน รวมเพิ่ม 18 ข้อสำหรับ policy, authorization wrapper, mapping และ staging preflight
 - Unit tests ครอบ planned แม้ beta Pro, status ถูกเปลี่ยนแต่ implementation ยังไม่มี, internal/beta membership, ข้ามร้าน, suspension, วันหมดอายุแพ็กเกจ, unknown plan, pause/downgrade/read-existing และ config ที่ใช้ production ซ้ำ
@@ -123,11 +119,6 @@ Tests offline ผ่าน 15 ข้อ, lint และ TypeScript ผ่าน;
 - Browser smoke test `/pricing` และ `/for-creators` ภาษา TH/EN ที่ 320, 768, 1920 px: ไม่พบ horizontal overflow, ราคาแสดงป้าย 11 แถวครบ, หน้าแนะนำแสดง 3 ป้ายครบ และไม่พบ console error/warning
 - รอบนี้ไม่ทดสอบหลังล็อกอินด้วย session จำลอง เพราะ staging ยังไม่แยกยืนยัน; Settings/nav/preview ผ่าน compile และ mapping tests แต่ยังไม่ใช่ authenticated browser test
 
-## งานถัดไปตามลำดับ
+## งานถัดไป
 
-1. **FND-01:** ยืนยัน target/baseline, แยก resource และ email sink, จากนั้นสร้าง creator 2 / client 2 และบันทึก restore drill พร้อมเวลาที่ใช้จริง
-2. **FND-03:** private rollout/cohort store + audit append-only + kill switch + ข้อตกลง read-only/downgrade รายฟีเจอร์ โดยไม่ส่ง allowlist ออก client
-3. **REL-01:** ทดลอง event/outbox ที่ commit พร้อมการเปลี่ยนงาน และทดสอบ crash/concurrency บน staging ก่อนนำไปต่อ Discord
-4. **CRM-01:** เปลี่ยนหน้า preview เป็นรายชื่อลูกค้าจริง ตรวจ ownership ใน query มี pagination และเปิดเฉพาะ cohort หลังผ่าน staging
-
-ข้อ 1 เป็นเงื่อนไขก่อน seed/migration/integration tests และก่อนเปิด capability บน production ส่วน pure policy และเอกสารทำแยกก่อนได้โดยไม่มีผลกับข้อมูลจริง
+ยืนยัน target, baseline และ restore แยกกันก่อนใช้เครื่องมือกับ staging ตรวจ browser สองบัญชี การเขียนพร้อมกันและสิทธิ์ R2 ตาม [MIL-03](STAGING-SETUP.md#mil-03) จากนั้นซ้อมกู้ด้วยผู้ให้บริการจริงและประเมิน [Gate A](../PLAN.md) ก่อนเปิดกลุ่ม

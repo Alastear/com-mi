@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
-import { checkBetaEnvironment } from "./beta-readiness";
+import { checkBetaEnvironment, databaseHost, type Environment } from "./beta-readiness";
 
 export class FixturePreflightError extends Error {
   constructor(public readonly checks: readonly string[]) {
@@ -9,10 +10,53 @@ export class FixturePreflightError extends Error {
   }
 }
 
+const readFileText = (path: string) => readFile(path, "utf8");
+
+/** Storage, recovery and migrations never accept the DB-only local override.
+ * In verify mode the source is configuration only: connect to the restore
+ * destination only after checking all three pairs of environments. */
+export async function loadStagingEnvironment(
+  argv: readonly string[],
+  read: (path: string) => Promise<string> = readFileText,
+  allowDevelopment = false,
+): Promise<{ env: Environment; args: string[]; restoring: boolean; sourceId: string }> {
+  if (argv.includes("--confirmed-local-test")) throw new FixturePreflightError(["arguments:explicit-env-files"]);
+  const files = new Map<string, string>();
+  const once = async (path: string) => {
+    if (!files.has(path)) files.set(path, await read(path));
+    return files.get(path)!;
+  };
+  const { env: source, args } = await loadFixtureEnvironment(argv, once);
+  const at = args.indexOf("--restore-env");
+  if (source.APP_ENV !== "staging" && !(allowDevelopment && at === -1 && source.APP_ENV === "development")) {
+    throw new FixturePreflightError(["target:staging-required"]);
+  }
+  // Bind the saved evidence to the original source, even if the operator
+  // accidentally reverses --restore-env and --target-env on verification.
+  const sourceId = createHash("sha256").update(JSON.stringify([
+    databaseHost(source), new URL(source.DATABASE_URL!).pathname,
+    source.R2_ACCOUNT_ID!.trim().toLowerCase(), source.R2_PRIVATE_BUCKET!.trim(),
+  ])).digest("hex");
+  if (at === -1) return { env: source, args, restoring: false, sourceId };
+  const [, path] = args.splice(at, 2);
+  if (!path || path.startsWith("-") || args.includes("--restore-env")) {
+    throw new FixturePreflightError(["arguments:restore-file"]);
+  }
+  const baseline = argv[argv.indexOf("--production-env") + 1];
+  const { env } = await loadFixtureEnvironment(["--target-env", path, "--production-env", baseline], once);
+  if (env.APP_ENV !== "staging") throw new FixturePreflightError(["restore:staging-required"]);
+  if (env.NOTIFICATION_OUTBOX !== "sandbox" || source.NOTIFICATION_OUTBOX !== "sandbox") {
+    throw new FixturePreflightError(["restore:sandbox-required"]);
+  }
+  const failed = checkBetaEnvironment(env, source, "staging").filter(check => !check.passed);
+  if (failed.length) throw new FixturePreflightError(failed.map(check => `restore:${check.check}`));
+  return { env, args, restoring: true, sourceId };
+}
+
 /** Load only explicitly named files. Never inherit shell or dotenv defaults. */
 export async function loadFixtureEnvironment(
   argv: readonly string[],
-  read: (path: string) => Promise<string> = path => readFile(path, "utf8"),
+  read: (path: string) => Promise<string> = readFileText,
 ): Promise<{ env: Readonly<Record<string, string | undefined>>; args: string[] }> {
   const paths = new Map<string, string>();
   const args: string[] = [];
@@ -49,7 +93,7 @@ export async function loadFixtureEnvironment(
     try {
       const app = new URL(target.NEXT_PUBLIC_APP_URL ?? "");
       const database = new URL(target.DATABASE_URL ?? "");
-      valid = [undefined, "development"].includes(target.APP_ENV) &&
+      valid = [undefined, "development"].includes(target.APP_ENV) && target.VERCEL_ENV !== "production" &&
         ["localhost", "127.0.0.1", "[::1]"].includes(app.hostname) &&
         ["http:", "https:"].includes(app.protocol) && ["postgres:", "postgresql:"].includes(database.protocol);
     } catch { /* Fail closed; do not expose URL values. */ }

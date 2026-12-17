@@ -62,7 +62,7 @@ Run with the normal fresh payment fixture and local server, plus `QA_UPLOAD_FAUL
 and `PLAYWRIGHT_MODULE` pointing at the installed Playwright test API:
 
 ```sh
-node --import tsx scripts/check-payment-browser.mts qa-recovery-01 --target-env .env.local --confirmed-local-test
+node --import tsx scripts/check-payment-browser.mts qa-recovery-01 --target-env .env.development.local --production-env .env.production.audit.local
 ```
 
 ## Operator response

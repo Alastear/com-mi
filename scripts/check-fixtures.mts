@@ -13,7 +13,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { sql as statement } from "drizzle-orm";
 import { saveClientProfileSql } from "../lib/clients/profile-sql";
 
-const { env, args } = await requireFixtureEnvironment();
+const { env, args } = await requireFixtureEnvironment({ dbOnly: true });
 if (args.length !== 1) {
   console.error("Usage: check-fixtures.mts <run-id> --target-env <file> --production-env <file>");
   process.exit(1);

@@ -6,7 +6,7 @@ import { rolloutMutationSql } from "../lib/capabilities/rollout-sql";
 import { fixtureManifest } from "../lib/environment/fixture-manifest";
 import { requireFixtureEnvironment } from "./fixture-environment.mjs";
 
-const { env, args } = await requireFixtureEnvironment();
+const { env, args } = await requireFixtureEnvironment({ dbOnly: true });
 if (args.length !== 1) throw new Error("Expected a fixture run ID");
 try {
   const fixture = fixtureManifest(args[0]);

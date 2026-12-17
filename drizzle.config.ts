@@ -2,7 +2,7 @@ import { defineConfig } from "drizzle-kit";
 
 /**
  * drizzle-kit ไม่โหลด .env.local / .env.development.local ให้เอง (มีแต่ Next.js ที่ทำ)
- * ต้องรันผ่าน dotenv-cli เสมอ — ดู script `db:*` ใน package.json
+ * generate/studio ใช้ dotenv-cli; db:migrate ตรวจไฟล์ที่ระบุแล้วใช้ Drizzle migrator แยกต่างหาก
  */
 export default defineConfig({
   dialect: "postgresql",

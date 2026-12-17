@@ -11,22 +11,29 @@
 ```bash
 pnpm install
 cp .env.example .env.development.local   # แล้วเติมค่าจริง
-pnpm db:migrate
+pnpm db:migrate --target-env .env.development.local --production-env .env.production.audit.local
+# ตรวจรายการที่ค้างแล้วรันคำสั่งเดิมพร้อม --apply เมื่อต้องลง schema
 pnpm dev                                  # http://localhost:3450
 ```
+
+ดู[การเตรียม target และ baseline](docs/STAGING-SETUP.md) ก่อนใช้ DB/R2 คำสั่งที่เขียนข้อมูลทดสอบต้องชี้ปลายทางแยกโดยตรง ถ้ายังไม่มี config ใช้ `pnpm beta:drill` ซ้อมลง schema และกู้ข้อมูลจำลองได้ในเครื่อง
 
 ## คำสั่งที่ใช้บ่อย
 
 | คำสั่ง | ทำอะไร |
 |---|---|
 | `pnpm dev` | รันเซิร์ฟเวอร์ dev (พอร์ต 3450) |
-| `pnpm beta:check [target-env] [production-baseline-env]` | ตรวจ config สำหรับ staging แบบ offline ไม่อ่าน fallback และไม่แสดง secret; ดูข้อจำกัดในเอกสาร FND |
+| `pnpm beta:check <target> <production-baseline> [restore]` | ตรวจ config แบบ offline ไม่อ่าน fallback และไม่แสดง secret |
+| `pnpm beta:drill` | ซ้อมกู้ PostgreSQL และไฟล์จำลองในเครื่อง ต้องมี PostgreSQL server และ client ใน PATH |
+| `pnpm beta:restore-check` | [เก็บและเทียบหลักฐานกู้คืนบน staging](docs/STAGING-SETUP.md#provider-drill) |
 | `pnpm test` | เทสต์ตรรกะที่พลาดแล้วเสียเงินจริง (state machine, ราคา, PromptPay) |
 | `pnpm lint` · `pnpm build` | ตรวจก่อน commit เสมอ |
-| `pnpm db:generate` · `pnpm db:migrate` | สร้างและรัน migration |
-| `pnpm r2:check` | ตรวจว่าถัง R2 ทั้งสองตั้งค่าถูก (แยกสิทธิ์, CORS, อัปเป็นชิ้น) |
+| `pnpm db:generate` · `pnpm db:migrate` | สร้าง migration · ตรวจประวัติบน target (ลงจริงเมื่อระบุ `--apply`) |
+| `pnpm db:check` · `pnpm r2:check` | ตรวจ Neon HTTP · ตรวจ R2 ทั้งสองถัง (แยกสิทธิ์, CORS, อัปเป็นชิ้น) |
 | `pnpm db:seed-demo` | สร้างร้านตัวอย่าง `@nongfah` |
 | `pnpm db:reset-creator <email>` | ล้างร้านของผู้ใช้คนหนึ่งเพื่อเดิน onboarding ใหม่ |
+
+สำหรับ `db:check`, `db:migrate`, `r2:check`, seed และ reset ให้ต่อท้ายด้วย `--target-env <ไฟล์ทดสอบ> --production-env <ไฟล์เทียบ production>` ตาม[ลำดับตรวจ](docs/STAGING-SETUP.md#ลำดับตรวจ-staging)
 
 ## เอกสาร
 

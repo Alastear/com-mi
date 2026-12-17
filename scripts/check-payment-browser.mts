@@ -5,10 +5,12 @@ import { neon } from "@neondatabase/serverless";
 import { makeSignature } from "better-auth/crypto";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { fixtureManifest } from "../lib/environment/fixture-manifest";
+import { deliveryPrefix } from "../lib/delivery/path";
 import { requireFixtureEnvironment } from "./fixture-environment.mjs";
+import { stagingStores } from "./staging-storage.mjs";
 import { clientListSql, clientOrdersSql } from "../lib/clients/sql";
 import { clientFilters } from "../lib/clients/filters";
-import { S3Client, DeleteObjectsCommand, AbortMultipartUploadCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, AbortMultipartUploadCommand } from "@aws-sdk/client-s3";
 import { mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +25,11 @@ const db = neon(env.DATABASE_URL!);
 const { chromium, expect } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright/test");
 for (const u of f.users) assert.equal((await db`select 1 from "user" where id=${u.id} and email=${u.email}`).length, 1);
 assert.equal((await db`select 1 from payment_record where order_id=any(${f.orders.map(o => o.id)}::text[])`).length, 0, "Use a fresh fixture");
-assert.equal((await db`select 1 from "order" where id=${order.id} and creator_page_id=${order.shopId} and client_user_id=${order.clientId} and status='in_progress' and amount_paid_cents=0`).length, 1);
+assert.equal((await db`select 1 from "order" where id=${order.id} and code=${order.code} and creator_page_id=${order.shopId}
+  and client_user_id=${order.clientId} and status='in_progress' and amount_paid_cents=0
+  and not exists(select from media where order_id=${order.id})
+  and not exists(select from upload_intent where order_id=${order.id})`).length, 1, "Use a fresh fixture without files");
+const stores = stagingStores(env);
 const browser = await chromium.launch({ headless: true, channel: "msedge" });
 const sessionIds: string[] = []; const errors: string[] = [];
 async function pageFor(index: number) {
@@ -164,14 +170,16 @@ try {
   await browser.close(); await db`delete from session where id=any(${sessionIds}::text[])`;
   const objects=await db`select pathname as key from media where order_id=${order.id} and owner_user_id=${f.users[0].id}`;
   const intents=await db`select key,upload_id from upload_intent where order_id=${order.id} and user_id=${f.users[0].id}`;
-  const storage=new S3Client({region:"auto",endpoint:`https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,credentials:{accessKeyId:env.R2_PRIVATE_ACCESS_KEY_ID!,secretAccessKey:env.R2_PRIVATE_SECRET_ACCESS_KEY!}});
+  const keys=[...new Set([...objects.map(o=>o.key),...intents.map(i=>i.key)])];
+  const prefix = deliveryPrefix(order.code);
+  assert.ok(keys.every(key => key.startsWith(prefix) && /^[a-z0-9-]+$/i.test(key.slice(prefix.length))), "Unexpected fixture object");
+  const { client: storage, bucket } = stores.private;
   for (const intent of intents) if (intent.upload_id) {
-    try { await storage.send(new AbortMultipartUploadCommand({Bucket:env.R2_PRIVATE_BUCKET,Key:intent.key,UploadId:intent.upload_id})); }
+    try { await storage.send(new AbortMultipartUploadCommand({Bucket:bucket,Key:intent.key,UploadId:intent.upload_id})); }
     catch(error) { if (!(error instanceof Error && error.name==="NoSuchUpload")) throw error; }
   }
-  const keys=[...new Set([...objects.map(o=>o.key),...intents.map(i=>i.key)])];
-  if(keys.length) { const result=await storage.send(new DeleteObjectsCommand({Bucket:env.R2_PRIVATE_BUCKET,Delete:{Objects:keys.map(Key=>({Key}))}})); assert.ok(!result.Errors?.length,"Test object cleanup failed"); }
+  if(keys.length) { const result=await storage.send(new DeleteObjectsCommand({Bucket:bucket,Delete:{Objects:keys.map(Key=>({Key}))}})); assert.ok(!result.Errors?.length,"Test object cleanup failed"); }
   await db.transaction([db`delete from media where order_id=${order.id} and owner_user_id=${f.users[0].id}`,db`delete from upload_intent where order_id=${order.id} and user_id=${f.users[0].id}`]);
-  storage.destroy();
+  stores.close();
   console.log("Temporary sessions removed. Run fixture clean to remove all test orders and payment records.");
 }

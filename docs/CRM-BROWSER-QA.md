@@ -34,9 +34,9 @@ request ที่เริ่มเขียนก่อน pause หรือ l
 ตั้ง `CRM_QA_OUTPUT` เป็น directory เก็บ screenshots (ค่าเริ่มต้น directory ชั่วคราวของระบบใต้ `com-mi-crm-qa/<run-id>`)
 
 ```sh
-pnpm db:fixtures create qa-browser-01 --target-env .env.local --confirmed-local-test
-node --import tsx scripts/check-crm-browser.mts qa-browser-01 --target-env .env.local --confirmed-local-test
-pnpm db:fixtures clean qa-browser-01 --target-env .env.local --confirmed-local-test
+pnpm db:fixtures create qa-browser-01 --target-env .env.development.local --production-env .env.production.audit.local
+node --import tsx scripts/check-crm-browser.mts qa-browser-01 --target-env .env.development.local --production-env .env.production.audit.local
+pnpm db:fixtures clean qa-browser-01 --target-env .env.development.local --production-env .env.production.audit.local
 ```
 
 สคริปต์คืน rollout, fixture role และ session ใน finally; cleanup ปฏิเสธการลบ rollout

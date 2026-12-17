@@ -3,7 +3,7 @@ import { fixtureManifest } from "../lib/environment/fixture-manifest";
 import { requireFixtureEnvironment } from "./fixture-environment.mjs";
 
 // Both create and clean must pass preflight before constructing a client.
-const { env, args } = await requireFixtureEnvironment();
+const { env, args } = await requireFixtureEnvironment({ dbOnly: true });
 const [mode, runId, ...extra] = args;
 if (!["create", "clean", "manifest"].includes(mode) || !runId || extra.length) {
   console.error("Usage: seed-fixtures.mts create|clean|manifest <run-id> --target-env <file> --production-env <file>");

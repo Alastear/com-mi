@@ -39,12 +39,12 @@ fault injection ส่ง PUT ล้มและคำตอบ registration ห
 ## รันซ้ำ
 
 ต้องมี Edge และ Playwright test API; ตั้ง PLAYWRIGHT_MODULE เป็น path ของ playwright/test.js
-หากติดตั้งอยู่นอก repository และเปิด local app โดยปิดการส่งอีเมลก่อน
+หากติดตั้งอยู่นอก repository และเปิด local app โดยปิดการส่งอีเมลก่อน ตรวจว่าเว็บใช้ DB และ R2 ตรงกับ target ที่ผ่าน [preflight](STAGING-SETUP.md) คำสั่ง browser ที่ใช้ storage ไม่รับ `--confirmed-local-test`
 
 ```sh
-pnpm db:fixtures create qa-payment-01 --target-env .env.local --confirmed-local-test
-node --import tsx scripts/check-payment-browser.mts qa-payment-01 --target-env .env.local --confirmed-local-test
-pnpm db:fixtures clean qa-payment-01 --target-env .env.local --confirmed-local-test
+pnpm db:fixtures create qa-payment-01 --target-env .env.development.local --production-env .env.production.audit.local
+node --import tsx scripts/check-payment-browser.mts qa-payment-01 --target-env .env.development.local --production-env .env.production.audit.local
+pnpm db:fixtures clean qa-payment-01 --target-env .env.development.local --production-env .env.production.audit.local
 ```
 
 ## ยังไม่รับรอง

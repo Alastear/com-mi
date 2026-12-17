@@ -1,19 +1,15 @@
 import { neon } from "@neondatabase/serverless";
+import { FixturePreflightError } from "../lib/environment/fixture-preflight";
+import { stagingCommand } from "./staging.mjs";
 
-const url = process.env.DATABASE_URL;
-if (!url) { console.error("DATABASE_URL ไม่ถูกตั้งค่า"); process.exit(1); }
-
-const host = new URL(url).host;
-console.log("host      :", host);
-console.log("pooled    :", host.includes("-pooler") ? "ใช่" : "ไม่ใช่ (แนะนำให้ใช้ connection string แบบ pooled)");
-
-const sql = neon(url);
-const t0 = Date.now();
-const [row] = await sql`select version(), current_database() as db, now() as now`;
-console.log("latency   :", Date.now() - t0, "ms");
-console.log("database  :", row.db);
-console.log("postgres  :", String(row.version).split(" ").slice(0, 2).join(" "));
-const tables = (await sql`select tablename from pg_tables where schemaname='public' order by 1`) as Array<{
-  tablename: string;
-}>;
-console.log("tables    :", tables.length ? tables.map((t) => t.tablename).join(", ") : "(ว่าง)");
+await stagingCommand(async ({ env, args }) => {
+  if (args.length) throw new FixturePreflightError(["arguments:unexpected"]);
+  const url = new URL(env.DATABASE_URL!);
+  const sql = neon(env.DATABASE_URL!);
+  const t0 = Date.now();
+  const [row] = await sql`select current_database() as db, current_setting('server_version_num')::int as version,
+    (select count(*)::int from pg_tables where schemaname='public') as tables`;
+  if (row.db !== decodeURIComponent(url.pathname.slice(1))) throw new FixturePreflightError(["database:unexpected-name"]);
+  console.log(JSON.stringify({ environment: env.APP_ENV, pooled: url.hostname.includes("-pooler."),
+    latencyMs: Date.now() - t0, postgresVersion: row.version, publicTables: row.tables }));
+}, "development-or-staging");

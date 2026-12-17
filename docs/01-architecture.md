@@ -296,17 +296,13 @@ HTTP driver คือ stateless one-shot ต่อ query ไม่ต้อง�
 - [CI](../.github/workflows/quality.yml) ทดสอบ migration บน PostgreSQL ชั่วคราว การ deploy ไม่รัน migration บนฐานปลายทาง ต้องยืนยันสภาพแวดล้อมตาม[ขั้นตอน staging](STAGING-SETUP.md) ก่อนลง schema และเปิดกลุ่ม
 - แยก **Neon branch** สำหรับทดสอบจาก production ตรวจปลายทางและข้อมูลใน branch ก่อนใช้งาน
 
-> `drizzle-kit` และ `tsx` **ไม่โหลด `.env.local` ให้อัตโนมัติ** (มีแต่ Next.js ที่ทำ) ต้องใช้ `dotenv-cli`:
-> ```bash
-> npx dotenv -e .env.local -- npx drizzle-kit migrate
-> npx dotenv -e .env.local -- npx tsx scripts/seed.ts
-> ```
+> ใช้ `pnpm db:migrate --target-env .env.staging.local --production-env .env.production.audit.local` ตรวจประวัติและรายการค้างก่อน เติม `--apply` เพื่อรัน Drizzle migrator บนฐานทดสอบที่ผ่าน preflight ดู[ลำดับตรวจ](STAGING-SETUP.md#ลำดับตรวจ-staging) ห้ามโหลด `.env.local` เป็น fallback ในคำสั่ง staging
 
 ### Provisioning
 ใช้ Vercel Marketplace เพื่อให้ env var ถูก inject เข้า project อัตโนมัติ ไม่ต้องตั้งเอง:
 ```bash
 vercel integration add neon      # ได้ DATABASE_URL
-# R2: สร้างสองถังใน Cloudflare dashboard แล้วใส่ R2_* ทั้ง 8 ตัวเอง (ดู §10) — ตรวจด้วย pnpm r2:check
+# R2: สร้างสองถังใน Cloudflare dashboard แล้วใส่ R2_* ทั้ง 8 ตัวเอง (ดู §10) — แยกชุดต่อ environment
 vercel env pull .env.local --yes
 ```
 
@@ -395,7 +391,7 @@ export async function prepareImage(file: File) {
 
 ### ตั้งค่าถัง (ครั้งเดียว)
 
-`pnpm r2:check` ตรวจ CORS, ETag, การแยกสิทธิ์ของกุญแจ, ลิงก์อัป/โหลดที่เซ็นแล้ว
+`pnpm r2:check --target-env .env.staging.local --production-env .env.production.audit.local` ตรวจ CORS ของ app origin ที่ระบุ, ETag, การแยกสิทธิ์ของกุญแจ, ลิงก์อัป/โหลดที่เซ็นแล้วและเนื้อไฟล์ทั้งสองถัง
 ⚠️ **ไม่ได้ตรวจทุกข้อ** — สองข้อต้องดูเองใน Cloudflare dashboard:
   - r2.dev ของถังส่วนตัว **ปิด** และไม่มี custom domain — สคริปต์ยิง GET แบบไม่เซ็นไปที่
     S3 endpoint ซึ่งปฏิเสธคำขอไม่เซ็นทุกอันอยู่แล้ว จึงจับกรณีมีคนเปิด r2.dev ไม่ได้
@@ -416,7 +412,11 @@ export async function prepareImage(file: File) {
   ย้ายไปโดเมนจริงเมื่อไร: ผูก custom domain กับถัง แก้ env แล้วแก้ `media.url` / `media.poster_url`
   ที่ขึ้นต้นด้วย base เดิมด้วย `replace()` คำสั่งเดียว (URL เต็มถูกเก็บในแถว)
 
+<a id="legacy-blob"></a>
+
 ### ย้ายไฟล์เก่าจาก Vercel Blob (ครั้งเดียว) — `scripts/migrate-blob-to-r2.mts`
+
+ขั้นตอนเดิมด้านล่างใช้ซ้อมกับ **staging เท่านั้น** ทุกคำสั่ง `storage:migrate` ต้องต่อท้าย `--target-env .env.staging.local --production-env .env.production.audit.local` ใส่โทเคน Blob ทดสอบแยกทั้งสอง store และรวมโทเคนเดิมใน baseline ถ้ายังใช้อยู่ สคริปต์ตรวจ store ของ URL ต้นทางกับโทเคน เทียบ SHA-256 ก่อนแก้แถว และหยุดเมื่อ key เดิมมีเนื้อหาต่างกัน
 
 1. `pnpm storage:migrate` (ดูอย่างเดียว) → `pnpm storage:migrate --apply`
 2. deploy โค้ดที่ใช้ R2
