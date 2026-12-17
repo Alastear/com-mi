@@ -27,10 +27,12 @@ async function deliverMail(worker: Worker, job: Lease): Promise<Outcome | null> 
   const [target] = await worker.query<Dispatch>(dispatchSql(worker.mode, job));
   if (!target) return null; // lease expired or changed hands
   if (!target.safe) return { status: "dead", code: "window_closed", uncertain: true };
-  if (!target.email || !target.code || !isOrderCode(target.code)) return { status: "suppressed", code: "no_access" };
+  if (!target.email || ("code" in target && (!target.code || !isOrderCode(target.code)))) return { status: "suppressed", code: "no_access" };
   if (worker.mode === "sandbox") return { status: "simulated" };
   if (isUndeliverableAddress(target.email)) return { status: "suppressed", code: "invalid_recipient" };
-  return worker.send({ id: job.id, attempt: job.attempts, email: target.email, code: target.code, locale: target.locale });
+  const mail = { id: job.id, attempt: job.attempts, email: target.email, locale: target.locale };
+  return worker.send("code" in target ? { ...mail, code: target.code! } :
+    { ...mail, kind: target.kind, entry: target.entry, expires: target.expires });
 }
 
 async function deliver(worker: Worker, job: Lease): Promise<Outcome["status"] | "lostLease"> {

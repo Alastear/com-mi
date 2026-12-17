@@ -73,6 +73,8 @@ VAPID_SUBJECT=
 
 สำหรับ[การทดลอง Web Push](ROLLOUT-IMPLEMENTATION.md#push) ลง migration ถึง 0035 แล้วตั้ง `NOTIFICATION_OUTBOX=sandbox`, `WEB_PUSH_DELIVERY=sandbox` ใช้ `WEB_PUSH_KEY_V1` สุ่ม 32 ไบต์แบบ base64 แยกจากกุญแจ Discord, auth, cron และ production เว้น `VAPID_*` ว่าง `beta:check` ปฏิเสธ private VAPID key แม้ปิดช่องทางอยู่ ให้รวมกุญแจเข้ารหัส Web Push และ Discord ของ production ใน baseline ถ้าตั้งค่าแล้ว
 
+สำหรับ[รายชื่อรอ](ROLLOUT-IMPLEMENTATION.md#wtl) ลง migration ตามลำดับถึง 0036 ใช้ `NOTIFICATION_OUTBOX=sandbox` และ `CRON_SECRET` ของ staging เว้นช่องทางส่งจริงว่าง ให้ร้านทดลองเข้ากลุ่ม REL ก่อน WTL รหัสยืนยันในโหมดจำลองคือ `00000000` ตรวจการสละสิทธิ์ การส่งต่อหลังหมดเวลา และการพักทั้งสองกลุ่มก่อนเปิดจริง
+
 production baseline ต้องมี `APP_ENV=production` และค่าจริงของ DB, app origin,
 auth/cron secrets, R2 account/buckets/credentials/public origin เพื่อพิสูจน์ว่าไม่ซ้ำ
 preflight ตรวจ config เท่านั้น ไม่ยืนยัน network permissions, OAuth, restore หรือ browser flow

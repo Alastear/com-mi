@@ -106,6 +106,7 @@ const KIND_OF: { [T in NotificationType]: KindRule<T> } = {
   payment_rejected: "payment_rejected",
   payment_voided: "payment_voided",
   invite_claimed: "invite_claimed",
+  waitlist_invited: null, // REL only, after double opt-in
   invite_confirmed: "invite_confirmed",
   quote_issued: "quote_issued",
   quote_accepted: "quote_accepted",

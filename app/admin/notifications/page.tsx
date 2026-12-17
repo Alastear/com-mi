@@ -8,6 +8,7 @@ import { getDb, schema } from "@/lib/db";
 import { fill, getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/server";
 import { intlLocale } from "@/lib/format";
+import { waitlistReady } from "@/lib/waitlist/server";
 import { BACKLOG_SECONDS, DELIVERY_ID, outboxMode } from "@/lib/notifications/outbox/policy";
 import { outboxReady } from "@/lib/notifications/outbox/server";
 import { deadLettersSql, healthSql, PAGE_SIZE, type DeadLetter, type Health } from "@/lib/notifications/outbox/sql";
@@ -16,7 +17,7 @@ import { RetryEmail } from "./retry";
 export default async function NotificationQueue({ searchParams }: PageProps<"/admin/notifications">) {
   await requireAdmin();
   const locale = await getLocale();
-  const { outbox: t, discord, push, settings } = getDictionary(locale);
+  const { outbox: t, discord, push, waitlist, settings } = getDictionary(locale);
   const channelNames = { email: settings.notifyEmail, discord: discord.title, web_push: push.title };
   const review = { email: t.blocked, discord: discord.review, web_push: push.review };
   const mode = outboxMode();
@@ -34,17 +35,18 @@ export default async function NotificationQueue({ searchParams }: PageProps<"/ad
       <Link href="/admin/rollouts?capability=notification_outbox" className="underline">{t.name}</Link>
       {" · "}<Link href="/admin/rollouts?capability=discord" className="underline">{discord.title}</Link>
       {" · "}<Link href="/admin/rollouts?capability=web_push" className="underline">{push.title}</Link>
+      {" · "}<Link href="/admin/rollouts?capability=waitlist" className="underline">{waitlist.title}</Link>
     </p>
   </div>;
   const layout = "mx-auto w-full max-w-4xl space-y-6 px-4 py-6 lg:py-8";
   if (!mode || !await outboxReady()) return <div className={layout}>{header}<Card className="p-5">{t.setup}</Card></div>;
 
-  const { before } = await searchParams;
+  const [{ before }, withWaitlist] = await Promise.all([searchParams, waitlistReady()]);
   const cursor = typeof before === "string" && DELIVERY_ID.test(before) ? before : undefined;
   const db = getDb();
   const [{ rows: [health] }, { rows }, history] = await Promise.all([
     db.execute<Health>(healthSql(mode)),
-    db.execute<DeadLetter>(deadLettersSql(mode, cursor)),
+    db.execute<DeadLetter>(deadLettersSql(mode, cursor, withWaitlist)),
     db.select().from(schema.notificationRetryAudit).orderBy(desc(schema.notificationRetryAudit.id)).limit(10),
   ]);
   const date = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });

@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPES = [
   /** ครีเอเตอร์ยกเลิกการยืนยันรับเงิน — ยอดที่ลูกค้าเชื่อว่าจ่ายแล้วถูกหักออก */
   "payment_voided",
   "invite_claimed",
+  "waitlist_invited",
   /**
    * ครีเอเตอร์ยืนยันคำเชิญ ออเดอร์เกิดแล้ว — **ถึงลูกค้า**
    *
@@ -66,6 +67,7 @@ export type NotificationData = {
   payment_rejected: { code: string; amount: number };
   payment_voided: { code: string; amount: number };
   invite_claimed: Record<string, never>;
+  waitlist_invited: Record<string, never>;
   invite_confirmed: { code: string };
   quote_issued: { code: string };
   quote_accepted: { code: string };

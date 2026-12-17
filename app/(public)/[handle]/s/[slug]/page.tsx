@@ -22,6 +22,9 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { shareMetadata } from "@/lib/shop/share-metadata";
 import { readOrderBrief } from "@/lib/briefs/server";
 import { referenceIntake } from "@/lib/references/server";
+import { clientWaitlist } from "@/lib/waitlist/server";
+import { outboxMode } from "@/lib/notifications/outbox/policy";
+import { WaitlistCard } from "@/components/waitlist";
 
 type Props = { params: Promise<{ handle: string; slug: string }> };
 
@@ -61,7 +64,12 @@ export default async function ServicePage({ params }: Props) {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const gate = assertCanAcceptNewOrder({ page: shop, owner: shop.owner, clientUserId: session?.user.id });
-  const [brief,references] = gate.ok ? await Promise.all([
+  const [queue] = gate.ok && shop.status === "waitlist" ? await clientWaitlist(
+    session ? { userId: session.user.id, sessionId: session.session.id } : null,
+    { shop: shop.id, service: service.id },
+  ) : [];
+  const showForm = !queue || !!queue.invitation;
+  const [brief,references] = gate.ok && showForm ? await Promise.all([
     readOrderBrief(shop.userId, shop.id, service.id, t).then(v => v.shown).catch(() => null),
     referenceIntake(service.id).catch(() => ({enabled:false,files:[]})),
   ]) : [null,{enabled:false,files:[]}];
@@ -104,8 +112,12 @@ export default async function ServicePage({ params }: Props) {
 
       <div className="page-width pb-8 lg:pb-12">
         <Separator className="mb-10" />
-        {gate.ok ? brief ? <ServiceOrderFlow key={`${service.id}:${session?.user.id ?? "guest"}`} service={service} initialBrief={brief} initialReferences={references} shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
-          <p role="status">{t.forms.briefUnavailable}</p> :
+        {queue && <WaitlistCard key={queue.entry ?? session?.user.id ?? "guest"} row={queue}
+          userId={session?.user.id} sandbox={outboxMode() === "sandbox"} />}
+        {gate.ok ? showForm && (brief ? <ServiceOrderFlow key={`${service.id}:${session?.user.id ?? "guest"}:${queue?.invitation ?? ""}`}
+          service={service} initialBrief={brief} initialReferences={references} waitlist={queue?.invitation ?? undefined}
+          shop={{ owner: { handle: shop.owner.handle }, currency: shop.currency, tos: shop.tos }} signedIn={Boolean(session)} /> :
+          <p role="status">{t.forms.briefUnavailable}</p>) :
           <div className="flex flex-wrap items-center gap-3">
             {gate.error === "own_shop" ? <Button asChild><Link href={dynamicHref(`/services/${service.id}`)}>{t.studio.editService}</Link></Button> :
               <><p className="text-muted-foreground">{t.orderError.shopClosed}</p><Button asChild variant="outline"><Link href="/explore">{t.nav.explore}</Link></Button></>}

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { sql } from "drizzle-orm";
-import { admittedShopSql } from "./intake-sql";
+import { admittedShopSql, currentTotalSql } from "./intake-sql";
 import { isNotNullViolation } from "../db/pg-error";
 
 /**
@@ -52,6 +52,18 @@ describe("ทางสร้างออเดอร์", () => {
     const admitted = async (v: Parameters<typeof admittedShopSql>[0]) =>
       (await db.execute(sql`select ${admittedShopSql(v)} as shop`)).rows[0].shop;
     assert.equal(await admitted(store), "p");
+    await pg.exec(`insert into service_tier(id,service_id,label,price_delta_cents) values('t','s','Ink',2000);
+      insert into service_option(id,service_id,label,price_multiplier_bp) values('o','s','License',20000)`);
+    const total = async () => (await db.execute(sql`select ${currentTotalSql({
+      id: "s", title: "Art", basePriceCents: 0, deliveryDays: 7, depositPercent: 0, revisionsIncluded: 2,
+      tiers: [{ id: "t", label: "Ink", priceDeltaCents: 2000 }],
+      options: [{ id: "o", label: "License", priceDeltaCents: 0, priceMultiplierBp: 20000, inputType: "checkbox", maxQuantity: null }],
+    }, [], 4000)} as total`)).rows[0].total;
+    assert.equal(await total(), 4000);
+    await pg.exec("update service_option set price_multiplier_bp=30000");
+    assert.equal(await total(), null);
+    await pg.exec(`update service_option set price_multiplier_bp=20000; update creator_page set tos='["New terms"]'`);
+    assert.equal(await total(), null);
     assert.equal(await admitted({ ...store, currency: "THB" }), null);
     assert.equal(await admitted({ ...store, sessionId: "s-seller" }), null);
     assert.equal(await admitted(claim), "p");

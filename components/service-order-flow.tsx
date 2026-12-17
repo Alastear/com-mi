@@ -35,12 +35,14 @@ export function ServiceOrderFlow({
   service,
   shop,
   signedIn,
+  waitlist,
   initialBrief,
   initialReferences,
 }: {
   service: ShopService;
   shop: Pick<Shop, "currency" | "tos"> & { owner: Pick<Shop["owner"], "handle"> };
   signedIn: boolean;
+  waitlist?: string;
   initialBrief: PublicBrief;
   initialReferences: ReferenceIntake;
 }) {
@@ -226,6 +228,7 @@ export function ServiceOrderFlow({
       const res = await createOrder({
         handle: shop.owner.handle ?? "",
         slug: service.slug,
+        waitlist,
         tierId: tier?.id ?? null,
         options: Object.entries(options)
           .filter(([, q]) => q > 0)
@@ -279,6 +282,11 @@ export function ServiceOrderFlow({
       if (res.error === "unauthenticated") {
         toast.info(t.orderError.signInFirst);
         signInWithDraft();
+        return;
+      }
+      if (res.error === "seat_lost" || (waitlist && res.error === "shop_closed")) {
+        toast.error(t.waitlist.lost);
+        router.refresh();
         return;
       }
 
@@ -542,7 +550,7 @@ export function ServiceOrderFlow({
         </div>
 
         {/* ปุ่มเดินหน้า/ถอยหลัง */}
-        <div className="mt-8 flex items-center gap-3">
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           {step > firstStep && (
             <Button variant="outline" disabled={referenceBlocked || pending} onClick={() => goTo((step - 1) as Step)}>
               <ArrowLeft className="size-4" />
@@ -566,7 +574,7 @@ export function ServiceOrderFlow({
           ) : (
             <Button className="ml-auto" onClick={submit} disabled={!checked.valid || (signedIn && !tosAccepted) || pending}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-              {signedIn ? t.service.submitRequest : t.brief.signInNote}
+              {signedIn ? waitlist ? t.waitlist.submit : t.service.submitRequest : t.brief.signInNote}
             </Button>
           )}
         </div>

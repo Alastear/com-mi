@@ -24,15 +24,19 @@ import { Disclosure } from "@/components/disclosure";
 import { setShopImage } from "@/lib/media/actions";
 import { useRouter } from "next/navigation";
 import type { ShopStatus } from "@/lib/types";
+import type { StudioRow } from "@/lib/waitlist/read";
+import { WaitlistOpenings } from "./waitlist-openings";
 
 const STATUSES: ShopStatus[] = ["open", "waitlist", "closed", "vacation"];
 
 export function ShopEditor({
   handle,
+  rounds,
   shop,
   starterTos,
 }: {
   handle: string;
+  rounds: StudioRow[];
   /** ร่างข้อตกลงตั้งต้น ส่งมาจาก server เพราะขึ้นกับภาษา — ไม่ได้ใส่ให้อัตโนมัติ ต้องกดเอง */
   starterTos: string[];
   shop: {
@@ -116,6 +120,8 @@ export function ShopEditor({
           {shop.isPublished ? t.studio.unpublish : t.studio.publish}
         </Button>
       </Card>
+
+      <WaitlistOpenings rows={rounds} />
 
       {/* รูปหน้าร้าน */}
       <div id="shop-images" className="mt-5 scroll-mt-20">
@@ -264,6 +270,7 @@ export function ShopEditor({
               </Button>
             ))}
           </div>
+          {rounds.some(row => row.opening) && status !== "waitlist" && <p role="status" className="text-sm">{t.waitlist.closeHint}</p>}
           <div>
             <Label htmlFor="statusNote">{t.shop.statusNote}</Label>
             <Input

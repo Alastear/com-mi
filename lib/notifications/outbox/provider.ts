@@ -2,9 +2,10 @@ import { emailLayout } from "@/lib/email/send";
 import { renderRequestNotice } from "@/lib/email/templates";
 import { fill, getDictionary } from "@/lib/i18n/dictionaries";
 import { SITE_NAME } from "@/lib/site";
+import { confirmationCode, type WaitlistMail } from "@/lib/waitlist/delivery";
 import { failure, type Outcome } from "./policy";
 
-export type Mail = { id: string; attempt: number; email: string; locale: string; code: string };
+export type Mail = { id: string; attempt: number; email: string; locale: string } & ({ code: string } | WaitlistMail);
 
 /** One HTTP attempt. A stable, minimal payload avoids leaking the brief and changing
  * the request on retry if the customer edits their name or the artist renames a menu. */
@@ -12,7 +13,15 @@ export async function sendRequestMail(mail: Mail, request = fetch, env = process
   const key = env.RESEND_API_KEY?.trim(), from = env.EMAIL_FROM?.trim();
   if (!key || !from) return failure("configuration", mail.attempt);
   const locale = mail.locale === "en" ? "en" : "th";
-  const { subject, body, ctaLabel, path } = renderRequestNotice(mail.code, locale);
+  const t = getDictionary(locale).waitlist;
+  const confirm = "kind" in mail && mail.kind === "waitlist_confirm";
+  const pin = confirm ? confirmationCode(mail.entry, "resend", env.BETTER_AUTH_SECRET) : "";
+  if (pin === null) return failure("configuration", mail.attempt);
+  const { subject, body, ctaLabel, path } = "code" in mail ? renderRequestNotice(mail.code, locale) : {
+    subject: confirm ? t.emailSubject : t.invited,
+    body: fill(confirm ? t.emailBody : t.inviteBody, { pin, expires: mail.expires }),
+    ctaLabel: t.myList, path: "/my/requests#waitlist",
+  };
   const content = emailLayout({
     heading: subject, body, ctaLabel, ctaPath: path,
     footer: fill(getDictionary(locale).email.footer, { site: SITE_NAME }),
@@ -20,7 +29,8 @@ export async function sendRequestMail(mail: Mail, request = fetch, env = process
   try {
     const response = await request("https://api.resend.com/emails", {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(8_000), cache: "no-store",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `order-created/${mail.id}` },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json",
+        "Idempotency-Key": `${"code" in mail ? "order-created" : mail.kind}/${mail.id}` },
       body: JSON.stringify({ from, to: [mail.email], subject, ...content }),
     });
     const { status } = response;

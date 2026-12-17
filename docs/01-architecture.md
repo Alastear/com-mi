@@ -290,6 +290,8 @@ HTTP driver คือ stateless one-shot ต่อ query ไม่ต้อง�
 ในระบบนี้มี 2 จุด: **ปิดประมูล** และ **แปลง proposal → order**
 วิธีเลี่ยง: เขียนเป็น CTE เดียวหรือใช้ `db.batch()` แทน ถ้าเลี่ยงไม่ได้จริงค่อยแยก client ตัวที่สอง
 
+**การจัดสรรช่อง CAP-01:** [คำขอหน้าร้านและใบเชิญ](../lib/orders/new-order.ts) กับ[รอบรายชื่อรอ](../lib/waitlist/sql.ts) ใช้ Neon HTTP `db.batch()` เริ่มด้วย `SELECT ... FOR NO KEY UPDATE` ที่ `creator_page` เดียวกันเสมอ ให้อ่านโควตาและสิทธิ์ด้วยคำสั่งถัดไปในธุรกรรม `READ COMMITTED` จึงเห็นผลของงานที่เพิ่งปล่อยล็อก ใช้ `statement_timestamp()` หลังรอล็อกตัดสินวันหมดอายุ ไม่ใช้เวลาที่ส่งมาจากเครื่องลูกค้าหรือเวลาเริ่มธุรกรรม การใช้ช่องไม่สำเร็จทำให้ยกเลิกทั้งชุดรวมบรีฟ รูปอ้างอิงและการแจ้งเตือน [ทดสอบหลาย session](../scripts/check-outbox-concurrency.mts)
+
 ### Migration
 - `drizzle-kit generate` → ได้ไฟล์ `.sql` ที่ commit ลง git อ่านรีวิวได้
 - `drizzle-kit migrate` รันใน CI ก่อน deploy (ไม่รันตอน build เพราะ build จะซ้ำหลายรอบ)
@@ -468,6 +470,7 @@ if (document.visibilityState !== 'visible') return  // ไม่ยิงเล�
 2. **Discord webhook** — ร้านทดลองเชื่อมหนึ่งปลายทาง ทดสอบและเปิดใช้เองสำหรับคำขอใหม่ผ่าน REL
 3. **LINE Messaging API** — สำคัญสำหรับตลาดไทย แต่ต้องสมัคร LINE Official Account → ยกไป Phase 3
 4. **Email ทันที** ผ่าน Resend
+5. **[รายชื่อรอ](ROLLOUT-IMPLEMENTATION.md#wtl)** — เชิญลูกค้าตามช่องว่างผ่านกระดิ่ง และอีเมลเมื่อยืนยันด้วยรหัสเฉพาะรายการแล้ว ใช้ REL ร่วมกับคำขอใหม่ แต่การตั้งค่าอีเมลของศิลปินไม่ใช่ความยินยอมของลูกค้า
 
 ---
 

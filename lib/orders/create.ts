@@ -19,6 +19,8 @@ import { LOCALES } from "@/lib/i18n/config";
 import { ReferenceIds } from "@/lib/references/rules";
 import { referenceStoreReady } from "@/lib/references/server";
 import { isReferenceConflict, previouslySentSql } from "@/lib/references/sql";
+import { claimedOrderSql } from "@/lib/waitlist/sql";
+import { waitlistReady } from "@/lib/waitlist/server";
 
 /**
  * สร้างออเดอร์จากฟอร์มบรีฟ
@@ -37,6 +39,7 @@ const CreateOrderSchema = z.object({
     .max(30),
   answers: WireAnswers,
   referenceIds: ReferenceIds.optional(),
+  waitlist: z.string().regex(/^win_[0-9A-HJKMNP-TV-Z]{22}$/).optional(),
   // Old clients can only submit the original four fields; this never selects a stored version by client ID.
   formVersionId: z.string().min(1).max(64).default(LEGACY_VERSION),
   // Another tab may change the language cookie. Freeze labels in the language of the displayed form.
@@ -73,6 +76,7 @@ export type CreateOrderResult =
         | "shop_closed"
         | "own_shop"
         | "creator_full"
+        | "seat_lost"
         | "rate_limited"
         | "references_changed"
         /** ราคาหรือมัดจำบนเมนูเปลี่ยนไปจากที่ลูกค้าเห็นบนฟอร์ม — ไม่ได้สร้างออเดอร์ */
@@ -101,7 +105,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   const db = getDb();
 
   const owner = await db.query.user.findFirst({
-    columns: { id: true, plan: true },
+    columns: { id: true },
     where: and(eq(schema.user.handle, v.handle.toLowerCase()), isNull(schema.user.suspendedAt)),
   });
   if (!owner) return { ok: false, error: "not_found" };
@@ -116,6 +120,21 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     },
   });
   if (!page) return { ok: false, error: "not_found" };
+  const service = page.services.find((s) => s.slug === v.slug);
+  if (!service) return { ok: false, error: "not_found" };
+
+  // A successful retry must not depend on the current menu price, terms or brief.
+  const recover = async (id: string) => {
+    if (!await waitlistReady()) return null;
+    const [prior] = (await db.execute<{ code: string }>(claimedOrderSql(
+      { userId: session.user.id, sessionId: session.session.id }, service.id, id,
+    ))).rows;
+    return prior?.code;
+  };
+  if (v.waitlist) {
+    const code = await recover(v.waitlist);
+    if (code) return { ok: true, code };
+  }
 
   /**
    * ด่านทั้งหมดอยู่ในโมดูลเดียว — ห้ามเขียนซ้ำที่นี่
@@ -127,9 +146,6 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     clientUserId: session.user.id,
   });
   if (!gateResult.ok) return { ok: false, error: gateResult.error };
-
-  const service = page.services.find((s) => s.slug === v.slug);
-  if (!service) return { ok: false, error: "not_found" };
 
   // ── ราคา: คำนวณใหม่ทั้งหมดจากข้อมูลใน DB ──
   const quote = quoteOrder(
@@ -181,6 +197,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     service,
     clientUserId: session.user.id,
     sessionId: session.session.id,
+    waitlist: v.waitlist,
     quote: { ...quote, depositCents },
     brief, answers: checked.rows,
     referenceClaim: refs.length ? { ids:refs, sessionId:session.session.id } : undefined,
@@ -193,7 +210,14 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     if (!isStaleBriefSnapshot(err)) throw err;
     return { ok: false, error: "brief_changed", brief: (await loadBrief()).shown } as const;
   });
-  if (!created.ok) return created;
+  if (!created.ok) {
+    // A double click or lost response can only recover this buyer's original order.
+    if (v.waitlist) {
+      const code = await recover(v.waitlist);
+      if (code) return { ok: true, code };
+    }
+    return created;
+  }
 
   // The transaction chooses the only sender. A muted or paused channel is still managed.
   if (created.notice?.managed) {

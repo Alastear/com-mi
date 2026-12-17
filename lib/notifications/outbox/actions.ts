@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, requireCreator } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
+import { waitlistReady } from "@/lib/waitlist/server";
 import { DELIVERY_ID, MAX_REQUEUES, outboxMode } from "./policy";
 import { outboxReady, wakeDelivery } from "./server";
 import { requeueSql, savePreferenceSql, type Preferences } from "./sql";
@@ -29,7 +30,7 @@ export async function retryRequestEmail(id: string, generation: number) {
   const mode = outboxMode();
   if (!mode || !z.string().regex(DELIVERY_ID).safeParse(id).success
     || !z.int().min(0).max(MAX_REQUEUES - 1).safeParse(generation).success || !await outboxReady()) return false;
-  const result = await getDb().execute(requeueSql({ userId: user.id, sessionId: session.id }, mode, id, generation));
+  const result = await getDb().execute(requeueSql({ userId: user.id, sessionId: session.id }, mode, id, generation, await waitlistReady()));
   if (!result.rows.length) return false;
   wakeDelivery(id);
   revalidatePath("/admin/notifications");

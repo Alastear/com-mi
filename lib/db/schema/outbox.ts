@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { order } from "./order";
+import { waitlistEntry } from "./waitlist";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -9,10 +10,16 @@ const time = (name: string) => timestamp(name, { withTimezone: true });
 export const domainEvent = pgTable("domain_event", {
   id: text("id").primaryKey(),
   kind: text("kind").notNull(),
-  orderId: text("order_id").notNull().references(() => order.id, { onDelete: "cascade" }),
+  orderId: text("order_id").references(() => order.id, { onDelete: "cascade" }),
+  entryId: text("entry_id").references(() => waitlistEntry.id, { onDelete: "cascade" }),
   version: integer("version").notNull(),
   createdAt: time("created_at").notNull().defaultNow(),
-}, t => [unique("event_order_version").on(t.orderId, t.kind, t.version)]);
+}, t => [
+  unique("event_order_version").on(t.orderId, t.kind, t.version),
+  unique("event_entry_version").on(t.entryId, t.kind, t.version),
+  check("event_subject", sql`(${t.orderId} is not null and ${t.entryId} is null) or
+    (${t.entryId} is not null and ${t.orderId} is null and ${t.kind} in ('waitlist_confirm','waitlist_invited'))`),
+]);
 
 export const notificationPreference = pgTable("notification_preference", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),

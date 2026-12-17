@@ -153,10 +153,15 @@ PK: `(userId, key, period)` — อัปเดตด้วย `INSERT ... ON CO
 
 `linkedServiceId` ทำให้กดจากผลงานไปสั่งงานแบบนั้นได้เลย — ทางลัดที่เพิ่ม conversion ชัดเจน
 
-### `opening` — รอบเปิดรับงาน
-| id | creatorPageId | name | opensAt | closesAt | totalSlots | filledSlots | status |
+### [รายชื่อรอและรอบรับงาน](../lib/db/schema/waitlist.ts) — 0036
 
-ใช้คู่กับ `waitlist_entry` เพื่อยิงแจ้งเตือน "เปิดรับแล้ว" (ฟีเจอร์ Pro)
+| ตาราง | ข้อมูลและข้อบังคับ |
+|---|---|
+| `waitlist_entry` | ร้าน เมนู ลูกค้า โหมด รุ่นความยินยอม เวลาเข้าและจบรายการ มีได้หนึ่งรายการที่ยังไม่จบต่อลูกค้าต่อเมนู ยืนยันอีเมลด้วย `email_hash` ผูกกับรหัสรายการและ `email_confirmed_at` |
+| `waitlist_opening` | รอบเดียวที่เปิดอยู่ต่อเมนู เจ้าของ รุ่นสิทธิ์ของ REL และ WTL รวมใน `audience_hash` จำนวนช่อง 1–20 เวลาต่อคน 24/48/72 ชั่วโมง เวลาเปิดและปิด |
+| `waitlist_invitation` | การจองช่อง มี `slot, issued_at, expires_at, released_at, claimed_at, order_id` ไม่ซ้ำต่อรายการ ต่อคนในรอบ และต่อออเดอร์ แต่ละช่องในรอบมีสิทธิ์ที่ยังไม่คืนได้เพียงใบเดียว |
+
+เวลาใช้ `statement_timestamp()` หลังล็อกร้าน [SQL](../lib/waitlist/sql.ts) ตรวจวันหมดอายุทุกครั้ง สิทธิ์ที่หมดอายุหรือปิดรอบใช้ไม่ได้ทันทีแม้ยังไม่ลงเวลา `released_at` ผู้ถือกดนำรายการเก่าออกเพื่อลงชื่อใหม่ได้ ช่องที่ส่งบรีฟแล้วนับว่าใช้ไปตลอดรอบ ไม่วนกลับเมื่อออเดอร์ยกเลิก ดู[กติกาโควตาและเงิน](ROLLOUT-IMPLEMENTATION.md#wtl)
 
 ---
 
@@ -378,6 +383,8 @@ export function buildZodFromFormSchema(s: FormSchema): z.ZodType { ... }
 **อัปเดต 17 ธันวาคม 2026:** `notification` และ `notification_pref` ด้านล่างเป็นแบบร่างเดิม โค้ดจริงเก็บ `notification.type` + `data` แล้วแปลตอนอ่าน สำหรับคำขอใหม่ของร้านทดลอง [0033](../lib/db/schema/outbox.ts) เพิ่ม `domain_event` (order, kind, version), `notification_delivery`, `notification_preference` (user, kind), `notification_worker` และ `notification_retry_audit` ดู[ตารางช่องทางและการกู้คิว](ROLLOUT-IMPLEMENTATION.md#rel)
 
 ### `notification`
+ตั้งแต่ [0036](../lib/db/migrations/0036_waitlist_capacity.sql) `domain_event` อ้างอิงออเดอร์หรือรายการรออย่างใดอย่างหนึ่ง กรณีรายการรอใช้ `waitlist_confirm` และ `waitlist_invited` ไม่ซ้ำต่อ `(entry_id, kind, version)` การเชิญลงกระดิ่งและใบรับการส่งในธุรกรรมเดียวกับการจองช่อง
+
 | id | userId | type | title | body | url | entityType | entityId | readAt nullable | createdAt |
 
 Index: `(userId, readAt, createdAt DESC)` — partial index `WHERE read_at IS NULL` ทำให้นับ unread ถูกมาก
@@ -409,7 +416,7 @@ Index: `(userId, readAt, createdAt DESC)` — partial index `WHERE read_at IS NU
 | `rate_limit` | `key` PK, `tokens` int, `resetAt` | token bucket ใน Postgres — upsert เดียวจบ ไม่ต้องมี Redis |
 | `audit_log` | id, actorUserId, entityType, entityId, action, diff jsonb, ip, createdAt | หลักฐานเวลามีข้อพิพาท + debug |
 | `webhook_event` | id (event id จาก Stripe) PK, type, processedAt | กัน replay / duplicate |
-| `waitlist_entry` | id, creatorPageId, userId, serviceId nullable, notifiedAt | "แจ้งเตือนเมื่อเปิดรับ" — ฟีเจอร์ Pro |
+| `waitlist_entry` | ดู [schema 0036](../lib/db/schema/waitlist.ts) | ลูกค้าลงชื่อรายเมนู ร้านเปิดรอบตามจำนวนช่อง |
 | `report` | id, reporterUserId, entityType, entityId, reason, status, handledBy | abuse report |
 
 ---

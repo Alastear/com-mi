@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { newId } from "@/lib/db/id";
+import { emailDestination } from "@/lib/waitlist/access";
+import type { WaitlistMail } from "@/lib/waitlist/delivery";
 import { MAX_ATTEMPTS, MAX_REQUEUES, type Mode, type Outcome } from "./policy";
 import { active, live, recipients, type Viewer } from "./access";
 import { discordMode, discordReceipt, discordStore } from "../discord/access";
@@ -90,7 +92,7 @@ function channels(mode: Mode) {
   return sql`((channel='email' and mode=${mode}) or (channel='discord' and mode=${discordMode(mode)})
     or (channel='web_push' and mode=${pushMode(mode)}))`;
 }
-export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean; channel: "email" | "discord" | "web_push" };
+export type Lease = { id: string; lease_token: string; attempts: number; uncertain: boolean; channel: "email" | "discord" | "web_push"; kind?: string };
 export function claimDeliverySql(mode: Mode, only?: string) {
   // A crashed final attempt goes to review. Claim one row at a time, never lease a whole
   // batch that could expire while the first provider call is still waiting for a response.
@@ -109,7 +111,8 @@ export function claimDeliverySql(mode: Mode, only?: string) {
     lease_until=case when not (${exhausted}) then statement_timestamp()+interval '90 seconds' end,
     attempts=d.attempts+(not (${exhausted}))::int
   from candidate where d.id=candidate.id
-  returning d.id,d.channel,d.lease_token,d.attempts,d.uncertain_since is not null as uncertain`;
+  returning d.id,d.channel,d.lease_token,d.attempts,d.uncertain_since is not null as uncertain,
+    (select kind from domain_event where id=d.event_id) as kind`;
 }
 
 export function holder(job: Lease) {
@@ -126,17 +129,19 @@ function eligible(mode: Mode) {
       and ${active(mode)} and ${audience}=d.audience_hash`;
 }
 
-export type Dispatch = { email: string | null; code: string | null; locale: string; safe: boolean };
+export type Dispatch = { email: string | null; locale: string; safe: boolean } & ({ code: string | null } | WaitlistMail);
 /** Persist possible acceptance BEFORE doing I/O. A crash or failed acknowledgement leaves this fence intact. */
 export function dispatchSql(mode: Mode, job: Lease) {
+  // Old schemas only have order events and must never reference the waitlist tables.
+  const target = job.kind === "waitlist_confirm" || job.kind === "waitlist_invited" ? emailDestination(mode) : eligible(mode);
   return sql`with check_target as (
-    select d.id,d.locale,${safeWindow} as safe,t.email,t.code from notification_delivery d
-    left join lateral (${eligible(mode)}) t on true
+    select d.id,d.locale,${safeWindow} as safe,t.* from notification_delivery d
+    left join lateral (${target}) t on true
     where ${holder(job)} and d.mode=${mode} and d.channel='email'
   ) update notification_delivery d set uncertain_since=case
       when t.safe and t.email is not null then coalesce(d.uncertain_since,statement_timestamp()) else d.uncertain_since end
     from check_target t where d.id=t.id and ${holder(job)}
-    returning t.email,t.code,t.locale,t.safe`;
+    returning t.*`;
 }
 
 export function settleSql(job: Lease, outcome: Outcome) {
@@ -151,17 +156,17 @@ export function settleSql(job: Lease, outcome: Outcome) {
     where ${holder(job)} returning id`;
 }
 
-function retryable(mode: Mode) {
+function retryable(mode: Mode, waitlist: boolean) {
   return sql`d.requeues<${MAX_REQUEUES} and d.next_attempt_at<=statement_timestamp()
     and d.last_error_code not in ('window_closed','payload_conflict')
-    and ${safeWindow} and exists(${eligible(mode)})`;
+    and ${safeWindow} and (exists(${eligible(mode)}) ${waitlist ? sql`or exists(${emailDestination(mode)})` : sql``})`;
 }
 
-export function requeueSql(v: Viewer, mode: Mode, id: string, generation: number) {
+export function requeueSql(v: Viewer, mode: Mode, id: string, generation: number, waitlist = false) {
   return sql`with changed as (
     update notification_delivery d set status='pending',requeues=requeues+1,next_attempt_at=statement_timestamp()
     where d.id=${id} and d.mode=${mode} and d.channel='email' and d.status='dead' and d.requeues=${generation}
-      and ${live(v, true)} and ${retryable(mode)}
+      and ${live(v, true)} and ${retryable(mode, waitlist)}
     returning d.id,d.requeues,d.last_error_code
   ) insert into notification_retry_audit(id,delivery_id,actor_user_id,error_code,requeue)
     select ${newId("retry")},id,${v.userId},last_error_code,requeues from changed returning id`;
@@ -190,9 +195,9 @@ export type DeadLetter = {
   uncertain: boolean; retryable: boolean; created_at: string;
 };
 export const PAGE_SIZE = 20;
-export function deadLettersSql(mode: Mode, before?: string) {
+export function deadLettersSql(mode: Mode, before?: string, waitlist = false) {
   return sql`select d.id,d.channel,d.attempts,d.requeues,d.last_error_code,d.created_at,
-      d.uncertain_since is not null as uncertain,(d.channel='email' and ${retryable(mode)}) as retryable
+      d.uncertain_since is not null as uncertain,(d.channel='email' and ${retryable(mode, waitlist)}) as retryable
     from notification_delivery d where ${channels(mode)} and d.status='dead'
       ${before ? sql`and d.id<${before}` : sql``}
     order by d.id desc limit ${PAGE_SIZE + 1}`;

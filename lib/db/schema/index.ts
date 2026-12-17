@@ -19,3 +19,4 @@ export * from "./rollout";
 export * from "./shop-credit";
 export * from "./brief";
 export * from "./reference";
+export * from "./waitlist";

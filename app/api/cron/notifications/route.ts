@@ -5,6 +5,7 @@ import { outboxReady, processDeliveries } from "@/lib/notifications/outbox/serve
 import { healthSql, type Health } from "@/lib/notifications/outbox/sql";
 import { pushReady } from "@/lib/notifications/push/server";
 import { purgeExpiredPushSql } from "@/lib/notifications/push/sql";
+import { refillWaitlists } from "@/lib/waitlist/server";
 
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
@@ -20,12 +21,14 @@ export async function GET(request: Request) {
   try {
     if (!await outboxReady()) return Response.json({ error: "store_unavailable" }, { status: 503, headers });
     const dry = params.has("dry");
+    // A failed allocation must not block unrelated order receipts or lease recovery.
+    const refillFailed = !dry && await refillWaitlists(mode).then(() => false, () => true);
     const report = dry ? null : await processDeliveries(mode);
     if (!dry && await pushReady()) await getDb().execute(purgeExpiredPushSql(mode));
     const [health] = (await getDb().execute<Health>(healthSql(mode))).rows;
-    const alert = health.stale || health.oldest_seconds > BACKLOG_SECONDS || health.dead > 0 || !!report?.lostLease;
+    const alert = refillFailed || health.stale || health.oldest_seconds > BACKLOG_SECONDS || health.dead > 0 || !!report?.lostLease;
     if (alert) console.warn("[notification-outbox] review required", health);
-    return Response.json({ dry, report, health }, { status: alert ? 503 : 200, headers });
+    return Response.json({ dry, report, health, refillFailed }, { status: alert ? 503 : 200, headers });
   } catch {
     return Response.json({ error: "worker_interrupted" }, { status: 503, headers });
   }

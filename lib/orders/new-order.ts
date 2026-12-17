@@ -1,11 +1,12 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { isUniqueViolation, isNotNullViolation } from "@/lib/db/pg-error";
 import { newId } from "@/lib/db/id";
-import { effectivePlan, PLANS, type PlanId } from "@/lib/billing/plans";
-import { ACTIVE_STATUSES } from "@/lib/types";
+import { admittedBuyerSql, lockCapacitySql } from "./capacity";
+import { claimSql, isLostInvitation } from "@/lib/waitlist/sql";
+import { waitlistReady } from "@/lib/waitlist/server";
 import { generateOrderCode } from "./code";
-import { admittedShopSql, claimedAtSql, lockInviteSql, type Invitation } from "./intake-sql";
+import { admittedShopSql, claimedAtSql, currentTotalSql, lockInviteSql, type Invitation, type MenuQuote } from "./intake-sql";
 import { insertClockStartedEvent, startClockOnAcceptSet } from "./due-clock-sql";
 import type { PriceLine } from "./pricing";
 import type { OrderBrief } from "@/lib/briefs/server";
@@ -31,7 +32,7 @@ import { enqueueOrderSql, type Receipt } from "@/lib/notifications/outbox/sql";
  * และ **อะไรต้องถูกเขียน** (`insertNewOrder`)
  */
 
-/** สถานะร้านที่ยังรับคำขอใหม่ได้ — waitlist รับได้ แต่ลูกค้ารู้ว่าต้องรอ */
+/** Preliminary gate only. Enrolled waitlist shops need a live seat at public submission. */
 const ACCEPTING_STATUSES = new Set(["open", "waitlist"]);
 
 export type NewOrderRefusal = "not_found" | "shop_closed" | "own_shop";
@@ -77,8 +78,7 @@ export type NewOrderAnswer = { key: string; label: string; value: string | strin
  */
 export async function insertNewOrder(input: {
   page: { id: string; tos: string[]; currency: string };
-  owner: { id: string; plan: string | null };
-  service: { id: string; deliveryDays: number; revisionsIncluded: number };
+  owner: { id: string };
   clientUserId: string;
   quote: {
     subtotalCents: number;
@@ -100,42 +100,22 @@ export async function insertNewOrder(input: {
   referenceClaim?: { ids: string[]; sessionId: string };
   isPublicInQueue: boolean;
   sessionId: string;
-  invite?: Invitation;
-}): Promise<
-  { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" | "shop_closed" }
+} & (
+  | { invite: Invitation; waitlist?: never; service: Pick<MenuQuote, "id" | "deliveryDays" | "revisionsIncluded"> }
+  | { invite?: never; waitlist?: string; service: MenuQuote }
+)): Promise<
+  { ok: true; orderId: string; code: string; notice?: Receipt } | { ok: false; error: "creator_full" | "invalid" | "shop_closed" | "seat_lost" | "changed" }
 > {
   const db = getDb();
   const { page, service, quote, invite } = input;
   const answers = input.answers ?? [];
 
-  /**
-   * โควตางานที่กำลังดำเนินอยู่เป็นของ **ครีเอเตอร์เจ้าของร้าน** ไม่ใช่ของลูกค้า
-   * ช่วงเบต้ายกให้ทุกคนเท่า Pro ผ่าน `effectivePlan()`
-   *
-   * เช็คที่นี่ ไม่ใช่ในด่านข้างบน เพราะมันต้องนับจากฐานข้อมูล — ยิ่งอยู่ใกล้จังหวะ
-   * เขียนจริงเท่าไร ช่องว่างระหว่าง "นับ" กับ "เขียน" ก็ยิ่งแคบลง
-   *
-   * ⚠️ ยังไม่อะตอมมิกอยู่ดี สองคนกดพร้อมกันเกินโควตาไปหนึ่งใบได้ — ยอมรับได้
-   * เพราะโทษคือครีเอเตอร์ได้งานเพิ่มหนึ่งงาน ไม่ใช่เงินหรือข้อมูลของใครเสียหาย
-   */
-  const plan = effectivePlan((input.owner.plan ?? "free") as PlanId);
-  const maxActive = PLANS[plan]?.limits.active_orders ?? PLANS.free.limits.active_orders;
-  if (Number.isFinite(maxActive)) {
-    const [{ n }] = await db
-      .select({ n: count() })
-      .from(schema.order)
-      .where(
-        and(
-          eq(schema.order.creatorPageId, page.id),
-          inArray(schema.order.status, [...ACTIVE_STATUSES]),
-        ),
-      );
-    if (n >= maxActive) return { ok: false, error: "creator_full" };
-  }
-
   const orderId = newId("ord");
-  // An invitation has its own recipient and event. Old schemas continue to use notify().
-  const withOutbox = !invite && await orderOutboxReady(page.id);
+  const mode = outboxMode();
+  // A private quote invitation has its own recipient. A waitlist claim is a normal
+  // public brief, with the additional requirement that the matching seat is consumed.
+  const [withOutbox, withHolds] = await Promise.all([invite ? null : orderOutboxReady(page.id), waitlistReady()]);
+  if (input.waitlist && (!withHolds || !withOutbox || !mode)) return { ok: false, error: "seat_lost" };
   const now = new Date();
   const dueAt = new Date(now.getTime() + service.deliveryDays * 86_400_000);
 
@@ -143,15 +123,15 @@ export async function insertNewOrder(input: {
     id: orderId,
     creatorPageId: admittedShopSql({
       pageId: page.id, serviceId: service.id, ownerId: input.owner.id, buyerId: input.clientUserId,
-      sessionId: input.sessionId, ...(invite ? { invite } : { currency: page.currency }),
+      sessionId: input.sessionId, ...(invite ? { invite } : { currency: page.currency, waitlist: input.waitlist }),
     }),
-    clientUserId: input.clientUserId,
+    clientUserId: admittedBuyerSql(page.id, input.clientUserId, withHolds, input.waitlist),
     serviceId: service.id,
     status: "requested" as const,
     currency: page.currency,
     subtotalCents: quote.subtotalCents,
     addonsCents: quote.addonsCents,
-    totalCents: quote.totalCents,
+    totalCents: input.invite ? quote.totalCents : currentTotalSql(input.service, page.tos, quote.totalCents),
     depositCents: quote.depositCents ?? 0,
     revisionsAllowed: service.revisionsIncluded,
     // แช่ TOS ฉบับที่ลูกค้าเห็นตอนกดยอมรับ — ครีเอเตอร์แก้ทีหลังไม่ย้อนหลังมาที่ออเดอร์นี้
@@ -212,11 +192,13 @@ export async function insertNewOrder(input: {
       const claim = input.referenceClaim;
       const references = claim ? [db.execute(lockBuyerSql(input.clientUserId)),
         db.execute(claimReferencesSql(orderId, service.id, claim.ids, {userId:input.clientUserId, sessionId:claim.sessionId}))] : [];
-      const details = [insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent] as const;
+      const seat = input.waitlist && mode ? [db.execute(claimSql(orderId, input.waitlist, mode))] : [];
+      const details = [...seat, insertItems, ...snapshot, ...references, ...insertAnswers, insertEvent] as const;
+      const lock = db.execute(lockCapacitySql(page.id));
       if (withOutbox) {
         // A stale form or lost attachment later in this batch rolls back every channel too.
-        const [, result] = await db.batch([
-          insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, outboxMode(), withOutbox)), ...details,
+        const [, , result] = await db.batch([
+          lock, insertOrder, db.execute<Receipt>(enqueueOrderSql(orderId, mode, withOutbox)), ...details,
         ]);
         return { ok: true, orderId, code, notice: result.rows[0] };
       }
@@ -224,7 +206,7 @@ export async function insertNewOrder(input: {
         // Confirming a claim is also acceptance. Never consume the invitation without
         // the matching order, frozen terms, deposit clock and timeline, or vice versa.
         await db.batch([
-          db.execute(lockInviteSql(invite.id)),
+          lock, db.execute(lockInviteSql(invite.id)),
           insertOrder, ...details,
           db.update(schema.order)
             .set({ status: "accepted", updatedAt: now, ...startClockOnAcceptSet(now) })
@@ -234,10 +216,13 @@ export async function insertNewOrder(input: {
           db.update(schema.orderInvite).set({ confirmedAt: now, orderId }).where(eq(schema.orderInvite.id, invite.id)),
         ]);
       } else {
-        await db.batch([insertOrder, ...details]);
+        await db.batch([lock, insertOrder, ...details]);
       }
       return { ok: true, orderId, code };
     } catch (err) {
+      if (isLostInvitation(err)) return { ok: false, error: "seat_lost" };
+      if (isNotNullViolation(err, "order", "total_cents")) return { ok: false, error: "changed" };
+      if (isNotNullViolation(err, "order", "client_user_id")) return { ok: false, error: "creator_full" };
       if (isNotNullViolation(err, "order", "creator_page_id")) return { ok: false, error: "shop_closed" };
       if (attempt === 0 && isUniqueViolation(err, "order_code_unique")) continue;
       throw err;

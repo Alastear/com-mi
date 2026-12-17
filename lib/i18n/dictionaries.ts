@@ -4,6 +4,7 @@ import { referencesEn, referencesTh } from "./references";
 import { outboxEn, outboxTh } from "./outbox";
 import { discordEn, discordTh } from "./discord";
 import { pushEn, pushTh } from "./push";
+import { waitlistEn, waitlistTh } from "./waitlist";
 
 /**
  * พจนานุกรมข้อความทั้งระบบ
@@ -683,7 +684,7 @@ const th = {
       discord: "เด้งเข้า Discord ของคุณ",
       listing: "Listing ราคาตายตัว",
       auction: "ระบบประมูล + ต่อเวลาอัตโนมัติ",
-      waitlist: "ยิงแจ้งเตือนรายชื่อรอทั้งหมด",
+      waitlist: "เชิญลูกค้าจากรายชื่อรอตามจำนวนช่อง",
       crm: "CRM ลูกค้า (แท็ก โน้ต blacklist)",
       storage: "พื้นที่เก็บไฟล์",
       filesize: "ขนาดรูป/คลิปบนหน้าร้าน ต่อชิ้น",
@@ -923,6 +924,7 @@ const th = {
   outbox: outboxTh,
   discord: discordTh,
   push: pushTh,
+  waitlist: waitlistTh,
   brief: {
     character: "หัวข้อหรือตัวละคร",
     mood: "สไตล์หรือบรรยากาศ",
@@ -1361,6 +1363,7 @@ const th = {
     payment_rejected: "ครีเอเตอร์แจ้งว่ายังไม่ได้รับเงินที่คุณแจ้งโอนในงาน #{code}",
     payment_voided: "ครีเอเตอร์ยกเลิกการยืนยันรับเงินงาน #{code}",
     invite_claimed: "มีลูกค้ากดรับคำเชิญของคุณแล้ว รอคุณยืนยัน",
+    waitlist_invited: "ถึงคิวของคุณแล้ว เปิดรายชื่อรอเพื่อดูเวลาส่งบรีฟ",
     invite_confirmed: "ครีเอเตอร์เปิดออเดอร์ #{code} จากคำเชิญที่คุณกดรับแล้ว",
     quote_issued: "ครีเอเตอร์ส่งใบเสนอราคางาน #{code} มาแล้ว",
     quote_accepted: "ลูกค้ายอมรับใบเสนอราคางาน #{code} แล้ว",
@@ -2008,7 +2011,7 @@ const en: Dictionary = {
       discord: "Into your Discord server",
       listing: "Fixed-price listings",
       auction: "Auctions with anti-snipe",
-      waitlist: "Broadcast to your waitlist",
+      waitlist: "Invite clients from your waitlist in batches",
       crm: "Client CRM (tags, notes, blacklist)",
       storage: "File storage",
       filesize: "Max size per shop image / clip",
@@ -2231,6 +2234,7 @@ const en: Dictionary = {
   outbox: outboxEn,
   discord: discordEn,
   push: pushEn,
+  waitlist: waitlistEn,
   brief: {
     character: "Subject or character",
     mood: "Style or mood",
@@ -2655,6 +2659,7 @@ const en: Dictionary = {
     payment_rejected: "The creator has not received the payment you reported on order #{code}",
     payment_voided: "The creator undid a payment confirmation on order #{code}",
     invite_claimed: "Someone accepted your invite — waiting for you to confirm",
+    waitlist_invited: "It’s your turn. Check your waitlist for the submission deadline.",
     invite_confirmed: "The creator opened order #{code} from the invite you accepted",
     quote_issued: "The creator sent a quote for order #{code}",
     quote_accepted: "The client accepted your quote for order #{code}",

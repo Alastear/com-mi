@@ -20,7 +20,7 @@ export function active(mode: Mode | null) {
     and ((r.status='beta' and c.cohort='beta') or (${mode === "sandbox"} and r.status in ('internal','beta') and c.cohort='internal')))`;
 }
 
-type ExternalChannel = "discord" | "web_push";
+type ExternalChannel = "discord" | "web_push" | "waitlist";
 
 export function externalRecipients(channel: ExternalChannel) {
   return sql`${recipients}

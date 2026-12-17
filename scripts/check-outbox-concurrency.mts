@@ -11,6 +11,8 @@ import { deviceId } from "../lib/notifications/push/device";
 import { completePushSql, dispatchPushSql, subscribeSql } from "../lib/notifications/push/sql";
 import { sealPush, type Target } from "../lib/notifications/push/target";
 import { admittedShopSql, claimedAtSql, lockInviteSql } from "../lib/orders/intake-sql";
+import { admittedBuyerSql, lockCapacitySql } from "../lib/orders/capacity";
+import { claimSql, claimedOrderSql, expireSql, isLostInvitation, issueSql, joinSql, openSql } from "../lib/waitlist/sql";
 import { isNotNullViolation } from "../lib/db/pg-error";
 
 // Run only against the disposable pg_virtualenv cluster, never DATABASE_URL.
@@ -140,6 +142,7 @@ try {
   const invite = { id: "i", revisionId: "rev", claimId: "c" };
   const admitted = admittedShopSql({ ownerId: "a", buyerId: "b", sessionId: "sa", serviceId: "s", pageId: "p", invite });
   const confirmations = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
     await tx.execute(lockInviteSql("i"));
     const id = `invited-${i}`;
     await tx.execute(sql`insert into "order"(id,code,creator_page_id,client_user_id,accepted_tos_at)
@@ -155,6 +158,63 @@ try {
     join "order" o on o.id=i.order_id join order_invite_claim c on c.invite_id=i.id where i.id='i'`;
   assert.equal(consent.preserved, true);
   console.log("Passed: ten concurrent confirmations create one order with the original consent timestamp.");
+
+  // Put one Free slot back in play. Force the real five-order ceiling even during free Pro beta.
+  await pg`update "order" set status='completed' where id like 'invited-%'`;
+  await pg`insert into session(id,user_id,token,expires_at) values('sb','b','buyer',now()+interval '1 hour')`;
+  const intake = { pageId: "p", serviceId: "s", ownerId: "a", buyerId: "b", sessionId: "sb", currency: "THB" };
+  const submit = (id: string, waitlist?: string) => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
+    const shop = admittedShopSql({ ...intake, waitlist });
+    const buyer = admittedBuyerSql("p", "b", true, waitlist, false);
+    await tx.execute(sql`insert into "order"(id,code,creator_page_id,client_user_id,service_id)
+      values(${id},${id},${shop},${buyer},'s')`);
+    await tx.execute(enqueueOrderSql(id, "sandbox"));
+    if (waitlist) await tx.execute(claimSql(id, waitlist, "sandbox"));
+  });
+  const race = async (prefix: string, waitlist?: string) => {
+    const attempts = await Promise.allSettled(Array.from({ length: 10 }, (_, n) => submit(`${prefix}-${n}`, waitlist)));
+    assert.equal(attempts.filter(a => a.status === "fulfilled").length, 1);
+    for (const a of attempts) if (a.status === "rejected") {
+      assert.ok(isNotNullViolation(a.reason, "order", "client_user_id") || (waitlist && isLostInvitation(a.reason)));
+    }
+  };
+  await race("direct");
+  assert.equal((await pg`select id from "order" where status='requested'`).length, 5);
+  await pg`update creator_page set status='waitlist' where id='p'`;
+  await pg`insert into capability_rollout(capability,status) values('waitlist','beta')`;
+  await pg`insert into capability_cohort(capability,creator_page_id,cohort) values('waitlist','p','beta')`;
+  const menu = { shop: "p", service: "s" };
+  const client = { userId: "b", sessionId: "sb" };
+  const joins = await together(() => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
+    return tx.execute(joinSql(client, menu, true, "sandbox"));
+  }));
+  assert.equal(joins.flat().length, 1);
+  assert.equal((await pg`select id from domain_event where kind='waitlist_confirm'`).length, 1);
+  const rounds = await together(() => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
+    return tx.execute<{ id: string }>(openSql(owner, { ...menu, capacity: 1, hours: 24, previous: null,
+      opening: crypto.randomUUID() }, "sandbox"));
+  }));
+  assert.equal(rounds.flat().length, 1);
+  const opening = rounds.flat()[0].id;
+  const refill = () => db.transaction(async tx => {
+    await tx.execute(lockCapacitySql("p"));
+    await tx.execute(expireSql("p", opening));
+    return tx.execute(issueSql("p", opening, "sandbox", owner, false));
+  });
+  assert.equal((await refill()).length, 0);
+  await pg`update "order" set status='completed' where id like 'direct-%'`;
+  assert.equal((await together(refill)).flat().length, 1);
+  assert.equal((await pg`select id from notification where type='waitlist_invited'`).length, 1);
+  const [seat] = await pg`select id from waitlist_invitation where opening_id=${opening}`;
+  await race("claim", seat.id);
+  const [original] = await db.execute(claimedOrderSql(client, "s", seat.id));
+  assert.match(String(original.code), /^claim-/);
+  assert.equal((await pg`select id from domain_event where order_id like 'claim-%'`).length, 1);
+  assert.equal((await pg`select id from "order" where status='requested'`).length, 5);
+  console.log("Passed: ten parallel direct orders, joins, openings, refills and claims share the last Free slot, with one receipt each.");
 } finally {
   await pg.end();
 }

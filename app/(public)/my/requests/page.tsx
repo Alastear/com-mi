@@ -10,6 +10,9 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/server";
 import { orderRequestHref } from "@/lib/routes";
 import type { OrderStatus } from "@/lib/types";
+import { clientWaitlist } from "@/lib/waitlist/server";
+import { outboxMode } from "@/lib/notifications/outbox/policy";
+import { WaitlistCard } from "@/components/waitlist";
 
 export const metadata: Metadata = { title: "คำขอของฉัน / My requests" };
 
@@ -24,16 +27,22 @@ export const metadata: Metadata = { title: "คำขอของฉัน / My 
  * (ครีเอเตอร์เปิดได้ด้วย เพราะสั่งงานคนอื่นได้เหมือนกัน)
  */
 export default async function MyRequestsPage() {
-  const { user } = await requireSession();
+  const { user, session } = await requireSession();
   const locale = await getLocale();
   const t = getDictionary(locale);
 
-  const orders = await listOrdersForClient(user.id);
+  const [orders, entries] = await Promise.all([
+    listOrdersForClient(user.id), clientWaitlist({ userId: user.id, sessionId: session.id }),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 lg:py-8">
       <h1 className="text-xl font-semibold tracking-tight">{t.myRequests.title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t.myRequests.subtitle}</p>
+      {entries.length > 0 && <section id="waitlist" className="mt-6 scroll-mt-20">
+        <h2 className="mb-3 text-lg font-medium">{t.waitlist.myList}</h2>
+        {entries.map(row => <WaitlistCard key={row.entry} row={row} userId={user.id} sandbox={outboxMode() === "sandbox"} inList />)}
+      </section>}
 
       {orders.length === 0 ? (
         <Card className="mt-6 items-center gap-3 p-10 text-center">

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { PricingService } from "./pricing";
 
 export type Invitation = { id: string; revisionId: string; claimId: string };
 
@@ -13,6 +14,28 @@ export function claimedAtSql(invite: Invitation) {
   return sql`(select claimed_at from order_invite_claim where id=${invite.claimId})`;
 }
 
+export type MenuQuote = PricingService & {
+  id: string; depositPercent: number; deliveryDays: number; revisionsIncluded: number;
+};
+
+/** A shop lock may have waited behind a service edit. Bind the server's quote to
+ * its inputs again in the INSERT. A stale menu yields NULL and aborts the batch;
+ * invitation revisions use their own frozen quote instead. */
+export function currentTotalSql(menu: MenuQuote, terms: string[], total: number) {
+  const tiers = Object.fromEntries(menu.tiers.map(t => [t.id, [t.label, t.priceDeltaCents]]));
+  const options = Object.fromEntries(menu.options.map(o => [o.id,
+    [o.label, o.priceDeltaCents, o.priceMultiplierBp ?? 0, o.inputType, o.maxQuantity]]));
+  return sql`(select ${total}::int from service s join creator_page p on p.id=s.creator_page_id
+    where s.id=${menu.id} and s.title=${menu.title} and s.base_price_cents=${menu.basePriceCents}
+      and s.deposit_percent=${menu.depositPercent} and s.delivery_days=${menu.deliveryDays}
+      and s.revisions_included=${menu.revisionsIncluded} and p.tos=${JSON.stringify(terms)}::jsonb
+      and (select coalesce(jsonb_object_agg(t.id,jsonb_build_array(t.label,t.price_delta_cents)),'{}'::jsonb)
+        from service_tier t where t.service_id=s.id)=${JSON.stringify(tiers)}::jsonb
+      and (select coalesce(jsonb_object_agg(o.id,jsonb_build_array(o.label,o.price_delta_cents,o.price_multiplier_bp,
+        o.input_type,o.max_quantity)),'{}'::jsonb) from service_option o where o.service_id=s.id)=${JSON.stringify(options)}::jsonb
+    for share of s)`;
+}
+
 type Intake = {
   pageId: string;
   serviceId: string;
@@ -20,7 +43,7 @@ type Intake = {
   ownerId: string;
   sessionId: string;
 } & (
-  | { currency: string; invite?: never }
+  | { currency: string; invite?: never; waitlist?: string }
   | { invite: { id: string; revisionId: string; claimId?: string } }
 );
 
@@ -45,6 +68,8 @@ export function admittedShopSql(v: Intake) {
           ${i.claimId ? sql`and exists (select 1 from order_invite_claim c
             where c.id=${i.claimId} and c.invite_id=i.id and c.revision_id=r.id and c.user_id=buyer.id
               and c.withdrawn_at is null and c.rejected_at is null)` : sql``}
-      )` : sql`p.currency=${v.currency}`}
+      )` : sql`p.currency=${v.currency} and ${v.waitlist ? sql`p.status='waitlist'` :
+        sql`(p.status='open' or not exists(select 1 from capability_cohort wc
+          where wc.capability='waitlist' and wc.creator_page_id=p.id))`}`}
     for share of p,s,artist,buyer,ss)`;
 }

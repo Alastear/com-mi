@@ -253,6 +253,13 @@
       "when": 1797480734254,
       "tag": "0035_web_push",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797483055033,
+      "tag": "0036_waitlist_capacity",
+      "breakpoints": true
     }
   ]
 }

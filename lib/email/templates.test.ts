@@ -43,6 +43,7 @@ const CALLER_DATA: { [T in NotificationType]: NotificationData[T] } = {
   payment_rejected: { code: CODE, amount: 55_000 },
   payment_voided: { code: CODE, amount: 55_000 },
   invite_claimed: {},
+  waitlist_invited: {},
   invite_confirmed: { code: CODE },
   quote_issued: { code: CODE },
   quote_accepted: { code: CODE },

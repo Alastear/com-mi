@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { getShopByHandle } from "@/lib/queries/creator";
 import { getSession } from "@/lib/auth-guard";
 import { serviceHref, shopHref } from "@/lib/routes";
+import { publicWaitlist } from "@/lib/waitlist/server";
 import { formatMoney } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { fill, getDictionary } from "@/lib/i18n/dictionaries";
@@ -63,7 +64,10 @@ export default async function CreatorPage({ params }: Props) {
    * ประวัติร้านยิงพร้อมกับ session — ไม่ขึ้นต่อกัน รอทีละตัวคือเสีย round trip เปล่า ๆ
    * ร้านที่ยังไม่เผยแพร่แล้วคนดูไม่ใช่เจ้าของ ผลนี้ถูกทิ้งไป — คิวรีเดียวที่ถูก ไม่คุ้มจะรอ session ก่อน
    */
-  const [session, reputation, hideCredit] = await Promise.all([getSession(), getShopReputation(shop.id), publicShopCreditHidden(shop)]);
+  const [session, reputation, hideCredit, queue] = await Promise.all([
+    getSession(), getShopReputation(shop.id), publicShopCreditHidden(shop),
+    shop.status === "waitlist" ? publicWaitlist(shop.id) : null,
+  ]);
   const isOwner = session?.user.id === shop.userId;
   if (!shop.isPublished && !isOwner) notFound();
   const trackRecord = summarizeTrackRecord(reputation.raw);
@@ -162,6 +166,7 @@ export default async function CreatorPage({ params }: Props) {
         {/* ── เมนูรับงาน ─────────────────────────────────── */}
         {(hasServices || isOwner) && <section id="menu" className="mt-8 scroll-mt-20 border-t pt-6">
           <h2 className="text-xl font-semibold tracking-tight">{t.creator.menuTitle}</h2>
+          {queue && <p className="mt-2 text-sm text-muted-foreground">{queue.enabled ? t.waitlist.choose : t.waitlist.pausedBody}</p>}
 
           {hasServices ? (
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -185,7 +190,7 @@ export default async function CreatorPage({ params }: Props) {
                             variant={s.mode === "instant" ? "default" : "secondary"}
                             className="shrink-0 text-xs"
                           >
-                            {s.mode === "instant"
+                            {queue ? queue.enabled ? t.waitlist.title : t.waitlist.paused : s.mode === "instant"
                               ? t.service.instantOrder
                               : t.service.customProposal}
                           </Badge>
